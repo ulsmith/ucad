@@ -7908,7 +7908,7 @@ const partialOps = ['set', 'sketch', 'pull', 'place'];
 const dockItems = ['parts', 'orientation', 'properties', 'section', 'help'];
 const panelNames: Record<string, string> = { parts: 'parts', orientation: 'orientation', properties: 'properties', section: 'section', help: 'help' };
 const dockBase = { left: 240, right: 280 };
-const viewFloor = 320;
+const viewFloor = 560;
 
 type Layout = { left: string[]; right: string[]; hidden: string[]; leftWidth: number; rightWidth: number; heights: Record<string, number> };
 
@@ -8010,11 +8010,17 @@ const toolbarIds = new Set(toolbarItemIds());
 
 type ToolbarPrefs = { order: string[]; usage: Record<string, number>; frequent: boolean };
 
+/** Puts a group the saved order has not seen yet where it sits in the default order. */
 function tidyToolOrder(order: unknown): string[] {
 	const labels = toolbarLabels();
 	const given = Array.isArray(order) ? order.filter((label) => typeof label === 'string' && labels.includes(label)) : [];
-	labels.forEach((label) => {
-		if (!given.includes(label)) given.push(label);
+	labels.forEach((label, index) => {
+
+		if (given.includes(label)) return;
+
+		const earlier = labels.slice(0, index).reverse().find((item) => given.includes(item));
+		const at = earlier ? given.indexOf(earlier) + 1 : 0;
+		given.splice(at, 0, label);
 	});
 	return given;
 }
@@ -8030,14 +8036,32 @@ function readToolbar(): ToolbarPrefs {
 				if (toolbarIds.has(id) && typeof count === 'number' && count > 0) usage[id] = Math.round(count);
 			});
 		}
-		return { order: tidyToolOrder(saved.order), usage, frequent: !!saved.frequent };
+		const frequent = !!saved.frequent;
+		let order = tidyToolOrder(saved.order);
+		if (saved.layout !== 1) {
+			order = settledOrder(order);
+			writeToolbar({ order, usage, frequent });
+		}
+		return { order, usage, frequent };
 	} catch {
 		return fallback;
 	}
 }
 
+/** The default order, when the saved one is that order with a newer group left on the end. */
+function settledOrder(order: string[]): string[] {
+	const labels = toolbarLabels();
+	const last = order[order.length - 1];
+	const rest = order.slice(0, -1).join();
+	const without = labels.filter((label) => label !== last).join();
+
+	if (rest !== without) return order;
+
+	return labels;
+}
+
 function writeToolbar(prefs: ToolbarPrefs) {
-	localStorage.setItem('cad-toolbar', JSON.stringify({ order: tidyToolOrder(prefs.order), usage: prefs.usage, frequent: !!prefs.frequent }));
+	localStorage.setItem('cad-toolbar', JSON.stringify({ order: tidyToolOrder(prefs.order), usage: prefs.usage, frequent: !!prefs.frequent, layout: 1 }));
 }
 
 const panelIcons = {

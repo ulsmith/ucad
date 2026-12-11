@@ -49,6 +49,7 @@ type Page = HTMLElement & {
 	sketching: boolean;
 	edgePick: string;
 	tool: string;
+	toolOrder: string[];
 	leftWidth: number;
 	rightWidth: number;
 	leftPanels: string[];
@@ -440,6 +441,18 @@ test('an open part takes a sketch, a measure, and the panel menu', async () => {
 	page.remove();
 });
 
+test('a saved toolbar keeps a new group in its usual place', async () => {
+	localStorage.setItem('cad-toolbar', JSON.stringify({ order: ['Sketch', 'Solids', 'Modify', 'Tools', 'Compound'], usage: {}, frequent: false }));
+	const page = await guestPage();
+	expect(page.toolOrder).toEqual(['Sketch', 'Solids', 'Modify', 'Compound', 'Tools']);
+	page.remove();
+	localStorage.setItem('cad-toolbar', JSON.stringify({ order: ['Tools', 'Sketch', 'Solids', 'Modify', 'Compound'], usage: {}, frequent: false, layout: 1 }));
+	const kept = await guestPage();
+	expect(kept.toolOrder[0]).toBe('Tools');
+	kept.remove();
+	localStorage.removeItem('cad-toolbar');
+});
+
 test('a narrow window keeps the side panels on the edge until they are opened', async () => {
 	const page = await guestPage();
 	page.leftPanels = ['parts'];
@@ -468,6 +481,9 @@ test('a narrow window keeps the side panels on the edge until they are opened', 
 	view.append(press);
 	press.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerType: 'touch' }));
 	expect(page.drawer).toBe('');
+	Object.defineProperty(page, 'clientWidth', { configurable: true, value: 1000 });
+	page.watchDisplay();
+	expect(page.displayLimited()).toBe(true);
 	Object.defineProperty(page, 'clientWidth', { configurable: true, value: 1400 });
 	page.watchDisplay();
 	await new Promise((resolve) => setTimeout(resolve, 30));
