@@ -1,0 +1,34 @@
+{
+  "id": "intersect",
+  "title": "Intersect",
+  "group": "Compound",
+  "tool": "intersect",
+  "words": [
+    "intersect",
+    "common",
+    "overlap",
+    "boolean",
+    "keep"
+  ],
+  "refusals": [
+    "Intersect needs two parts",
+    "Intersect needs two solids",
+    "Intersect needs the parts you selected"
+  ],
+  "pages": [
+    {
+      "title": "Intersect",
+      "figure": "boolean.svg",
+      "rule": "Intersect keeps only the volume the solids share.",
+      "steps": [
+        {
+          "text": "Ctrl-click or Shift-click the solids."
+        },
+        {
+          "tool": "intersect",
+          "text": "Intersect."
+        }
+      ]
+    }
+  ]
+}

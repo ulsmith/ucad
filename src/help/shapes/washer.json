@@ -1,0 +1,26 @@
+{
+  "id": "washer",
+  "title": "Washer",
+  "group": "Shapes",
+  "tool": "tube",
+  "words": [
+    "washer",
+    "fastener",
+    "shim",
+    "ring"
+  ],
+  "part": "washer.cad.json",
+  "pages": [
+    {
+      "title": "Washer",
+      "figure": "fastener.svg",
+      "rule": "A washer is a short tube. Inner is the hole the screw passes.",
+      "steps": [
+        {
+          "tool": "tube",
+          "text": "Tube. Set a small height, the outer radius, and the inner radius."
+        }
+      ]
+    }
+  ]
+}

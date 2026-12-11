@@ -1,0 +1,29 @@
+{
+  "id": "drawing",
+  "title": "Drawing",
+  "group": "Tools",
+  "tool": "drawing",
+  "words": [
+    "drawing",
+    "sheet",
+    "view",
+    "third angle",
+    "print"
+  ],
+  "refusals": [
+    "Open a part to draw it."
+  ],
+  "pages": [
+    {
+      "title": "Drawing",
+      "figure": "tools.svg",
+      "rule": "Drawing makes a third-angle sheet. Front, top, and right, one at a time.",
+      "steps": [
+        {
+          "tool": "drawing",
+          "text": "Drawing. The sizes follow the model, in millimetres."
+        }
+      ]
+    }
+  ]
+}

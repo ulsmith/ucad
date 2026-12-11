@@ -1,0 +1,25 @@
+{
+  "id": "standoff",
+  "title": "Standoff",
+  "group": "Shapes",
+  "tool": "tube",
+  "words": [
+    "standoff",
+    "spacer",
+    "bush",
+    "tube"
+  ],
+  "pages": [
+    {
+      "title": "Standoff",
+      "figure": "fastener.svg",
+      "rule": "A standoff is a tube. Inner leaves room for the screw.",
+      "steps": [
+        {
+          "tool": "tube",
+          "text": "Tube. Set the length, the outer radius, and the inner radius."
+        }
+      ]
+    }
+  ]
+}

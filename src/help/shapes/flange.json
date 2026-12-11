@@ -1,0 +1,33 @@
+{
+  "id": "flange",
+  "title": "Flange",
+  "group": "Shapes",
+  "tool": "circular",
+  "words": [
+    "flange",
+    "bolt circle",
+    "holes",
+    "pipe"
+  ],
+  "pages": [
+    {
+      "title": "Flange",
+      "figure": "plate.svg",
+      "rule": "A flange is a short cylinder with holes around the centre.",
+      "steps": [
+        {
+          "tool": "cylinder",
+          "text": "Cylinder, short, for the disc."
+        },
+        {
+          "tool": "circle",
+          "text": "Sketch one circle off the centre and cut it."
+        },
+        {
+          "tool": "circular",
+          "text": "Circular pattern. Spacing is the angle around Z."
+        }
+      ]
+    }
+  ]
+}

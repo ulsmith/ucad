@@ -1,0 +1,29 @@
+{
+  "id": "prism",
+  "title": "Polygon prism",
+  "group": "Make",
+  "tool": "prism",
+  "words": [
+    "prism",
+    "hex",
+    "hexagon",
+    "nut",
+    "sides"
+  ],
+  "refusals": [
+    "A prism needs 3 to 64 sides"
+  ],
+  "pages": [
+    {
+      "title": "Polygon prism",
+      "figure": "solid.svg",
+      "rule": "A prism starts with 6 sides. Use it for a nut or a bolt head.",
+      "steps": [
+        {
+          "tool": "prism",
+          "text": "Polygon prism. Set the sides, the radius, and the height."
+        }
+      ]
+    }
+  ]
+}

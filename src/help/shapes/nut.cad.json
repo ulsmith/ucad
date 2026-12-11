@@ -1,0 +1,50 @@
+{
+  "id": "nut",
+  "name": "Nut",
+  "kernel": "opencascade",
+  "version": 1,
+  "parameters": {
+    "prism-1.radius": 9,
+    "prism-1.height": 8,
+    "prism-1.sides": 6,
+    "prism-1.centered": 1,
+    "cylinder-1.radius": 4,
+    "cylinder-1.height": 12,
+    "cylinder-1.z": -2
+  },
+  "bodies": [
+    {
+      "id": "body-1",
+      "name": "Nut",
+      "features": ["prism-1", "cylinder-1", "diff-1"],
+      "placement": { "x": 0, "y": 0, "z": 0, "rx": 0, "ry": 0, "rz": 0 }
+    }
+  ],
+  "features": [
+    {
+      "id": "prism-1",
+      "name": "Hex",
+      "type": "prism",
+      "mode": "new",
+      "radius": "prism-1.radius",
+      "height": "prism-1.height",
+      "sides": "prism-1.sides"
+    },
+    {
+      "id": "cylinder-1",
+      "name": "Hole",
+      "type": "cylinder",
+      "mode": "tool",
+      "radius": "cylinder-1.radius",
+      "height": "cylinder-1.height",
+      "z": "cylinder-1.z"
+    },
+    {
+      "id": "diff-1",
+      "name": "Bore",
+      "type": "diff",
+      "target": "prism-1",
+      "tool": "cylinder-1"
+    }
+  ]
+}

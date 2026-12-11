@@ -1,0 +1,46 @@
+{
+  "id": "cup",
+  "name": "Cup",
+  "kernel": "opencascade",
+  "version": 1,
+  "parameters": {
+    "cylinder-1.radius": 16,
+    "cylinder-1.height": 20,
+    "shell-1": 1.5
+  },
+  "bodies": [
+    {
+      "id": "body-1",
+      "name": "Cup",
+      "features": [
+        "cylinder-1",
+        "shell-1"
+      ],
+      "placement": {
+        "x": 0,
+        "y": 0,
+        "z": 0,
+        "rx": 0,
+        "ry": 0,
+        "rz": 0
+      }
+    }
+  ],
+  "features": [
+    {
+      "id": "cylinder-1",
+      "name": "Wall",
+      "type": "cylinder",
+      "mode": "new",
+      "radius": "cylinder-1.radius",
+      "height": "cylinder-1.height"
+    },
+    {
+      "id": "shell-1",
+      "name": "Shell",
+      "type": "shell",
+      "face": "cylinder-1.end",
+      "wall": "shell-1"
+    }
+  ]
+}

@@ -1,0 +1,29 @@
+{
+  "id": "arc",
+  "title": "Arc",
+  "group": "Draw",
+  "tool": "arc",
+  "words": [
+    "arc",
+    "fillet",
+    "round",
+    "corner"
+  ],
+  "pages": [
+    {
+      "title": "Arc",
+      "figure": "draw.svg",
+      "rule": "An arc is a piece of a circle.",
+      "steps": [
+        {
+          "tool": "sketch",
+          "text": "Start a sketch first."
+        },
+        {
+          "tool": "arc",
+          "text": "Click the start, then the end, then pull the bulge."
+        }
+      ]
+    }
+  ]
+}

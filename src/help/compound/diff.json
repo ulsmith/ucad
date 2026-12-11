@@ -1,0 +1,36 @@
+{
+  "id": "diff",
+  "title": "Subtract a shape",
+  "group": "Compound",
+  "tool": "diff",
+  "words": [
+    "cut",
+    "subtract",
+    "diff",
+    "boolean",
+    "hole",
+    "remove",
+    "pocket"
+  ],
+  "refusals": [
+    "Diff needs two parts",
+    "Diff needs two solids",
+    "Diff needs the parts you selected"
+  ],
+  "pages": [
+    {
+      "title": "Subtract a shape",
+      "figure": "boolean.svg",
+      "rule": "Subtract takes one solid out of another. The first one you pick stays.",
+      "steps": [
+        {
+          "text": "Ctrl-click or Shift-click the solid that stays, then the one to remove."
+        },
+        {
+          "tool": "diff",
+          "text": "Diff."
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,41 @@
+{
+  "id": "modify",
+  "title": "Modify a shape",
+  "group": "Modify",
+  "tool": "fillet",
+  "words": [
+    "modify",
+    "change",
+    "edit",
+    "alter"
+  ],
+  "pages": [
+    {
+      "title": "Modify a shape",
+      "figure": "modify.svg",
+      "rule": "The Modify menu builds a solid from a sketch, then changes it. Extrude, revolve, sweep, loft, and sheet start the solid. Round, chamfer, shell, slice, and cut change it.",
+      "steps": [
+        {
+          "tool": "fillet",
+          "text": "Round softens an edge."
+        },
+        {
+          "tool": "chamfer",
+          "text": "Chamfer takes a flat off an edge."
+        },
+        {
+          "tool": "shell",
+          "text": "Shell hollows a solid and leaves a wall."
+        },
+        {
+          "tool": "slice",
+          "text": "Slice takes a wedge out."
+        },
+        {
+          "tool": "pattern",
+          "text": "Pattern and Mirror repeat it."
+        }
+      ]
+    }
+  ]
+}

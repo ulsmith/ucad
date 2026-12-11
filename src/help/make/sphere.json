@@ -1,0 +1,24 @@
+{
+  "id": "sphere",
+  "title": "Sphere",
+  "group": "Make",
+  "tool": "sphere",
+  "words": [
+    "sphere",
+    "ball",
+    "round"
+  ],
+  "pages": [
+    {
+      "title": "Sphere",
+      "figure": "solid.svg",
+      "rule": "A sphere is a ball. The radius is in Properties.",
+      "steps": [
+        {
+          "tool": "sphere",
+          "text": "Sphere. Set the radius."
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,39 @@
+{
+  "id": "washer",
+  "name": "Washer",
+  "kernel": "opencascade",
+  "version": 1,
+  "parameters": {
+    "tube-1.radius": 8,
+    "tube-1.inner": 4.2,
+    "tube-1.height": 2
+  },
+  "bodies": [
+    {
+      "id": "body-1",
+      "name": "Washer",
+      "features": [
+        "tube-1"
+      ],
+      "placement": {
+        "x": 0,
+        "y": 0,
+        "z": 0,
+        "rx": 0,
+        "ry": 0,
+        "rz": 0
+      }
+    }
+  ],
+  "features": [
+    {
+      "id": "tube-1",
+      "name": "Washer",
+      "type": "tube",
+      "mode": "new",
+      "radius": "tube-1.radius",
+      "inner": "tube-1.inner",
+      "height": "tube-1.height"
+    }
+  ]
+}

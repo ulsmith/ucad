@@ -1,0 +1,28 @@
+{
+  "id": "cone",
+  "title": "Cone",
+  "group": "Make",
+  "tool": "cone",
+  "words": [
+    "cone",
+    "taper",
+    "funnel",
+    "point"
+  ],
+  "refusals": [
+    "A cone needs a radius of at least 0.4 mm"
+  ],
+  "pages": [
+    {
+      "title": "Cone",
+      "figure": "solid.svg",
+      "rule": "Set either end to 0 and the cone comes to a point.",
+      "steps": [
+        {
+          "tool": "cone",
+          "text": "Cone. Bottom radius and top radius are in Properties."
+        }
+      ]
+    }
+  ]
+}

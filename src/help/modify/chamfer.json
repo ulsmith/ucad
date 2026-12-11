@@ -1,0 +1,30 @@
+{
+  "id": "chamfer",
+  "title": "Chamfer an edge",
+  "group": "Modify",
+  "tool": "chamfer",
+  "words": [
+    "chamfer",
+    "bevel",
+    "countersink",
+    "edge"
+  ],
+  "refusals": [
+    "Chamfer needs a solid",
+    "Chamfer has to be smaller than the edge it trims",
+    "Chamfer stays on one part"
+  ],
+  "pages": [
+    {
+      "title": "Chamfer an edge",
+      "figure": "modify.svg",
+      "rule": "Chamfer takes a flat off an edge. Use it to countersink a hole.",
+      "steps": [
+        {
+          "tool": "chamfer",
+          "text": "Chamfer. Click the edge, then set the distance in Properties."
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,62 @@
+{
+  "id": "propeller",
+  "title": "Propeller",
+  "group": "Shapes",
+  "tool": "loft",
+  "words": ["propeller", "prop", "blade", "aerofoil", "airfoil", "wing", "twist", "chord"],
+  "part": "propeller.cad.json",
+  "pages": [
+    {
+      "title": "The shape",
+      "figure": "shape.svg",
+      "rule": "Closed sketches are the sections. One open sketch is the rail.",
+      "steps": []
+    },
+    {
+      "title": "Stations",
+      "figure": "stations.svg",
+      "rule": "Each section sits on its own plane, spaced along the span.",
+      "steps": [
+        { "tool": "sketch", "text": "Start a sketch on the top plane for the first station." }
+      ]
+    },
+    {
+      "title": "One section",
+      "figure": "section.svg",
+      "rule": "Close the shape. A gap will not loft.",
+      "steps": [
+        { "tool": "rectangle", "text": "Draw a closed section. A rectangle is enough to start." }
+      ]
+    },
+    {
+      "title": "The rest",
+      "figure": "copies.svg",
+      "rule": "Put a section on each station. Make each one smaller, and turn it for twist.",
+      "steps": [
+        { "tool": "sketch", "text": "Start a sketch for the next station." }
+      ]
+    },
+    {
+      "title": "The rail",
+      "figure": "rail.svg",
+      "rule": "One open curve. It runs through the sections.",
+      "steps": [
+        { "tool": "curve", "text": "Sketch one open curve for the rail. Leave it open." }
+      ]
+    },
+    {
+      "title": "Loft",
+      "figure": "loft.svg",
+      "rule": "Select the closed sections, then the open rail.",
+      "steps": [
+        { "tool": "loft", "text": "Loft. The open sketch is the rail." }
+      ]
+    },
+    {
+      "title": "Change the twist",
+      "figure": "change.svg",
+      "rule": "Select a section. Z is the station. Rz is the twist. The loft follows.",
+      "steps": []
+    }
+  ]
+}

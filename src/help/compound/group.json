@@ -1,0 +1,18 @@
+{
+  "id": "compound",
+  "title": "Compound",
+  "group": "Compound",
+  "words": ["compound", "boolean", "combine", "join"],
+  "pages": [
+    {
+      "title": "Compound",
+      "figure": "boolean.svg",
+      "rule": "Compound joins solids you already have. The first one you pick stays.",
+      "steps": [
+        { "tool": "merge", "text": "Merge fuses them." },
+        { "tool": "diff", "text": "Diff subtracts the others from the first." },
+        { "tool": "intersect", "text": "Intersect keeps only the shared volume." }
+      ]
+    }
+  ]
+}

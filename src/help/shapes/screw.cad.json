@@ -1,0 +1,44 @@
+{
+  "id": "screw",
+  "name": "Screw",
+  "kernel": "opencascade",
+  "version": 1,
+  "parameters": {
+    "thread-1.radius": 5,
+    "thread-1.height": 20,
+    "thread-1.pitch": 1.5,
+    "thread-1.depth": 0.9,
+    "thread-1.form": 0,
+    "thread-1.hand": 1,
+    "thread-1.starts": 1
+  },
+  "bodies": [
+    {
+      "id": "body-1",
+      "name": "Screw",
+      "features": [
+        "thread-1"
+      ],
+      "placement": {
+        "x": 0,
+        "y": 0,
+        "z": 0,
+        "rx": 0,
+        "ry": 0,
+        "rz": 0
+      }
+    }
+  ],
+  "features": [
+    {
+      "id": "thread-1",
+      "name": "Screw",
+      "type": "thread",
+      "mode": "new",
+      "radius": "thread-1.radius",
+      "height": "thread-1.height",
+      "pitch": "thread-1.pitch",
+      "depth": "thread-1.depth"
+    }
+  ]
+}

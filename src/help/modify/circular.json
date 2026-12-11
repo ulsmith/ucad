@@ -1,0 +1,34 @@
+{
+  "id": "circular",
+  "title": "Circular pattern",
+  "group": "Modify",
+  "tool": "circular",
+  "words": [
+    "circular",
+    "pattern",
+    "radial",
+    "bolt circle",
+    "around"
+  ],
+  "refusals": [
+    "Circular pattern needs a hole or a shape",
+    "Circular spacing is an angle around Z"
+  ],
+  "pages": [
+    {
+      "title": "Circular pattern",
+      "figure": "modify.svg",
+      "rule": "Circular pattern repeats around Z. Spacing is the angle between copies.",
+      "steps": [
+        {
+          "tool": "cut",
+          "text": "Cut one hole, off the centre."
+        },
+        {
+          "tool": "circular",
+          "text": "Circular pattern. Set the count and the angle."
+        }
+      ]
+    }
+  ]
+}

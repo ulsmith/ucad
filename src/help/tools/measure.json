@@ -1,0 +1,29 @@
+{
+  "id": "measure",
+  "title": "Measure",
+  "group": "Tools",
+  "tool": "measure",
+  "words": [
+    "measure",
+    "distance",
+    "size",
+    "gap",
+    "dimension"
+  ],
+  "pages": [
+    {
+      "title": "Measure",
+      "figure": "tools.svg",
+      "rule": "Measure reads the distance between two points, or the gap between two faces.",
+      "steps": [
+        {
+          "tool": "measure",
+          "text": "Measure. Click two points. Near an edge it snaps to that edge."
+        },
+        {
+          "text": "Escape ends measuring."
+        }
+      ]
+    }
+  ]
+}

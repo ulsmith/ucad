@@ -1,0 +1,29 @@
+{
+  "id": "extrude-both",
+  "title": "Extrude both ways",
+  "group": "Make",
+  "tool": "both",
+  "words": [
+    "extrude",
+    "both",
+    "symmetric",
+    "midplane"
+  ],
+  "pages": [
+    {
+      "title": "Extrude both ways",
+      "figure": "extrude.svg",
+      "rule": "The sketch stays in the middle. The solid grows to both sides.",
+      "steps": [
+        {
+          "tool": "sketch",
+          "text": "Draw a closed profile and finish the sketch."
+        },
+        {
+          "tool": "both",
+          "text": "Extrude both ways. Set the distance in Properties."
+        }
+      ]
+    }
+  ]
+}

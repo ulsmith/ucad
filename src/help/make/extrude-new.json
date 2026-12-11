@@ -1,0 +1,30 @@
+{
+  "id": "extrude-new",
+  "title": "Extrude as new",
+  "group": "Make",
+  "tool": "new",
+  "words": [
+    "extrude",
+    "new",
+    "separate",
+    "body",
+    "solid"
+  ],
+  "pages": [
+    {
+      "title": "Extrude as new",
+      "figure": "extrude.svg",
+      "rule": "Extrude as new makes its own solid, instead of joining the one you have.",
+      "steps": [
+        {
+          "tool": "sketch",
+          "text": "Draw a closed profile and finish the sketch."
+        },
+        {
+          "tool": "new",
+          "text": "Extrude as new. Set the distance in Properties."
+        }
+      ]
+    }
+  ]
+}

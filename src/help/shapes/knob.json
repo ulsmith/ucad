@@ -1,0 +1,29 @@
+{
+  "id": "knob",
+  "title": "Knob",
+  "group": "Shapes",
+  "tool": "revolve",
+  "words": [
+    "knob",
+    "handle",
+    "revolve",
+    "grip"
+  ],
+  "pages": [
+    {
+      "title": "Knob",
+      "figure": "path.svg",
+      "rule": "A knob is a profile revolved. Keep the profile off the axis.",
+      "steps": [
+        {
+          "tool": "sketch",
+          "text": "Sketch the side profile on the front plane, beside the centre."
+        },
+        {
+          "tool": "revolve",
+          "text": "Revolve. A full turn makes the knob."
+        }
+      ]
+    }
+  ]
+}

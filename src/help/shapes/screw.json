@@ -1,0 +1,40 @@
+{
+  "id": "screw",
+  "title": "Screw",
+  "group": "Shapes",
+  "tool": "thread",
+  "words": [
+    "screw",
+    "bolt",
+    "fastener",
+    "thread",
+    "machine"
+  ],
+  "part": "screw.cad.json",
+  "pages": [
+    {
+      "title": "The screw",
+      "figure": "fastener.svg",
+      "rule": "A screw is a thread. Pitch is the distance between ridges.",
+      "steps": [
+        {
+          "tool": "thread",
+          "text": "Thread. Set the radius and the length."
+        }
+      ]
+    },
+    {
+      "title": "The ridge",
+      "figure": "fastener.svg",
+      "rule": "Cut depth is how deep the ridge bites. Keep it under half the radius.",
+      "steps": [
+        {
+          "text": "Set the pitch and the cut depth in Properties."
+        },
+        {
+          "text": "Form picks the ridge. Hand is right or left."
+        }
+      ]
+    }
+  ]
+}

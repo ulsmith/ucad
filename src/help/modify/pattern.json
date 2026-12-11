@@ -1,0 +1,36 @@
+{
+  "id": "pattern",
+  "title": "Pattern",
+  "group": "Modify",
+  "tool": "pattern",
+  "words": [
+    "pattern",
+    "repeat",
+    "row",
+    "copy",
+    "linear",
+    "holes"
+  ],
+  "refusals": [
+    "Pattern needs a cut",
+    "A pattern needs between 2 and 12 copies",
+    "Pattern spacing has to clear the hole"
+  ],
+  "pages": [
+    {
+      "title": "Pattern",
+      "figure": "modify.svg",
+      "rule": "Pattern repeats a hole in a straight line.",
+      "steps": [
+        {
+          "tool": "cut",
+          "text": "Cut one hole first."
+        },
+        {
+          "tool": "pattern",
+          "text": "Pattern. Set the count, the spacing, and the direction."
+        }
+      ]
+    }
+  ]
+}

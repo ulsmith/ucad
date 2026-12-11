@@ -1,0 +1,69 @@
+:root {
+	color-scheme: dark;
+	--cad-page: #17191d;
+	--cad-panel: #1c1f24;
+	--cad-canvas: #14161a;
+	--cad-inset: #121418;
+	--cad-line: #2c3138;
+	--cad-border: #3a414b;
+	--cad-text: #e7ebf0;
+	--cad-muted: #9aa3ad;
+	--cad-faint: #6d7580;
+	--cad-hover: #2a3038;
+	--cad-hover-strong: #343b45;
+	--cad-wash: #2a241c;
+	--cad-accent: #e0a15a;
+	--cad-picked: #c9a27a;
+	--cad-error: #ffb4a8;
+	--cad-cursor: #c7cdd4;
+	--cad-tree-hover: #232830;
+	--cad-grip: #4a90d955;
+	--cad-overlay: #0008;
+	--cad-panel-float: #1c1f24ee;
+	--cad-panel-glass: #1c1f24cc;
+	--cad-measure: #f3e6d4;
+	--cad-help: #ffffff;
+	--cad-help-mark: #3a414b;
+}
+
+:root[data-theme='light'] {
+	color-scheme: light;
+	--cad-page: #f3f0ea;
+	--cad-panel: #fbfaf7;
+	--cad-canvas: #e8e3da;
+	--cad-inset: #ffffff;
+	--cad-line: #e4dcd0;
+	--cad-border: #d0c6b6;
+	--cad-text: #1d1a16;
+	--cad-muted: #6d655c;
+	--cad-faint: #8a8178;
+	--cad-hover: #efe8dc;
+	--cad-hover-strong: #e3dacd;
+	--cad-wash: #f6ead8;
+	--cad-accent: #9a5414;
+	--cad-picked: #8a5a2b;
+	--cad-error: #9c2f28;
+	--cad-cursor: #4a453e;
+	--cad-tree-hover: #f4ece3;
+	--cad-grip: #4a90d955;
+	--cad-overlay: #1d1a1655;
+	--cad-panel-float: #fbfaf7f2;
+	--cad-panel-glass: #fbfaf7cc;
+	--cad-measure: #3a2a1a;
+	--cad-help: #3f3a34;
+	--cad-help-mark: #ffffff;
+}
+
+html,
+body {
+	height: 100%;
+	margin: 0;
+	background: var(--cad-page);
+	color: var(--cad-text);
+	font: 14px/1.4 "Segoe UI", sans-serif;
+	overflow: hidden;
+}
+
+cad-workspace {
+	height: 100%;
+}

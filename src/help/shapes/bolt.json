@@ -1,0 +1,46 @@
+{
+  "id": "bolt",
+  "title": "Bolt",
+  "group": "Shapes",
+  "tool": "prism",
+  "words": [
+    "bolt",
+    "screw",
+    "hex",
+    "fastener",
+    "head",
+    "shank"
+  ],
+  "part": "bolt.cad.json",
+  "pages": [
+    {
+      "title": "The head",
+      "figure": "fastener.svg",
+      "rule": "The head is a 6 sided prism.",
+      "steps": [
+        {
+          "tool": "prism",
+          "text": "Polygon prism. Set 6 sides and a short height."
+        }
+      ]
+    },
+    {
+      "title": "The shaft",
+      "figure": "fastener.svg",
+      "rule": "The shaft is a cylinder. Use a thread when you want the ridge. Z lifts the head onto the end.",
+      "steps": [
+        {
+          "tool": "cylinder",
+          "text": "Cylinder, for the shaft. A smaller radius than the head."
+        },
+        {
+          "text": "Set the head Z so it sits on the end of the shaft."
+        },
+        {
+          "tool": "merge",
+          "text": "Merge the head and the shaft."
+        }
+      ]
+    }
+  ]
+}

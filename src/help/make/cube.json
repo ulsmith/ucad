@@ -1,0 +1,25 @@
+{
+  "id": "cube",
+  "title": "Cube",
+  "group": "Make",
+  "tool": "cube",
+  "words": [
+    "cube",
+    "box",
+    "block",
+    "primitive"
+  ],
+  "pages": [
+    {
+      "title": "Cube",
+      "figure": "solid.svg",
+      "rule": "A cube is a placed block. Width, depth, and height are in Properties.",
+      "steps": [
+        {
+          "tool": "cube",
+          "text": "Cube. It sits on the origin."
+        }
+      ]
+    }
+  ]
+}

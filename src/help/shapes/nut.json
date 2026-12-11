@@ -1,0 +1,42 @@
+{
+  "id": "nut",
+  "title": "Nut",
+  "group": "Shapes",
+  "tool": "prism",
+  "words": [
+    "nut",
+    "hex",
+    "fastener",
+    "thread",
+    "bolt"
+  ],
+  "part": "nut.cad.json",
+  "pages": [
+    {
+      "title": "The hex",
+      "figure": "fastener.svg",
+      "rule": "The body is a 6 sided prism.",
+      "steps": [
+        {
+          "tool": "prism",
+          "text": "Polygon prism. Set 6 sides, the radius, and the thickness."
+        }
+      ]
+    },
+    {
+      "title": "The hole",
+      "figure": "fastener.svg",
+      "rule": "A cylinder through the hex, subtracted, is the hole. Use a thread in its place when you want the ridge.",
+      "steps": [
+        {
+          "tool": "cylinder",
+          "text": "Cylinder, smaller than the hex, and longer so it passes through."
+        },
+        {
+          "tool": "diff",
+          "text": "Subtract it from the hex."
+        }
+      ]
+    }
+  ]
+}

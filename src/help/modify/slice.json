@@ -1,0 +1,34 @@
+{
+  "id": "slice",
+  "title": "Slice",
+  "group": "Modify",
+  "tool": "slice",
+  "words": [
+    "slice",
+    "wedge",
+    "pie",
+    "sector"
+  ],
+  "refusals": [
+    "Slice needs a solid",
+    "The slice has to be an angle between the start and the end",
+    "A slice stays under a full turn"
+  ],
+  "pages": [
+    {
+      "title": "Slice",
+      "figure": "modify.svg",
+      "rule": "Slice takes a wedge out. Start and end are degrees around the axis.",
+      "steps": [
+        {
+          "tool": "slice",
+          "text": "Slice. Set the axis, the start, and the end in Properties."
+        },
+        {
+          "tool": "slice",
+          "text": "Slice again to take another wedge."
+        }
+      ]
+    }
+  ]
+}

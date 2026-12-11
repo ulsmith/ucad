@@ -1,0 +1,25 @@
+{
+  "id": "extrude",
+  "title": "Make a solid from a drawing",
+  "group": "Make",
+  "tool": "extrude",
+  "words": ["extrude", "solid", "pad", "drawing", "sketch", "thickness"],
+  "refusals": [
+    "Start a sketch first",
+    "Draw a closed profile before extruding",
+    "Pick a flat face, then extrude to it."
+  ],
+  "pages": [
+    {
+      "title": "Extrude",
+      "figure": "extrude.svg",
+      "rule": "The shape has to be closed.",
+      "steps": [
+        { "tool": "sketch", "text": "Start sketch. Pick a face or a plane." },
+        { "tool": "rectangle", "text": "Draw a closed shape." },
+        { "tool": "sketch", "text": "Finish the sketch." },
+        { "tool": "extrude", "text": "Extrude, and set the distance in Properties." }
+      ]
+    }
+  ]
+}

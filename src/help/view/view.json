@@ -1,0 +1,58 @@
+{
+  "id": "view",
+  "title": "View",
+  "group": "View",
+  "words": ["view", "panel", "panels", "show", "hide", "layout"],
+  "pages": [
+    {
+      "title": "Panels",
+      "figure": "mark.svg",
+      "rule": "View shows and hides the side panels. An open eye is showing. A shut eye is hidden.",
+      "steps": [
+        { "text": "The buttons on a panel move it up, down, or to the other side." }
+      ]
+    },
+    {
+      "title": "Left and right",
+      "figure": "mark.svg",
+      "rule": "Left panel and Right panel show or hide that whole side.",
+      "steps": []
+    },
+    {
+      "title": "Messages",
+      "figure": "mark.svg",
+      "rule": "Messages is the line along the bottom. It shows what Cad just did, and How when a command refuses.",
+      "steps": []
+    },
+    {
+      "title": "Parts",
+      "figure": "mark.svg",
+      "rule": "Parts is the tree of the model. Click a name to select it. The eye hides that part.",
+      "steps": []
+    },
+    {
+      "title": "Orientation",
+      "figure": "mark.svg",
+      "rule": "Orientation is the cube at the side. Click a face to look straight at it.",
+      "steps": []
+    },
+    {
+      "title": "Properties",
+      "figure": "mark.svg",
+      "rule": "Properties is where a selected part shows its sizes. Change a number there and the part follows.",
+      "steps": []
+    },
+    {
+      "title": "Section",
+      "figure": "mark.svg",
+      "rule": "Section cuts the view with a plane so you can see inside. Drag the slider to move the plane.",
+      "steps": []
+    },
+    {
+      "title": "Help",
+      "figure": "mark.svg",
+      "rule": "Help is this panel. View, Help shows it. Hiding Help stops a tour that is playing.",
+      "steps": []
+    }
+  ]
+}

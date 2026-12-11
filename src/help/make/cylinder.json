@@ -1,0 +1,26 @@
+{
+  "id": "cylinder",
+  "title": "Cylinder",
+  "group": "Make",
+  "tool": "cylinder",
+  "words": [
+    "cylinder",
+    "rod",
+    "pin",
+    "dowel",
+    "round"
+  ],
+  "pages": [
+    {
+      "title": "Cylinder",
+      "figure": "solid.svg",
+      "rule": "A cylinder is a round bar. Radius and height are in Properties.",
+      "steps": [
+        {
+          "tool": "cylinder",
+          "text": "Cylinder. Set the radius and the height."
+        }
+      ]
+    }
+  ]
+}

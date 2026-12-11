@@ -1,0 +1,31 @@
+{
+  "id": "box",
+  "title": "Box",
+  "group": "Shapes",
+  "tool": "shell",
+  "words": [
+    "box",
+    "enclosure",
+    "case",
+    "shell",
+    "lid"
+  ],
+  "part": "box.cad.json",
+  "pages": [
+    {
+      "title": "Box",
+      "figure": "vessel.svg",
+      "rule": "A box is a cube, shelled, with one face open.",
+      "steps": [
+        {
+          "tool": "cube",
+          "text": "Cube. Set the width, the depth, and the height."
+        },
+        {
+          "tool": "shell",
+          "text": "Shell. Pick the face to open, or leave the top."
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,30 @@
+{
+  "id": "curve",
+  "title": "Curve",
+  "group": "Draw",
+  "tool": "curve",
+  "words": [
+    "curve",
+    "spline",
+    "bend",
+    "handle",
+    "path"
+  ],
+  "pages": [
+    {
+      "title": "Curve",
+      "figure": "draw.svg",
+      "rule": "A curve bends. Leave it open when it is a path.",
+      "steps": [
+        {
+          "tool": "sketch",
+          "text": "Start a sketch first."
+        },
+        {
+          "tool": "curve",
+          "text": "Click the start and the end, then drag a handle to bend it."
+        }
+      ]
+    }
+  ]
+}

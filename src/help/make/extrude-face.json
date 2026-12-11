@@ -1,0 +1,38 @@
+{
+  "id": "extrude-face",
+  "title": "Extrude to a face",
+  "group": "Make",
+  "tool": "until",
+  "words": [
+    "extrude",
+    "until",
+    "face",
+    "up to"
+  ],
+  "refusals": [
+    "Pick a flat face, then extrude to it.",
+    "Pick a flat face to extrude to",
+    "That face does not face the sketch",
+    "That face is on the sketch"
+  ],
+  "pages": [
+    {
+      "title": "Extrude to a face",
+      "figure": "extrude.svg",
+      "rule": "The solid stops on a flat face you pick.",
+      "steps": [
+        {
+          "tool": "sketch",
+          "text": "Draw a closed profile and finish the sketch."
+        },
+        {
+          "text": "Pick the flat face the solid should reach."
+        },
+        {
+          "tool": "until",
+          "text": "Extrude to face."
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,36 @@
+{
+  "id": "revolve",
+  "title": "Revolve",
+  "group": "Make",
+  "tool": "revolve",
+  "words": [
+    "revolve",
+    "lathe",
+    "spin",
+    "turn",
+    "axis",
+    "knob",
+    "vase"
+  ],
+  "refusals": [
+    "Draw a closed profile before revolving",
+    "A revolve profile has to sit off the axis"
+  ],
+  "pages": [
+    {
+      "title": "Revolve",
+      "figure": "solid.svg",
+      "rule": "Revolve spins a closed profile around the axis. Keep the profile off the axis.",
+      "steps": [
+        {
+          "tool": "sketch",
+          "text": "Sketch the profile on the front plane, off the centre line."
+        },
+        {
+          "tool": "revolve",
+          "text": "Revolve. Set the angle in Properties."
+        }
+      ]
+    }
+  ]
+}

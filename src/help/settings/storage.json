@@ -1,0 +1,17 @@
+{
+  "id": "storage",
+  "title": "Storage",
+  "group": "Settings",
+  "words": ["storage", "folder", "home", "documents", "save", "open", "disk", "computer"],
+  "pages": [
+    {
+      "title": "Home folder",
+      "figure": "mark.svg",
+      "rule": "Settings, Storage sets the folder Save and Open start in. The path along the top of the file window shows where you are.",
+      "steps": [
+        { "text": "Change folder picks a different folder on this computer." },
+        { "text": "Use Documents puts it back in Documents." }
+      ]
+    }
+  ]
+}

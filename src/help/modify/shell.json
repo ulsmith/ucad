@@ -1,0 +1,35 @@
+{
+  "id": "shell",
+  "title": "Shell",
+  "group": "Modify",
+  "tool": "shell",
+  "words": [
+    "shell",
+    "hollow",
+    "wall",
+    "box",
+    "cup",
+    "enclosure"
+  ],
+  "refusals": [
+    "Shell needs a solid",
+    "Shell opens a flat face. This shape has none.",
+    "The wall has to be thinner than the solid"
+  ],
+  "pages": [
+    {
+      "title": "Shell",
+      "figure": "modify.svg",
+      "rule": "Shell hollows a solid and opens one face. The wall is what stays.",
+      "steps": [
+        {
+          "text": "Pick the face to open. Leave it empty to open the top."
+        },
+        {
+          "tool": "shell",
+          "text": "Shell. Set the wall in Properties."
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,37 @@
+{
+  "id": "thread",
+  "title": "Thread",
+  "group": "Make",
+  "tool": "thread",
+  "words": [
+    "thread",
+    "screw",
+    "bolt",
+    "helix",
+    "pitch",
+    "fastener"
+  ],
+  "refusals": [
+    "A thread needs a radius of at least 0.4 mm",
+    "Pitch has to be between 0.2 mm and the radius",
+    "A thread has to be at least two pitches long",
+    "Cut depth has to stay under half the radius",
+    "A thread can have 1 to 4 starts"
+  ],
+  "pages": [
+    {
+      "title": "Thread",
+      "figure": "solid.svg",
+      "rule": "A thread is a screw. Subtract it from a shape to cut an internal thread.",
+      "steps": [
+        {
+          "tool": "thread",
+          "text": "Thread. Set the radius, the height, the pitch, and the cut depth."
+        },
+        {
+          "text": "Form is the shape of the ridge. Hand is left or right. Starts is 1 to 4."
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,34 @@
+{
+  "id": "elbow",
+  "title": "Elbow",
+  "group": "Shapes",
+  "tool": "sweep",
+  "words": [
+    "elbow",
+    "pipe",
+    "bend",
+    "sweep",
+    "tube"
+  ],
+  "pages": [
+    {
+      "title": "Elbow",
+      "figure": "path.svg",
+      "rule": "An elbow is a profile swept along a bent path.",
+      "steps": [
+        {
+          "tool": "sketch",
+          "text": "Sketch an open arc for the path. Leave it open."
+        },
+        {
+          "tool": "sketch",
+          "text": "Sketch a closed circle across the start of the path."
+        },
+        {
+          "tool": "sweep",
+          "text": "Sweep. Select the circle and the path."
+        }
+      ]
+    }
+  ]
+}

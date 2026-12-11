@@ -1,0 +1,30 @@
+{
+  "id": "circle",
+  "title": "Circle",
+  "group": "Draw",
+  "tool": "circle",
+  "words": [
+    "circle",
+    "round",
+    "hole",
+    "diameter",
+    "radius"
+  ],
+  "pages": [
+    {
+      "title": "Circle",
+      "figure": "draw.svg",
+      "rule": "A circle is a closed profile. Cut uses one to take a hole.",
+      "steps": [
+        {
+          "tool": "sketch",
+          "text": "Start a sketch first."
+        },
+        {
+          "tool": "circle",
+          "text": "Click the centre, then the edge."
+        }
+      ]
+    }
+  ]
+}

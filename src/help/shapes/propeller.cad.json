@@ -1,0 +1,124 @@
+{
+  "id": "propeller",
+  "name": "Propeller",
+  "kernel": "opencascade",
+  "version": 1,
+  "parameters": {
+    "width": 28,
+    "depth": 8,
+    "thickness": 80,
+    "hole": 0,
+    "fillet": 0,
+    "loft-1": 80,
+    "sketch-2.z": 40,
+    "sketch-2.rz": 12,
+    "sketch-3.z": 80,
+    "sketch-3.rz": 22
+  },
+  "bodies": [
+    {
+      "id": "body-1",
+      "name": "Blade",
+      "features": ["sketch-1", "sketch-2", "sketch-3", "sketch-4", "loft-1"],
+      "placement": { "x": 0, "y": 0, "z": 0, "rx": 0, "ry": 0, "rz": 0 }
+    }
+  ],
+  "features": [
+    {
+      "id": "sketch-1",
+      "name": "Root",
+      "type": "sketch",
+      "plane": "xy",
+      "points": [
+        { "id": "origin", "x": 0, "y": 0, "fixed": true },
+        { "id": "sw", "x": -14, "y": -4 },
+        { "id": "se", "x": 14, "y": -4 },
+        { "id": "ne", "x": 14, "y": 4 },
+        { "id": "nw", "x": -14, "y": 4 }
+      ],
+      "entities": [
+        { "id": "bottom", "type": "line", "a": "sw", "b": "se" },
+        { "id": "right", "type": "line", "a": "se", "b": "ne" },
+        { "id": "top", "type": "line", "a": "ne", "b": "nw" },
+        { "id": "left", "type": "line", "a": "nw", "b": "sw" }
+      ],
+      "constraints": [],
+      "profiles": [{ "id": "outer", "role": "outer", "entities": ["bottom", "right", "top", "left"] }]
+    },
+    {
+      "id": "sketch-2",
+      "name": "Mid",
+      "type": "sketch",
+      "plane": "xy",
+      "points": [
+        { "id": "origin", "x": 0, "y": 0, "fixed": true },
+        { "id": "sw", "x": -9, "y": -2.5 },
+        { "id": "se", "x": 9, "y": -2.5 },
+        { "id": "ne", "x": 9, "y": 2.5 },
+        { "id": "nw", "x": -9, "y": 2.5 }
+      ],
+      "entities": [
+        { "id": "bottom", "type": "line", "a": "sw", "b": "se" },
+        { "id": "right", "type": "line", "a": "se", "b": "ne" },
+        { "id": "top", "type": "line", "a": "ne", "b": "nw" },
+        { "id": "left", "type": "line", "a": "nw", "b": "sw" }
+      ],
+      "constraints": [],
+      "profiles": [{ "id": "outer", "role": "outer", "entities": ["bottom", "right", "top", "left"] }]
+    },
+    {
+      "id": "sketch-3",
+      "name": "Tip",
+      "type": "sketch",
+      "plane": "xy",
+      "points": [
+        { "id": "origin", "x": 0, "y": 0, "fixed": true },
+        { "id": "sw", "x": -4, "y": -1.5 },
+        { "id": "se", "x": 4, "y": -1.5 },
+        { "id": "ne", "x": 4, "y": 1.5 },
+        { "id": "nw", "x": -4, "y": 1.5 }
+      ],
+      "entities": [
+        { "id": "bottom", "type": "line", "a": "sw", "b": "se" },
+        { "id": "right", "type": "line", "a": "se", "b": "ne" },
+        { "id": "top", "type": "line", "a": "ne", "b": "nw" },
+        { "id": "left", "type": "line", "a": "nw", "b": "sw" }
+      ],
+      "constraints": [],
+      "profiles": [{ "id": "outer", "role": "outer", "entities": ["bottom", "right", "top", "left"] }]
+    },
+    {
+      "id": "sketch-4",
+      "name": "Rail",
+      "type": "sketch",
+      "plane": "xz",
+      "points": [
+        { "id": "origin", "x": 0, "y": 0, "fixed": true },
+        { "id": "a", "x": 0, "y": 0 },
+        { "id": "b", "x": 14, "y": 20 },
+        { "id": "c", "x": 10, "y": 60 },
+        { "id": "d", "x": 2, "y": 80 }
+      ],
+      "entities": [
+        { "id": "root", "type": "line", "a": "a", "b": "b" },
+        { "id": "mid", "type": "line", "a": "b", "b": "c" },
+        { "id": "tip", "type": "line", "a": "c", "b": "d" }
+      ],
+      "constraints": [],
+      "profiles": []
+    },
+    {
+      "id": "loft-1",
+      "name": "Loft",
+      "type": "loft",
+      "sketches": ["sketch-1", "sketch-2", "sketch-3"],
+      "guide": "sketch-4",
+      "distance": "loft-1"
+    }
+  ],
+  "topology": { "faces": [], "edges": [] },
+  "mesh": { "positions": [], "indices": [] },
+  "layer": { "z": 0, "loops": [] },
+  "print": { "layerHeight": 0.2, "lineWidth": 0.45, "walls": 2, "infill": 3 },
+  "updated": "2026-12-08T00:00:00.000Z"
+}

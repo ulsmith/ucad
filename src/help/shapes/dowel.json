@@ -1,0 +1,25 @@
+{
+  "id": "dowel",
+  "title": "Dowel",
+  "group": "Shapes",
+  "tool": "cylinder",
+  "words": [
+    "dowel",
+    "pin",
+    "rod",
+    "shaft"
+  ],
+  "pages": [
+    {
+      "title": "Dowel",
+      "figure": "fastener.svg",
+      "rule": "A dowel is a plain cylinder. The radius is half the diameter.",
+      "steps": [
+        {
+          "tool": "cylinder",
+          "text": "Cylinder. Set the radius and the length."
+        }
+      ]
+    }
+  ]
+}

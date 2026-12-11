@@ -1,0 +1,34 @@
+{
+  "id": "text",
+  "title": "Text",
+  "group": "Draw",
+  "tool": "text",
+  "words": [
+    "text",
+    "letters",
+    "label",
+    "engrave",
+    "words"
+  ],
+  "pages": [
+    {
+      "title": "Text",
+      "figure": "draw.svg",
+      "rule": "Letters sit on the sketch. Extrude them, then subtract that solid to cut them in.",
+      "steps": [
+        {
+          "tool": "sketch",
+          "text": "Start a sketch first."
+        },
+        {
+          "tool": "text",
+          "text": "Click where the letters start. Change the words in Properties."
+        },
+        {
+          "tool": "extrude",
+          "text": "Extrude as new, then subtract it from the solid."
+        }
+      ]
+    }
+  ]
+}

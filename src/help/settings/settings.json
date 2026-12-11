@@ -1,0 +1,17 @@
+{
+  "id": "settings",
+  "title": "Settings",
+  "group": "Settings",
+  "words": ["settings", "preferences", "options"],
+  "pages": [
+    {
+      "title": "Settings",
+      "figure": "mark.svg",
+      "rule": "The Settings menu has Appearance and Storage. Both stay on this computer.",
+      "steps": [
+        { "text": "Appearance is the look: light or dark, the model view, and tool order." },
+        { "text": "Storage is the folder Save and Open start in." }
+      ]
+    }
+  ]
+}

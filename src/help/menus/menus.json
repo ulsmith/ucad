@@ -1,0 +1,32 @@
+{
+  "id": "menus",
+  "title": "Menus",
+  "group": "Menus",
+  "words": ["menu", "menus", "toolbar", "bar", "sign in", "sign out", "account"],
+  "pages": [
+    {
+      "title": "Opening a menu",
+      "figure": "mark.svg",
+      "rule": "Click a name on the menu bar. The menu drops open. Click the name again, or click away, to close it.",
+      "steps": [
+        { "text": "File, Edit, Settings, Sketch, Solids, Modify, Compound, Tools, and View are the menus." }
+      ]
+    },
+    {
+      "title": "The toolbar",
+      "figure": "mark.svg",
+      "rule": "The toolbar under the menus has the same Sketch, Solids, Modify, Compound, and Tools commands.",
+      "steps": [
+        { "text": "A group that does not fit shows More. The rest of that group is in the menu." }
+      ]
+    },
+    {
+      "title": "Sign in",
+      "figure": "mark.svg",
+      "rule": "Sign in is at the right of the menu bar. A signed-in name sits there, with Sign out.",
+      "steps": [
+        { "text": "Sign in to use the account. Parts on this computer stay either way." }
+      ]
+    }
+  ]
+}

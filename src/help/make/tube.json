@@ -1,0 +1,29 @@
+{
+  "id": "tube",
+  "title": "Tube",
+  "group": "Make",
+  "tool": "tube",
+  "words": [
+    "tube",
+    "pipe",
+    "washer",
+    "bush",
+    "hollow"
+  ],
+  "refusals": [
+    "A tube needs a thinner wall"
+  ],
+  "pages": [
+    {
+      "title": "Tube",
+      "figure": "solid.svg",
+      "rule": "A tube is a cylinder with a hole through it. Inner is the hole radius.",
+      "steps": [
+        {
+          "tool": "tube",
+          "text": "Tube. Set the outer radius, the inner radius, and the height."
+        }
+      ]
+    }
+  ]
+}

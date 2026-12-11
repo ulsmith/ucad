@@ -1,0 +1,31 @@
+{
+  "id": "round",
+  "title": "Round an edge",
+  "group": "Modify",
+  "tool": "fillet",
+  "words": [
+    "round",
+    "fillet",
+    "radius",
+    "smooth",
+    "edge"
+  ],
+  "refusals": [
+    "Round needs a solid",
+    "Round has to be smaller than the solid",
+    "Round stays on one part"
+  ],
+  "pages": [
+    {
+      "title": "Round an edge",
+      "figure": "modify.svg",
+      "rule": "Round puts a radius on an edge.",
+      "steps": [
+        {
+          "tool": "fillet",
+          "text": "Round. Click the edges, then set the radius in Properties."
+        }
+      ]
+    }
+  ]
+}

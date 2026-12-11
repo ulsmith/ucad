@@ -1,0 +1,30 @@
+{
+  "id": "polygon",
+  "title": "Polygon",
+  "group": "Draw",
+  "tool": "polygon",
+  "words": [
+    "polygon",
+    "hex",
+    "hexagon",
+    "sides",
+    "nut"
+  ],
+  "pages": [
+    {
+      "title": "Polygon",
+      "figure": "draw.svg",
+      "rule": "A polygon starts with 6 sides. Change the sides in Properties.",
+      "steps": [
+        {
+          "tool": "sketch",
+          "text": "Start a sketch first."
+        },
+        {
+          "tool": "polygon",
+          "text": "Click the centre, then where a corner goes."
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,30 @@
+{
+  "id": "centre-arc",
+  "title": "Centre arc",
+  "group": "Draw",
+  "tool": "center-arc",
+  "words": [
+    "arc",
+    "centre",
+    "center",
+    "radius",
+    "sweep"
+  ],
+  "pages": [
+    {
+      "title": "Centre arc",
+      "figure": "draw.svg",
+      "rule": "The first click is the centre. The arc swings from there.",
+      "steps": [
+        {
+          "tool": "sketch",
+          "text": "Start a sketch first."
+        },
+        {
+          "tool": "center-arc",
+          "text": "Click the centre, the radius, then where it stops."
+        }
+      ]
+    }
+  ]
+}

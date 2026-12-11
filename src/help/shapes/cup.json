@@ -1,0 +1,31 @@
+{
+  "id": "cup",
+  "title": "Cup",
+  "group": "Shapes",
+  "tool": "shell",
+  "words": [
+    "cup",
+    "pot",
+    "hollow",
+    "shell",
+    "vessel"
+  ],
+  "part": "cup.cad.json",
+  "pages": [
+    {
+      "title": "Cup",
+      "figure": "vessel.svg",
+      "rule": "A cup is a cylinder, shelled, with the top face open.",
+      "steps": [
+        {
+          "tool": "cylinder",
+          "text": "Cylinder. Set the radius and the height."
+        },
+        {
+          "tool": "shell",
+          "text": "Shell. It opens the top and leaves a wall."
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,59 @@
+{
+  "id": "file",
+  "title": "File",
+  "group": "File",
+  "words": ["file", "new", "open", "save", "export", "recent", "insert", "assembly", "stl", "step"],
+  "pages": [
+    {
+      "title": "New part",
+      "figure": "mark.svg",
+      "rule": "File, New, Part starts an empty part in its own tab.",
+      "steps": []
+    },
+    {
+      "title": "New assembly",
+      "figure": "mark.svg",
+      "rule": "File, New, Assembly starts an assembly. An assembly holds parts. It is not where you sketch.",
+      "steps": []
+    },
+    {
+      "title": "Recent",
+      "figure": "mark.svg",
+      "rule": "File, Recent lists parts you opened. Click one to open it. The cross removes it from the list.",
+      "steps": []
+    },
+    {
+      "title": "Insert",
+      "figure": "mark.svg",
+      "rule": "Insert puts a part into the open assembly. Open an assembly first.",
+      "steps": [
+        { "text": "Part into assembly picks a saved part." },
+        { "text": "New part in assembly makes a blank part inside it." }
+      ]
+    },
+    {
+      "title": "Open",
+      "figure": "mark.svg",
+      "rule": "File, Open shows the parts on this computer. The home folder is set in Settings, Storage.",
+      "steps": []
+    },
+    {
+      "title": "Save",
+      "figure": "mark.svg",
+      "rule": "File, Save writes the part. The shortcut is Ctrl+S.",
+      "steps": []
+    },
+    {
+      "title": "Save as",
+      "figure": "mark.svg",
+      "rule": "File, Save As stores a copy under a new name. The shortcut is Ctrl+Shift+S.",
+      "steps": []
+    },
+    {
+      "title": "Export",
+      "figure": "mark.svg",
+      "rule": "File, Export writes the solid for another program. STL is a mesh. STEP is the solid.",
+      "steps": []
+    }
+  ]
+}

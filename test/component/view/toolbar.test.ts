@@ -1,0 +1,86 @@
+/** @jest-environment jsdom */
+import { expect, test } from '@jest/globals';
+import '@/component/view/toolbar';
+
+/** Attach a control and wait until its shadow markup has been drawn. */
+async function shown(tag: string): Promise<HTMLElement> {
+	const element = document.createElement(tag);
+	document.body.appendChild(element);
+	await new Promise((resolve) => setTimeout(resolve, 40));
+	return element;
+}
+
+/** Wait for a debounced redraw. */
+async function paint() {
+	await new Promise((resolve) => setTimeout(resolve, 30));
+}
+
+test('the toolbar reports the tool that was pressed', async () => {
+	const bar = await shown('cad-toolbar');
+	const tools: string[] = [];
+	bar.addEventListener('sketch', () => tools.push('sketch'));
+	bar.addEventListener('command', (event) => tools.push((event as CustomEvent).detail.command));
+	bar.sketching = true;
+	bar.measuring = true;
+	bar.frequent = true;
+	bar.guide = 'cube';
+	await paint();
+	const icon = bar.shadowRoot?.querySelector('button.icon') as HTMLButtonElement;
+	icon?.click();
+	expect(tools.length).toBeGreaterThan(0);
+	bar.usage = { line: 5, cube: 2 };
+	bar.orderedGroups();
+	const sketchTool = { id: 'sketch', label: 'Start sketch', kind: 'sketch', tip: 'Start a sketch' };
+	const measureTool = { id: 'measure', label: 'Measure', kind: 'measure', tip: 'Measure' };
+	const lineTool = { id: 'line', label: 'Line', kind: 'tool', tip: 'Line' };
+	const cubeTool = { id: 'cube', label: 'Cube', kind: 'command', tip: 'Cube' };
+	expect(bar.look(sketchTool).label).toBe('Finish sketch');
+	bar.sketching = false;
+	expect(bar.look(lineTool).disabled).toBe(true);
+	bar.press(sketchTool);
+	bar.press(measureTool);
+	bar.sketching = true;
+	bar.tool = 'line';
+	expect(bar.look(lineTool).active).toBe(true);
+	bar.press(lineTool);
+	bar.press(cubeTool);
+	bar.toggleMore('Sketch', new MouseEvent('click', { cancelable: true }));
+	bar.toggleMore('Sketch', new MouseEvent('click', { cancelable: true }));
+	bar.closeMore();
+	const groups = [...(bar.shadowRoot?.querySelectorAll('.group') || [])] as HTMLElement[];
+	groups.forEach((group, index) => {
+		group.getBoundingClientRect = () => ({ left: index * 100, right: index * 100 + 90, width: 90, top: 0, bottom: 24, height: 24, x: index * 100, y: 0, toJSON: () => ({}) }) as DOMRect;
+	});
+	icon.getBoundingClientRect = () => ({ left: 0, right: 18, width: 18, top: 0, bottom: 18, height: 18, x: 0, y: 0, toJSON: () => ({}) }) as DOMRect;
+	expect(bar.iconStep()?.icon).toBe(18);
+	const label = groups[0]?.querySelector('span.name') as HTMLElement;
+	label?.dispatchEvent(new PointerEvent('pointerdown', { button: 2, clientX: 10, pointerId: 5, bubbles: true }));
+	label?.dispatchEvent(new PointerEvent('pointerdown', { button: 0, clientX: 10, pointerId: 5, bubbles: true }));
+	window.dispatchEvent(new PointerEvent('pointermove', { clientX: 12, pointerId: 5, bubbles: true }));
+	window.dispatchEvent(new PointerEvent('pointermove', { clientX: 260, pointerId: 5, bubbles: true }));
+	window.dispatchEvent(new PointerEvent('pointerup', { clientX: 260, pointerId: 5, bubbles: true }));
+	expect(tools).toContain('sketch');
+	bar.remove();
+});
+
+test('a narrow toolbar folds each group to its name and scrolls', async () => {
+	const bar = await shown('cad-toolbar');
+	Object.defineProperty(bar, 'clientWidth', { configurable: true, value: 280 });
+	bar.fit();
+	await paint();
+	expect(bar.sharedCount()).toBe(0);
+	const sketch = bar.shadowRoot?.querySelector('[data-group="Sketch"]') as HTMLElement;
+	expect(sketch?.querySelectorAll('button[data-tool]').length).toBe(0);
+	expect(sketch?.querySelector('button[aria-label="More Sketch"]')).toBeTruthy();
+	expect(bar.shadowRoot?.querySelector('style')?.textContent).toContain('overflow-x: auto');
+	const more = bar.shadowRoot?.querySelector('button[aria-label="More Sketch"]') as HTMLButtonElement;
+	more?.click();
+	await paint();
+	const popup = bar.shadowRoot?.querySelector('.popup') as HTMLElement;
+	expect(popup).toBeTruthy();
+	expect(getComputedStyle(popup).position === 'fixed' || (bar.shadowRoot?.querySelector('style')?.textContent || '').includes('position: fixed')).toBe(true);
+	bar.dispatchEvent(new Event('scroll'));
+	await paint();
+	expect(bar.shadowRoot?.querySelector('.popup')).toBeNull();
+	bar.remove();
+});

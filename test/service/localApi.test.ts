@@ -1,0 +1,74 @@
+import { expect, test } from '@jest/globals';
+import { setGeometryTransport } from '@/kernel/Geometry';
+import { guestDocuments, localCall, uploadBornParts } from '@/service/localApi';
+import { savePart } from '@/service/desk';
+import { createBlank } from '@/kernel/Part';
+import { CommitError } from '@/kernel/LocalCommit';
+
+const mesh = { positions: [0, 0, 0, 1, 0, 0, 0, 1, 0], indices: [0, 1, 2], groups: [] };
+
+test('guest documents can be created, renamed, copied, and removed', async () => {
+	setGeometryTransport({
+		connected: () => true,
+		close: async () => undefined,
+		post: async () => ({ bodies: [mesh], step: 'STEP', timings: { totalMs: 1 } }),
+	});
+	const created = await localCall('/documents', { method: 'POST', body: { name: 'Block', kind: 'plate' } }, 'guest');
+	expect(created.name).toBe('Block');
+	const listed = await localCall('/documents', {}, 'guest');
+	expect(listed.documents.some((item: { id: string }) => item.id === created.id)).toBe(true);
+	const renamed = await localCall(`/document/${created.id}`, { method: 'PATCH', body: { version: 1, op: { type: 'title', name: 'Renamed' } } }, 'guest');
+	expect(renamed.name).toBe('Renamed');
+	const undone = await localCall(`/document/${created.id}/undo`, { method: 'POST' }, 'guest');
+	expect(undone.name).toBe('Block');
+	const redone = await localCall(`/document/${created.id}/redo`, { method: 'POST' }, 'guest');
+	expect(redone.name).toBe('Renamed');
+	const featured = await localCall(`/document/${created.id}/feature`, { method: 'POST', body: { command: 'cube', version: redone.version } }, 'guest');
+	expect(featured.features.some((feature: { type: string }) => feature.type === 'cube')).toBe(true);
+	const rebuilt = await localCall(`/document/${created.id}/rebuild`, { method: 'POST' }, 'guest');
+	expect(rebuilt.mesh.indices.length).toBeGreaterThan(0);
+	expect(await localCall(`/document/${created.id}/stl`, { method: 'GET' }, 'guest')).toMatch(/solid/);
+	const shown = await localCall(`/document/${created.id}/shown`, { method: 'POST', body: { body: rebuilt.bodies[0].id, hidden: [] } }, 'guest');
+	expect(shown.indices.length).toBeGreaterThan(0);
+	const assembly = await localCall('/documents', { method: 'POST', body: { name: 'Asm', kind: 'assembly' } }, 'guest');
+	const inserted = await localCall(`/document/${assembly.id}/insert`, { method: 'POST', body: { source: created.id } }, 'guest');
+	expect(inserted.instances).toHaveLength(1);
+	const refreshed = await localCall(`/document/${assembly.id}/instance`, { method: 'POST', body: { instance: inserted.instances[0].id } }, 'guest');
+	expect(refreshed.instances[0].source).toBe(created.id);
+	const copy = await localCall(`/document/${created.id}/copy`, { method: 'POST', body: { name: 'Copy' } }, 'guest');
+	expect(copy.name).toBe('Copy');
+	const folder = await localCall('/library', { method: 'POST', body: { name: 'Jobs' } }, 'guest');
+	expect(folder.name).toBe('Jobs');
+	await localCall(`/library/${folder.id}`, { method: 'PATCH', body: { name: 'Done' } }, 'guest');
+	await localCall(`/document/${created.id}/folder`, { method: 'POST', body: { folder: folder.id } }, 'guest');
+	expect(await localCall(`/document/${created.id}/live`, { method: 'GET' }, 'guest')).toEqual({ ok: true });
+	await expect(localCall(`/document/${created.id}/share`, { method: 'POST' }, 'guest')).rejects.toThrow(CommitError);
+	await expect(localCall('/library', { method: 'POST', body: { name: 'Nope' } }, 'account')).rejects.toThrow(/signed in/);
+	const guests = await guestDocuments();
+	expect(guests.some((item) => item.id === created.id)).toBe(true);
+	expect(await localCall(`/document/${created.id}`, { method: 'DELETE' }, 'guest')).toEqual({ ok: true });
+	await localCall(`/library/${folder.id}`, { method: 'DELETE' }, 'guest');
+	await expect(localCall('/missing', {}, 'guest')).rejects.toThrow(CommitError);
+});
+
+test('a part born on this computer can be uploaded', async () => {
+	const document = createBlank('born-1', 'Born');
+	await savePart({
+		key: '',
+		id: document.id,
+		desk: 'account',
+		name: document.name,
+		folder: '',
+		updated: document.updated,
+		kind: 'part',
+		version: 1,
+		serverVersion: 1,
+		shared: false,
+		bornLocal: true,
+		document,
+		history: [],
+		redo: [],
+	});
+	const moved = await uploadBornParts(async () => ({ id: 'cloud-born', name: 'Born', features: [], version: 1 }));
+	expect(moved).toEqual([{ from: 'born-1', to: 'cloud-born', document: { id: 'cloud-born', name: 'Born', features: [], version: 1 } }]);
+});

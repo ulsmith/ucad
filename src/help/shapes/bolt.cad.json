@@ -1,0 +1,50 @@
+{
+  "id": "bolt",
+  "name": "Bolt",
+  "kernel": "opencascade",
+  "version": 1,
+  "parameters": {
+    "prism-1.radius": 8,
+    "prism-1.height": 6,
+    "prism-1.sides": 6,
+    "prism-1.z": 18,
+    "prism-1.centered": 1,
+    "cylinder-1.radius": 4,
+    "cylinder-1.height": 24
+  },
+  "bodies": [
+    {
+      "id": "body-1",
+      "name": "Bolt",
+      "features": ["prism-1", "cylinder-1", "merge-1"],
+      "placement": { "x": 0, "y": 0, "z": 0, "rx": 0, "ry": 0, "rz": 0 }
+    }
+  ],
+  "features": [
+    {
+      "id": "prism-1",
+      "name": "Head",
+      "type": "prism",
+      "mode": "new",
+      "radius": "prism-1.radius",
+      "height": "prism-1.height",
+      "sides": "prism-1.sides",
+      "z": "prism-1.z"
+    },
+    {
+      "id": "cylinder-1",
+      "name": "Shaft",
+      "type": "cylinder",
+      "mode": "fuse",
+      "radius": "cylinder-1.radius",
+      "height": "cylinder-1.height"
+    },
+    {
+      "id": "merge-1",
+      "name": "Bolt",
+      "type": "merge",
+      "target": "prism-1",
+      "tool": "cylinder-1"
+    }
+  ]
+}

@@ -1,0 +1,35 @@
+{
+  "id": "sheet",
+  "title": "Sheet",
+  "group": "Make",
+  "tool": "sheet",
+  "words": [
+    "sheet",
+    "plate",
+    "metal",
+    "thicken",
+    "bracket"
+  ],
+  "refusals": [
+    "Draw a closed profile before making a sheet",
+    "A sheet needs a closed profile",
+    "The sheet has to be thinner than the sketch"
+  ],
+  "pages": [
+    {
+      "title": "Sheet",
+      "figure": "solid.svg",
+      "rule": "A sheet is a thin solid from a closed sketch. Bend folds it.",
+      "steps": [
+        {
+          "tool": "sketch",
+          "text": "Draw a closed profile and finish the sketch."
+        },
+        {
+          "tool": "sheet",
+          "text": "Sheet. Set the thickness in Properties."
+        }
+      ]
+    }
+  ]
+}

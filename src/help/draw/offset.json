@@ -1,0 +1,17 @@
+{
+  "id": "offset",
+  "title": "Offset",
+  "group": "Draw",
+  "words": ["offset", "copy", "parallel", "beside", "outline"],
+  "pages": [
+    {
+      "title": "Offset",
+      "figure": "draw.svg",
+      "rule": "Offset copies a selected line or shape out beside itself, by 2 mm.",
+      "steps": [
+        { "tool": "sketch", "text": "Start a sketch, and select the line or the shape." },
+        { "text": "Sketch, Offset." }
+      ]
+    }
+  ]
+}

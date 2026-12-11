@@ -1,0 +1,35 @@
+{
+  "id": "merge",
+  "title": "Merge",
+  "group": "Compound",
+  "tool": "merge",
+  "words": [
+    "merge",
+    "fuse",
+    "join",
+    "union",
+    "combine",
+    "add"
+  ],
+  "refusals": [
+    "Merge needs two parts",
+    "Merge needs two solids",
+    "Merge needs the parts you selected"
+  ],
+  "pages": [
+    {
+      "title": "Merge",
+      "figure": "boolean.svg",
+      "rule": "Merge fuses solids into one. The first one you pick stays.",
+      "steps": [
+        {
+          "text": "Ctrl-click or Shift-click the solids. The first one stays."
+        },
+        {
+          "tool": "merge",
+          "text": "Merge."
+        }
+      ]
+    }
+  ]
+}

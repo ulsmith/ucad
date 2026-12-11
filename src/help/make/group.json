@@ -1,0 +1,18 @@
+{
+  "id": "solids",
+  "title": "Solids",
+  "group": "Make",
+  "words": ["solid", "solids", "primitive", "drop", "shape"],
+  "pages": [
+    {
+      "title": "Solids",
+      "figure": "solid.svg",
+      "rule": "Solids drops a finished shape onto the part. The Solids menu and the Solids toolbar are the same shapes. Change the size in Properties.",
+      "steps": [
+        { "tool": "cube", "text": "Cube, cylinder, tube, cone, sphere, and torus are the round and square ones." },
+        { "tool": "prism", "text": "Polygon prism is the hex, and the other sided bars." },
+        { "tool": "thread", "text": "Thread is a screw." }
+      ]
+    }
+  ]
+}

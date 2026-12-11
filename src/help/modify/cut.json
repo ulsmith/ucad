@@ -1,0 +1,34 @@
+{
+  "id": "cut",
+  "title": "Cut a hole",
+  "group": "Modify",
+  "tool": "cut",
+  "words": [
+    "cut",
+    "hole",
+    "bore",
+    "pocket",
+    "drill"
+  ],
+  "refusals": [
+    "Draw a circle to cut",
+    "Cut needs a solid"
+  ],
+  "pages": [
+    {
+      "title": "Cut a hole",
+      "figure": "modify.svg",
+      "rule": "Cut takes a circle out of a solid.",
+      "steps": [
+        {
+          "tool": "sketch",
+          "text": "Sketch a circle on a face of the solid."
+        },
+        {
+          "tool": "cut",
+          "text": "Cut. The circle becomes the hole."
+        }
+      ]
+    }
+  ]
+}

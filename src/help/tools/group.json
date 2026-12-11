@@ -1,0 +1,17 @@
+{
+  "id": "tools-group",
+  "title": "Tools",
+  "group": "Tools",
+  "words": ["tools", "menu", "measure", "drawing"],
+  "pages": [
+    {
+      "title": "Tools",
+      "figure": "tools.svg",
+      "rule": "Tools reads the model and makes a sheet of it. The Tools menu and the Tools toolbar are the same two commands.",
+      "steps": [
+        { "tool": "measure", "text": "Measure reads a distance." },
+        { "tool": "drawing", "text": "Drawing makes a third-angle sheet." }
+      ]
+    }
+  ]
+}

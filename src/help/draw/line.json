@@ -1,0 +1,29 @@
+{
+  "id": "line",
+  "title": "Line",
+  "group": "Draw",
+  "tool": "line",
+  "words": [
+    "line",
+    "straight",
+    "edge",
+    "segment"
+  ],
+  "pages": [
+    {
+      "title": "Line",
+      "figure": "draw.svg",
+      "rule": "A line is a straight edge between two points.",
+      "steps": [
+        {
+          "tool": "sketch",
+          "text": "Start a sketch first."
+        },
+        {
+          "tool": "line",
+          "text": "Click the start, then click the end."
+        }
+      ]
+    }
+  ]
+}

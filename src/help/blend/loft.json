@@ -1,0 +1,25 @@
+{
+  "id": "loft",
+  "title": "Blend sections",
+  "group": "Blend",
+  "tool": "loft",
+  "words": ["loft", "blend", "sections", "rail", "guide", "blade"],
+  "refusals": [
+    "A loft takes one guide rail",
+    "A loft needs two closed profiles",
+    "A loft needs a closed profile",
+    "A guide rail has to be an open path"
+  ],
+  "pages": [
+    {
+      "title": "Loft",
+      "figure": "loft.svg",
+      "rule": "Closed sketches are the sections. One open sketch is the rail.",
+      "steps": [
+        { "tool": "sketch", "text": "Sketch each section on its own plane. Close every one." },
+        { "tool": "curve", "text": "Sketch one open curve for the rail, through the sections." },
+        { "tool": "loft", "text": "Select the sections, then the rail, and loft." }
+      ]
+    }
+  ]
+}

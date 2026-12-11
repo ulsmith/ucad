@@ -1,0 +1,29 @@
+{
+  "id": "trim",
+  "title": "Trim",
+  "group": "Draw",
+  "tool": "trim",
+  "words": [
+    "trim",
+    "snip",
+    "erase",
+    "crossing"
+  ],
+  "pages": [
+    {
+      "title": "Trim",
+      "figure": "draw.svg",
+      "rule": "Trim removes the piece of a line between two crossings.",
+      "steps": [
+        {
+          "tool": "sketch",
+          "text": "Start a sketch, and cross two lines."
+        },
+        {
+          "tool": "trim",
+          "text": "Click the piece you want gone."
+        }
+      ]
+    }
+  ]
+}

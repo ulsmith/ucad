@@ -1,0 +1,19 @@
+{
+  "id": "sketch-group",
+  "title": "Sketch",
+  "group": "Draw",
+  "tool": "sketch",
+  "words": ["sketch", "draw", "menu", "drawing"],
+  "pages": [
+    {
+      "title": "Sketch",
+      "figure": "draw.svg",
+      "rule": "Sketch is where a drawing starts. The Sketch menu and the Sketch toolbar are the same tools.",
+      "steps": [
+        { "tool": "sketch", "text": "Start sketch on a plane or a flat face. Finish sketch closes it." },
+        { "text": "Line, curve, arc, circle, rectangle, polygon, and text draw the profile." },
+        { "text": "Offset and Mirror change lines you have drawn. Constraints hold them in place." }
+      ]
+    }
+  ]
+}

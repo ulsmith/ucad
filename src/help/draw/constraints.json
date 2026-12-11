@@ -1,0 +1,138 @@
+{
+  "id": "constraints",
+  "title": "Constraints",
+  "group": "Draw",
+  "tool": "sketch",
+  "words": [
+    "constraint",
+    "constraints",
+    "lock",
+    "dimension",
+    "relation"
+  ],
+  "refusals": [
+    "horizontal needs a line",
+    "vertical needs a line",
+    "Coincident needs two points",
+    "Distance needs two points or a line",
+    "Equal needs two lines or two circles",
+    "Tangent needs a line and a circle, or two circles",
+    "Angle needs two lines",
+    "Parallel needs two lines",
+    "Perpendicular needs two lines",
+    "Concentric needs two circles or arcs",
+    "Lock needs a point, a line, or a circle"
+  ],
+  "pages": [
+    {
+      "title": "Coincident",
+      "figure": "draw.svg",
+      "rule": "Coincident makes two points meet.",
+      "steps": [
+        {
+          "text": "Sketch, Coincident. Click the two points."
+        }
+      ]
+    },
+    {
+      "title": "Horizontal",
+      "figure": "draw.svg",
+      "rule": "Horizontal keeps a line level.",
+      "steps": [
+        {
+          "text": "Sketch, Horizontal. Click the line."
+        }
+      ]
+    },
+    {
+      "title": "Vertical",
+      "figure": "draw.svg",
+      "rule": "Vertical keeps a line upright.",
+      "steps": [
+        {
+          "text": "Sketch, Vertical. Click the line."
+        }
+      ]
+    },
+    {
+      "title": "Parallel",
+      "figure": "draw.svg",
+      "rule": "Parallel keeps two lines running the same way.",
+      "steps": [
+        {
+          "text": "Sketch, Parallel. Click the two lines."
+        }
+      ]
+    },
+    {
+      "title": "Perpendicular",
+      "figure": "draw.svg",
+      "rule": "Perpendicular keeps two lines at a right angle.",
+      "steps": [
+        {
+          "text": "Sketch, Perpendicular. Click the two lines."
+        }
+      ]
+    },
+    {
+      "title": "Tangent",
+      "figure": "draw.svg",
+      "rule": "Tangent makes a line touch a circle, or two circles touch.",
+      "steps": [
+        {
+          "text": "Sketch, Tangent. Click the line and the circle, or two circles."
+        }
+      ]
+    },
+    {
+      "title": "Equal",
+      "figure": "draw.svg",
+      "rule": "Equal makes two lines the same length, or two circles the same size.",
+      "steps": [
+        {
+          "text": "Sketch, Equal. Click the two lines, or the two circles."
+        }
+      ]
+    },
+    {
+      "title": "Distance",
+      "figure": "draw.svg",
+      "rule": "Distance sets the gap. Change the number in Properties.",
+      "steps": [
+        {
+          "text": "Sketch, Distance. Click two points, or one line."
+        }
+      ]
+    },
+    {
+      "title": "Angle",
+      "figure": "draw.svg",
+      "rule": "Angle sets the turn between two lines.",
+      "steps": [
+        {
+          "text": "Sketch, Angle. Click the two lines."
+        }
+      ]
+    },
+    {
+      "title": "Concentric",
+      "figure": "draw.svg",
+      "rule": "Concentric shares one centre between circles or arcs.",
+      "steps": [
+        {
+          "text": "Sketch, Concentric. Click the two circles or arcs."
+        }
+      ]
+    },
+    {
+      "title": "Lock",
+      "figure": "draw.svg",
+      "rule": "Lock holds a point, a line, or a circle where it is.",
+      "steps": [
+        {
+          "text": "Sketch, Lock. Click the point, the line, or the circle."
+        }
+      ]
+    }
+  ]
+}

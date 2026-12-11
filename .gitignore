@@ -1,0 +1,8 @@
+node_modules/
+.build/
+coverage/
+data/cad-data-documents/documents/
+*.log
+.env.local
+.cursor/
+dist/

@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<meta name="theme-color" content="#17191d" />
+		<title>uCad</title>
+		<script>
+			try {
+				if (localStorage.getItem('cad-theme') === 'light') document.documentElement.dataset.theme = 'light';
+			} catch (error) {
+				/* Storage can be blocked. The page stays dark. */
+			}
+		</script>
+		<link rel="icon" href="/icon.svg" />
+		<link rel="manifest" href="/manifest.webmanifest" />
+	</head>
+	<body>
+		<cad-workspace></cad-workspace>
+		<script type="module" src="/src/main.ts"></script>
+	</body>
+</html>

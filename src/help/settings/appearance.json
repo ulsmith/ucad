@@ -1,0 +1,38 @@
+{
+  "id": "appearance",
+  "title": "Appearance",
+  "group": "Settings",
+  "words": ["appearance", "theme", "look", "colour", "color", "dark", "light", "perspective", "parallel", "toolbar"],
+  "pages": [
+    {
+      "title": "Appearance",
+      "figure": "mark.svg",
+      "rule": "Settings, Appearance changes the look. Cad keeps the choice on this computer.",
+      "steps": []
+    },
+    {
+      "title": "Light mode",
+      "figure": "mark.svg",
+      "rule": "Light mode uses a light background for the menus, the panels, and the model. Dark mode is the usual look.",
+      "steps": [
+        { "text": "Settings, Appearance, then Use light mode or Use dark mode." }
+      ]
+    },
+    {
+      "title": "Model view",
+      "figure": "mark.svg",
+      "rule": "Parallel keeps a part the same size wherever it sits. Perspective makes a nearer part look larger.",
+      "steps": [
+        { "text": "Settings, Appearance, then Use parallel or Use perspective." }
+      ]
+    },
+    {
+      "title": "Often used tools",
+      "figure": "mark.svg",
+      "rule": "When this is on, each toolbar group puts the tools you use most first. Start sketch stays where it is.",
+      "steps": [
+        { "text": "Settings, Appearance, then Turn on or Turn off." }
+      ]
+    }
+  ]
+}

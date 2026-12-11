@@ -1,0 +1,29 @@
+{
+  "id": "rectangle",
+  "title": "Rectangle",
+  "group": "Draw",
+  "tool": "rectangle",
+  "words": [
+    "rectangle",
+    "box",
+    "square",
+    "plate"
+  ],
+  "pages": [
+    {
+      "title": "Rectangle",
+      "figure": "draw.svg",
+      "rule": "A rectangle is a closed profile. Extrude it into a plate or a block.",
+      "steps": [
+        {
+          "tool": "sketch",
+          "text": "Start a sketch first."
+        },
+        {
+          "tool": "rectangle",
+          "text": "Click one corner, then the opposite corner."
+        }
+      ]
+    }
+  ]
+}

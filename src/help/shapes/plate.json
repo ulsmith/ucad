@@ -1,0 +1,34 @@
+{
+  "id": "plate",
+  "title": "Plate with holes",
+  "group": "Shapes",
+  "tool": "pattern",
+  "words": [
+    "plate",
+    "holes",
+    "pattern",
+    "flange",
+    "drill"
+  ],
+  "pages": [
+    {
+      "title": "Plate with holes",
+      "figure": "plate.svg",
+      "rule": "Extrude the plate, cut one hole, then pattern the rest.",
+      "steps": [
+        {
+          "tool": "rectangle",
+          "text": "Sketch a rectangle and extrude it."
+        },
+        {
+          "tool": "circle",
+          "text": "Sketch one circle on the plate and cut it."
+        },
+        {
+          "tool": "pattern",
+          "text": "Pattern. Set the count and the spacing."
+        }
+      ]
+    }
+  ]
+}

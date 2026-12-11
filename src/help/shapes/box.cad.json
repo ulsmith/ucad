@@ -1,0 +1,49 @@
+{
+  "id": "box",
+  "name": "Box",
+  "kernel": "opencascade",
+  "version": 1,
+  "parameters": {
+    "cube-1.width": 30,
+    "cube-1.depth": 22,
+    "cube-1.height": 16,
+    "cube-1.anchored": 1,
+    "shell-1": 1.5
+  },
+  "bodies": [
+    {
+      "id": "body-1",
+      "name": "Box",
+      "features": [
+        "cube-1",
+        "shell-1"
+      ],
+      "placement": {
+        "x": 0,
+        "y": 0,
+        "z": 0,
+        "rx": 0,
+        "ry": 0,
+        "rz": 0
+      }
+    }
+  ],
+  "features": [
+    {
+      "id": "cube-1",
+      "name": "Block",
+      "type": "cube",
+      "mode": "new",
+      "width": "cube-1.width",
+      "depth": "cube-1.depth",
+      "height": "cube-1.height"
+    },
+    {
+      "id": "shell-1",
+      "name": "Shell",
+      "type": "shell",
+      "face": "cube-1.end",
+      "wall": "shell-1"
+    }
+  ]
+}

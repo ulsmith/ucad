@@ -1,0 +1,47 @@
+{
+  "id": "edit",
+  "title": "Edit",
+  "group": "Edit",
+  "words": ["edit", "undo", "redo", "copy", "paste", "delete", "version", "versions"],
+  "refusals": ["Copy a part to paste another.", "Open a part to paste into."],
+  "pages": [
+    {
+      "title": "Undo",
+      "figure": "mark.svg",
+      "rule": "Edit, Undo takes back the last change. The shortcut is Ctrl+Z.",
+      "steps": []
+    },
+    {
+      "title": "Redo",
+      "figure": "mark.svg",
+      "rule": "Edit, Redo puts that change back. The shortcut is Ctrl+Y or Ctrl+Shift+Z.",
+      "steps": []
+    },
+    {
+      "title": "Copy",
+      "figure": "mark.svg",
+      "rule": "Edit, Copy copies the selected part. The shortcut is Ctrl+C.",
+      "steps": []
+    },
+    {
+      "title": "Paste",
+      "figure": "mark.svg",
+      "rule": "Edit, Paste adds the copied part. The shortcut is Ctrl+V.",
+      "steps": []
+    },
+    {
+      "title": "Delete",
+      "figure": "mark.svg",
+      "rule": "Edit, Delete removes the selection. The shortcut is Del.",
+      "steps": []
+    },
+    {
+      "title": "Versions",
+      "figure": "mark.svg",
+      "rule": "Edit, Part, Versions keeps several sizes of one part. Add a version, switch to it, then change its sizes. The one you left stays as it was.",
+      "steps": [
+        { "text": "Versions belong to a part, not an assembly." }
+      ]
+    }
+  ]
+}

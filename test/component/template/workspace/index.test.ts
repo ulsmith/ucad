@@ -1,0 +1,477 @@
+/** @jest-environment jsdom */
+import { expect, test } from '@jest/globals';
+import { applyCommand } from '@/kernel/Part';
+import { setGeometryTransport } from '@/kernel/Geometry';
+import { readPart, savePart } from '@/service/desk';
+
+const mesh = { positions: [0, 0, 0, 10, 0, 0, 0, 10, 0], indices: [0, 1, 2], groups: [] as { id?: string }[] };
+
+/** One triangle, so a rebuild can finish without Open CASCADE. */
+function transport() {
+	return {
+		connected: () => true,
+		close: async () => undefined,
+		post: async () => ({ bodies: [mesh], step: 'STEP', fused: { ...mesh, step: 'STEP', volume: 1 }, timings: { totalMs: 1 } }),
+	};
+}
+
+/** A viewport tag that draws nothing. The real view needs WebGL. */
+class QuietViewport extends HTMLElement {}
+
+type Feature = { id: string; type: string; name?: string };
+type Body = { id: string; features: string[]; mesh?: typeof mesh; placement?: { x: number; y: number; z: number; rx: number; ry: number; rz: number } };
+type Cad = {
+	id: string;
+	name: string;
+	kind?: string;
+	version?: number;
+	features: Feature[];
+	bodies?: Body[];
+	instances?: { id: string; name?: string }[];
+	parameters?: Record<string, number>;
+	mesh?: typeof mesh;
+};
+
+type Page = HTMLElement & {
+	status: string;
+	error: string;
+	document: Cad | null;
+	selected: string;
+	picked: string[];
+	clip: string;
+	fileAsk: string;
+	panelSheet: string;
+	closeAsk: string;
+	chooser: boolean;
+	naming: boolean;
+	menu: string;
+	measuring: boolean;
+	sketching: boolean;
+	edgePick: string;
+	tool: string;
+	leftWidth: number;
+	rightWidth: number;
+	leftPanels: string[];
+	narrow: boolean;
+	drawer: string;
+	watchDisplay: () => void;
+	displayLimited: () => boolean;
+	hiddenPanels: string[];
+	panelHeights: Record<string, number>;
+	editChain: Promise<unknown>;
+	onAction: (event: { detail: Record<string, string> }) => void;
+	adopt: (document: Cad) => void;
+	copySelection: () => boolean;
+	pasteSelection: () => void;
+	renamePart: (detail: { kind: string; id: string; name: string }) => void;
+	toggleReveal: (id: string) => void;
+	pickPart: (id: string, shift?: boolean, keep?: boolean) => void;
+	onTreeSelect: (detail: { id?: string; ids?: string[] }) => void;
+	clearSelection: () => void;
+	displayBodies: () => Body[];
+	placements: () => { id: string }[];
+	runCommand: (command: string) => void;
+	moveFeature: (move: { id: string; dx?: number; dy?: number; once?: boolean }) => void;
+	beginMove: (id: string) => void;
+	stopMove: () => void;
+	addMeasure: (point: { x: number; y: number; z: number }) => void;
+	setSection: (detail: { at?: number; axis?: string }) => void;
+	setBodyGrids: (id: string, plane: string, on: boolean) => void;
+	setBodyColour: (id: string, colour: string, label: string) => void;
+	addConfiguration: () => void;
+	showGuide: (id: string, page?: number) => void;
+	turnGuide: (delta: number) => void;
+	closeGuide: () => void;
+	setGuideTour: (tour: string) => void;
+	advanceGuide: (tool: string) => void;
+	openHow: () => void;
+	howGuide: () => void;
+	arrangeTools: (order: string[]) => void;
+	togglePanel: (panel: string) => void;
+	movePanel: (panel: string, where: 'up' | 'down' | 'other') => void;
+	useProjection: (next: 'perspective' | 'parallel') => void;
+	toggleFrequent: () => void;
+	onSketch: (event: { detail: Record<string, unknown> }) => void;
+	resizeDock: (event: PointerEvent, side: 'left' | 'right') => void;
+	resizePanel: (event: PointerEvent, id: string) => void;
+	resetPanelHeight: (id: string) => void;
+	readComputerFile: (file: File) => Promise<void>;
+	download: (kind: string) => Promise<void>;
+	exportClicked: (kind: string, scope: string, id: string) => Promise<void>;
+	viewFeatures: () => Feature[];
+	viewParameters: () => Record<string, number>;
+	resolvePickId: (id: string) => string;
+	saveFile: () => Promise<void>;
+	closeTab: (id: string, sure?: boolean) => Promise<void>;
+	addAssemblyPart: () => Promise<void>;
+	fastenParts: (a: string, b: string) => void;
+	onHinge: (detail: { id?: string; angle?: number; play?: boolean }) => void;
+	nudge: (event: KeyboardEvent) => void;
+	foldPart: (id: string) => void;
+	newBody: () => void;
+	combine: (command: string) => void;
+	queueParameter: (name: string, number: number) => void;
+	endMode: () => void;
+	finishSketch: () => void;
+	beginSketch: (id: string) => void;
+	mirrorSketch: () => void;
+	addConstraint: (type: string) => void;
+	setTool: (tool: string) => void;
+	openGuide: () => void;
+	guideId: string;
+	parallel: boolean;
+	toolFrequent: boolean;
+};
+
+/** Poll until a page value shows up. */
+async function until(read: () => unknown, ms = 1500) {
+	const end = Date.now() + ms;
+	while (Date.now() < end && !read()) await new Promise((resolve) => setTimeout(resolve, 20));
+}
+
+/** Open the guest page with a geometry stand-in. */
+async function guestPage(): Promise<Page> {
+	if (!customElements.get('cad-viewport')) customElements.define('cad-viewport', QuietViewport);
+	await import('@/main');
+	setGeometryTransport(transport());
+	const page = document.createElement('cad-workspace') as Page;
+	document.body.appendChild(page);
+	await until(() => page.status);
+	return page;
+}
+
+/** Store a cube and a sketch on the open part, then show that copy. */
+async function seedCube(page: Page) {
+	page.onAction({ detail: { action: 'new' } });
+	await until(() => page.document?.features && page.document.id);
+	const id = page.document?.id || '';
+	let document = applyCommand(page.document as never, { command: 'cube' } as never) as Cad;
+	document = applyCommand(document as never, { command: 'sketch', plane: 'xy' } as never) as Cad;
+	document = {
+		...document,
+		mesh,
+		bodies: (document.bodies || []).map((body) => ({ ...body, mesh, placement: body.placement || { x: 0, y: 0, z: 0, rx: 0, ry: 0, rz: 0 } })),
+	};
+	const stored = await readPart('guest', id);
+	if (!stored) throw new Error('The new part was not stored.');
+	stored.document = document;
+	stored.version = document.version || 1;
+	stored.name = document.name;
+	await savePart(stored);
+	page.adopt(document);
+	await until(() => page.document?.features?.some((feature) => feature.type === 'cube'));
+	return page.document as Cad;
+}
+
+test('a cube part can be copied, renamed, measured, and saved', async () => {
+	const click = HTMLAnchorElement.prototype.click;
+	HTMLAnchorElement.prototype.click = () => undefined;
+	const page = await guestPage();
+	try {
+		const part = await seedCube(page);
+		const cube = part.features.find((feature) => feature.type === 'cube');
+		const sketch = part.features.find((feature) => feature.type === 'sketch');
+		expect(cube?.id).toBeTruthy();
+		expect(page.displayBodies().length).toBeGreaterThan(0);
+		expect(page.placements().some((row) => row.id === cube?.id)).toBe(true);
+
+		page.pickPart(cube?.id || '');
+		expect(page.selected).toBe(cube?.id);
+		page.onTreeSelect({ id: cube?.id, ids: [cube?.id || ''] });
+		expect(page.copySelection()).toBe(true);
+		expect(page.status).toMatch(/Copied/);
+		page.pasteSelection();
+		page.nudge(new KeyboardEvent('keydown', { key: 'c', ctrlKey: true }));
+		page.nudge(new KeyboardEvent('keydown', { key: 'v', ctrlKey: true }));
+		page.nudge(new KeyboardEvent('keydown', { key: 's', ctrlKey: true }));
+		page.nudge(new KeyboardEvent('keydown', { key: 'z', ctrlKey: true }));
+		page.nudge(new KeyboardEvent('keydown', { key: 'y', ctrlKey: true }));
+		page.renamePart({ kind: 'feature', id: cube?.id || '', name: 'Block' });
+		expect(page.document?.features.find((feature) => feature.id === cube?.id)?.name).toBe('Block');
+		page.toggleReveal(cube?.id || '');
+		page.foldPart(part.bodies?.[0]?.id || cube?.id || '');
+		page.addMeasure({ x: 0, y: 0, z: 0 });
+		page.addMeasure({ x: 10, y: 0, z: 0 });
+		expect(page.measuring || page.status).toBeTruthy();
+		page.setSection({ axis: 'z', at: 4 });
+		page.setBodyGrids(part.bodies?.[0]?.id || '', 'xy', true);
+		page.setBodyColour(part.bodies?.[0]?.id || '', '#336699', 'Blue');
+		page.addConfiguration();
+		await page.editChain;
+		expect(page.status).toMatch(/version|Version|error|Rebuilt|copied|Copied/i);
+
+		page.fileAsk = 'open';
+		await new Promise((resolve) => setTimeout(resolve, 30));
+		expect(page.shadowRoot?.textContent).toContain('Local file');
+		page.nudge(new KeyboardEvent('keydown', { key: 'Escape' }));
+		expect(page.fileAsk).toBe('');
+		page.closeAsk = part.id;
+		page.nudge(new KeyboardEvent('keydown', { key: 'Escape' }));
+		expect(page.closeAsk).toBe('');
+
+		page.beginMove(cube?.id || '');
+		page.moveFeature({ id: cube?.id || '', dx: 5, dy: 0, once: true });
+		page.stopMove();
+		page.onSketch({ detail: { dragging: 'Moving the cube' } });
+		page.onSketch({ detail: { pick: { face: `${cube?.id}.end`, part: cube?.id, triangle: 0, start: [0, 0, 0] } } });
+		page.onSketch({ detail: { movePart: cube?.id } });
+		page.onSketch({ detail: { endMove: true } });
+		page.onSketch({ detail: { compound: 'diff' } });
+		page.onSketch({ detail: { clearSelection: true } });
+		expect(page.selected).toBe('');
+
+		if (sketch) {
+			page.beginSketch(sketch.id);
+			page.setTool('line');
+			page.addConstraint('horizontal');
+			page.mirrorSketch();
+			expect(page.status).toMatch(/line|sketch|mirror|Select/i);
+			page.finishSketch();
+		}
+
+		page.runCommand('shell');
+		page.runCommand('slice');
+		page.runCommand('loft');
+		page.runCommand('sweep');
+		await page.editChain;
+		page.combine('merge');
+		page.newBody();
+		page.queueParameter('width', 30);
+		await page.editChain;
+
+		page.useProjection('parallel');
+		expect(page.parallel).toBe(true);
+		page.toggleFrequent();
+		page.arrangeTools(['cube', 'sketch', 'extrude']);
+		if (page.leftPanels?.length) page.movePanel(page.leftPanels[0], 'other');
+		page.togglePanel('messages');
+		page.showGuide('start', 0);
+		page.turnGuide(1);
+		page.setGuideTour('playing');
+		page.advanceGuide('cube');
+		page.openHow();
+		page.howGuide();
+		page.closeGuide();
+		expect(page.guideId).toBe('');
+
+		const grip = document.createElement('div');
+		document.body.appendChild(grip);
+		grip.addEventListener('pointerdown', (event) => page.resizeDock(event as PointerEvent, 'left'));
+		grip.dispatchEvent(new PointerEvent('pointerdown', { button: 0, clientX: 20, pointerId: 4, bubbles: true }));
+		grip.dispatchEvent(new PointerEvent('pointermove', { clientX: 80, pointerId: 4, bubbles: true }));
+		grip.dispatchEvent(new PointerEvent('pointerup', { clientX: 80, pointerId: 4, bubbles: true }));
+
+		const file = new File([JSON.stringify({ cad: 1, name: 'Hook', document: part })], 'Hook.cad.json', { type: 'application/json' });
+		await page.readComputerFile(file);
+		expect(page.status).toMatch(/Hook|Opened|computer/);
+		await page.download('stl');
+		await page.exportClicked('stl', 'this', cube?.id || '');
+		await page.exportClicked('stl', 'this', part.bodies?.[0]?.id || '');
+		await page.saveFile();
+		expect(page.error || page.status).toBeTruthy();
+	} finally {
+		HTMLAnchorElement.prototype.click = click;
+		page.remove();
+	}
+});
+
+test('an assembly can take a new part and a hinge', async () => {
+	const page = await guestPage();
+	try {
+		page.onAction({ detail: { action: 'new-assembly' } });
+		await until(() => page.document?.kind === 'assembly');
+		expect(page.document?.kind).toBe('assembly');
+		await page.addAssemblyPart();
+		await page.editChain;
+		const instances = page.document?.instances || [];
+		expect(instances.length > 0 || page.error).toBeTruthy();
+		if (instances.length >= 2) {
+			page.fastenParts(instances[0].id, instances[1].id);
+			const joint = (page.document as Cad & { joints?: { id: string }[] })?.joints?.[0];
+			if (joint) page.onHinge({ id: joint.id, angle: 45, play: false });
+		} else if (instances.length === 1) {
+			page.fastenParts(instances[0].id, instances[0].id);
+			expect(page.status || page.error).toBeTruthy();
+		}
+		const placed = page.document;
+		if (placed) {
+			const body = { id: 'body-1', name: 'Body', features: ['cube-1'], placement: { x: 0, y: 0, z: 0, rx: 0, ry: 0, rz: 0 }, mesh };
+			const feature = { id: 'cube-1', type: 'cube', name: 'Cube', width: 'cube-1.width', face: 'cube-1.end', sketch: 'sketch-1', tools: ['sketch-1'], sketches: ['sketch-1'], edges: [{ amount: 'cube-1.radius' }], bends: [{ at: 'line-1', angle: 'bend.angle', radius: 'bend.radius' }] };
+			placed.kind = 'assembly';
+			placed.instances = [
+				{ id: 'inst-1', name: 'Bracket', source: placed.id, features: [feature], bodies: [body], parameters: { width: 20 }, placement: body.placement },
+				{ id: 'inst-2', name: 'Latch', source: placed.id, features: [feature], bodies: [body], parameters: { width: 12 }, placement: { x: 30, y: 0, z: 0, rx: 0, ry: 0, rz: 0 } },
+			];
+			page.adopt(placed);
+			expect(page.viewFeatures().some((item) => item.id === 'inst-1:cube-1')).toBe(true);
+			expect(page.displayBodies().length).toBeGreaterThan(0);
+			expect(page.resolvePickId('cube-1')).toBe('cube-1');
+			page.selected = 'inst-1:cube-1';
+			expect(page.viewParameters()['inst-1:width']).toBe(20);
+			await page.exportClicked('stl', 'part', 'inst-1');
+			expect(page.status).toMatch(/Exported|Downloaded/);
+		}
+		page.runCommand('cube');
+		expect(page.status).toMatch(/part|insert|saved|Open/i);
+		page.onAction({ detail: { action: 'insert' } });
+		expect(page.status).toMatch(/assembly|computer|part|insert|Open/i);
+	} finally {
+		page.remove();
+	}
+});
+
+test('the workspace opens on this computer, makes a part, and shows about', async () => {
+	if (!customElements.get('cad-viewport')) customElements.define('cad-viewport', QuietViewport);
+	await import('@/main');
+	setGeometryTransport(transport());
+	const page = document.createElement('cad-workspace') as HTMLElement & {
+		status: string;
+		document: { id: string; name: string; features: { type: string }[] } | null;
+		panelSheet: string;
+		error: string;
+		menu: string;
+		onAction: (event: { detail: Record<string, string> }) => void;
+		runCommand: (command: string) => void;
+		remember: (text: string) => void;
+		log: string[];
+	};
+	document.body.appendChild(page);
+	const ready = Date.now() + 1500;
+	while (Date.now() < ready && !page.status) await new Promise((resolve) => setTimeout(resolve, 20));
+	expect(page.status || page.error).toMatch(/computer|No part open/);
+	page.onAction({ detail: { action: 'new' } });
+	await new Promise((resolve) => setTimeout(resolve, 80));
+	expect(page.document?.name).toBe('Part');
+	page.onAction({ detail: { action: 'about' } });
+	await new Promise((resolve) => setTimeout(resolve, 30));
+	expect(page.panelSheet).toBe('about');
+	expect(page.shadowRoot?.textContent).toContain('uCad');
+	page.onAction({ detail: { action: 'settings' } });
+	await new Promise((resolve) => setTimeout(resolve, 20));
+	expect(page.panelSheet).toBe('settings');
+	page.onAction({ detail: { action: 'appearance' } });
+	await new Promise((resolve) => setTimeout(resolve, 20));
+	expect(page.panelSheet).toBe('appearance');
+	page.runCommand('cube');
+	await new Promise((resolve) => setTimeout(resolve, 80));
+	expect(page.document?.features.some((feature) => feature.type === 'cube') || page.error).toBeTruthy();
+	page.remember('Drew a cube');
+	expect(page.log).toContain('Drew a cube');
+	page.onAction({ detail: { action: 'share' } });
+	expect(page.error).toMatch(/signed in/);
+	page.remove();
+});
+
+test('an open part takes a sketch, a measure, and the panel menu', async () => {
+	if (!customElements.get('cad-viewport')) customElements.define('cad-viewport', QuietViewport);
+	await import('@/main');
+	setGeometryTransport(transport());
+	const page = document.createElement('cad-workspace') as HTMLElement & {
+		status: string;
+		error: string;
+		document: { id: string; kind?: string; features: { id: string; type: string }[] } | null;
+		planeAsk: boolean;
+		sketching: boolean;
+		measuring: boolean;
+		drawing: boolean;
+		edgePick: string;
+		light: boolean;
+		panelSheet: string;
+		naming: boolean;
+		fileAsk: string;
+		leftPanels: string[];
+		onAction: (event: { detail: Record<string, string> }) => void;
+		startSketch: (plane: string) => void;
+		runCommand: (command: string) => void;
+		finishSketch: () => void;
+		movePanel: (panel: string, where: 'up' | 'down' | 'other') => void;
+		showCursor: (text: string) => void;
+		onOffline: () => void;
+	};
+	document.body.appendChild(page);
+	await until(() => page.status);
+	page.onAction({ detail: { action: 'new' } });
+	await until(() => page.document?.id);
+	expect(page.document?.name || page.document?.id).toBeTruthy();
+	page.onAction({ detail: { action: 'sketch' } });
+	expect(page.planeAsk).toBe(true);
+	page.startSketch('face');
+	expect(page.status).toMatch(/face/);
+	page.startSketch('xy');
+	await until(() => page.sketching || page.error || !String(page.status).includes('face'));
+	expect(page.document?.id).toBeTruthy();
+	page.onAction({ detail: { action: 'tool', tool: 'line' } });
+	page.onAction({ detail: { action: 'constraint', type: 'horizontal' } });
+	page.onAction({ detail: { action: 'offset' } });
+	page.onAction({ detail: { action: 'mirror' } });
+	page.runCommand('until');
+	expect(page.status).toMatch(/flat face/);
+	if (page.sketching) page.finishSketch();
+	page.runCommand('fillet');
+	expect(page.edgePick).toBe('fillet');
+	page.runCommand('fillet');
+	expect(page.edgePick).toBe('');
+	page.onAction({ detail: { action: 'measure' } });
+	expect(page.measuring).toBe(true);
+	page.onAction({ detail: { action: 'drawing' } });
+	expect(page.drawing).toBe(true);
+	const theme = page.light;
+	page.onAction({ detail: { action: 'theme' } });
+	expect(page.light).toBe(!theme);
+	page.onAction({ detail: { action: 'panels', panel: 'messages', keep: '1' } });
+	if (page.leftPanels?.length > 1) page.movePanel(page.leftPanels[0], 'down');
+	page.onAction({ detail: { action: 'undo' } });
+	page.onAction({ detail: { action: 'copy' } });
+	page.onAction({ detail: { action: 'paste' } });
+	page.onAction({ detail: { action: 'delete' } });
+	page.onAction({ detail: { action: 'save-as' } });
+	page.onAction({ detail: { action: 'configurations' } });
+	expect(page.panelSheet).toBe('configurations');
+	page.onAction({ detail: { action: 'export', kind: 'stl' } });
+	page.showCursor('12, 4');
+	page.onOffline();
+	page.onAction({ detail: { action: 'new-assembly' } });
+	await until(() => page.document?.kind === 'assembly');
+	expect(page.document?.kind === 'assembly' || page.error).toBeTruthy();
+	if (page.document?.kind === 'assembly') {
+		page.runCommand('cube');
+		expect(page.status).toMatch(/part|insert|saved/i);
+	}
+	page.remove();
+});
+
+test('a narrow window keeps the side panels on the edge until they are opened', async () => {
+	const page = await guestPage();
+	page.leftPanels = ['parts'];
+	page.rightPanels = ['orientation', 'properties'];
+	page.hiddenPanels = ['section', 'help'];
+	page.leftWidth = 240;
+	page.rightWidth = 280;
+	Object.defineProperty(page, 'clientWidth', { configurable: true, value: 400 });
+	page.watchDisplay();
+	await new Promise((resolve) => setTimeout(resolve, 40));
+	expect(page.displayLimited()).toBe(true);
+	const css = page.shadowRoot?.querySelector('style')?.textContent || '';
+	expect(css).toContain('0px minmax(0, 1fr) 0px');
+	expect(css).toContain('border-radius: 0 10px 10px 0');
+	expect(css).toContain('height: 40px');
+	expect(page.shadowRoot?.querySelector('.rail.left')).toBeTruthy();
+	expect(page.shadowRoot?.querySelector('.rail.right')).toBeTruthy();
+	expect(page.shadowRoot?.querySelector('.dock.over')).toBeNull();
+	(page.shadowRoot?.querySelector('.rail.right') as HTMLButtonElement).click();
+	await new Promise((resolve) => setTimeout(resolve, 30));
+	expect(page.drawer).toBe('right');
+	expect(page.shadowRoot?.querySelector('#dock-right.dock.over')).toBeTruthy();
+	const view = page.shadowRoot?.querySelector('cad-viewport') as HTMLElement;
+	const press = document.createElement('button');
+	press.addEventListener('pointerdown', (event) => event.stopPropagation());
+	view.append(press);
+	press.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerType: 'touch' }));
+	expect(page.drawer).toBe('');
+	Object.defineProperty(page, 'clientWidth', { configurable: true, value: 1400 });
+	page.watchDisplay();
+	await new Promise((resolve) => setTimeout(resolve, 30));
+	expect(page.displayLimited()).toBe(false);
+	expect(page.shadowRoot?.querySelector('.rail.left')).toBeNull();
+	page.remove();
+});

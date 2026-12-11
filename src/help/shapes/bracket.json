@@ -1,0 +1,45 @@
+{
+  "id": "bracket",
+  "title": "Bracket",
+  "group": "Shapes",
+  "tool": "bend",
+  "words": [
+    "bracket",
+    "angle",
+    "fold",
+    "sheet",
+    "bend"
+  ],
+  "pages": [
+    {
+      "title": "The blank",
+      "figure": "path.svg",
+      "rule": "A bracket starts as a flat sheet.",
+      "steps": [
+        {
+          "tool": "sketch",
+          "text": "Sketch a closed rectangle."
+        },
+        {
+          "tool": "sheet",
+          "text": "Sheet. Set a thickness thinner than the sketch."
+        }
+      ]
+    },
+    {
+      "title": "The fold",
+      "figure": "path.svg",
+      "rule": "Bend lifts one side. The angle is the fold.",
+      "steps": [
+        {
+          "tool": "bend",
+          "text": "Bend. Set where it folds, the angle, and the radius."
+        },
+        {
+          "tool": "flat",
+          "text": "Flat pattern shows the blank. Run it again to fold."
+        }
+      ]
+    }
+  ]
+}

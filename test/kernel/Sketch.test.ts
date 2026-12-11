@@ -1,0 +1,111 @@
+import { expect, test } from '@jest/globals';
+import { createPlate } from '@/kernel/Plate';
+import { applyCommand, createBlank } from '@/kernel/Part';
+import { prepareFont } from '@/kernel/textOutline';
+import { editSketch, ensureSketch, holeCircle, plateLoop, sealProfile, sketchPath, sketchReady, solveSketch } from '@/kernel/Sketch';
+import { polygonCorners, rectangleCorners, regionLoop, sketchRegions } from '@/kernel/SketchItems';
+import { RebuildError } from '@/kernel/RebuildError';
+import type { CadDocument, SketchFeature } from '@/types/model';
+
+test('a new sketch accepts a line, a circle, and a rectangle', () => {
+	const document = applyCommand(createBlank('part-1', 'Part'), { command: 'sketch' });
+	expect(sketchReady(document)).toBe(true);
+	const sketch = document.features[0].id;
+	const lined = editSketch(document, { sketch, line: { x1: 0, y1: 0, x2: 12, y2: 0 } });
+	const drawing = lined.features[0] as SketchFeature;
+	expect(drawing.items?.some((item) => item.kind === 'line')).toBe(true);
+	const circled = editSketch(lined, { sketch, circle: { x: 4, y: 4, radius: 2 } });
+	expect((circled.features[0] as SketchFeature).items?.some((item) => item.kind === 'circle')).toBe(true);
+	const boxed = editSketch(circled, { sketch, rectangle: { x1: 0, y1: 0, x2: 8, y2: 5 } });
+	expect((boxed.features[0] as SketchFeature).items?.some((item) => item.kind === 'rectangle')).toBe(true);
+	expect(() => editSketch(boxed, { sketch, line: { x1: 0, y1: 0, x2: 0.01, y2: 0 } })).toThrow(RebuildError);
+	expect(() => editSketch(boxed, { sketch, circle: { x: 0, y: 0, radius: 0 } })).toThrow(/radius/);
+});
+
+test('a plate sketch solves, loops, and reports its hole', () => {
+	const plate = createPlate('plate-1', 'Plate');
+	expect(sketchReady(plate)).toBe(true);
+	const solved = solveSketch(structuredClone(plate));
+	const sketch = solved.features[0] as SketchFeature;
+	sealProfile(sketch);
+	expect(sketch.profiles.find((profile) => profile.role === 'outer')?.entities.length).toBeGreaterThan(2);
+	expect(plateLoop(sketch).length).toBeGreaterThan(2);
+	expect(holeCircle(solved).radius).toBeCloseTo(2.6);
+	const dragged = editSketch(structuredClone(plate), { drag: { point: 'se', x: 50, y: -30 } });
+	expect(dragged.parameters.width).toBe(100);
+	expect(sketchPath(sketch).length).toBeGreaterThan(1);
+});
+
+test('a hole without a drawing still receives the default circle', () => {
+	const document = createBlank('part-1', 'Part');
+	document.parameters = { width: 40, depth: 20, thickness: 4, hole: 6, fillet: 1 };
+	document.features.push({ id: 'hole-1', type: 'hole', face: 'extrude-1.end', profile: '' });
+	const next = ensureSketch(document);
+	const hole = next.features.find((feature) => feature.type === 'hole');
+	expect(hole && hole.type === 'hole' && hole.profile).toBe('circle-1');
+	expect(sketchReady(next)).toBe(false);
+});
+
+/** A new sketch on an empty part. */
+function drawing(): CadDocument {
+	return applyCommand(createBlank('part-1', 'Part'), { command: 'sketch' });
+}
+
+/** The only sketch on the part. */
+function sketchOf(document: CadDocument): SketchFeature {
+	return document.features[0] as SketchFeature;
+}
+
+test('lines, arcs, curves, and closed shapes can be drawn and changed', async () => {
+	await prepareFont();
+	let document = drawing();
+	const sketch = sketchOf(document).id;
+	document = editSketch(document, { sketch, line: { x1: 0, y1: 0, x2: 10, y2: 0 } });
+	document = editSketch(document, { sketch, arc: { x1: 0, y1: 0, x2: 10, y2: 0, x3: 5, y3: 4 } });
+	document = editSketch(document, { sketch, curve: { points: [{ x: 0, y: 0 }, { x: 10, y: 0 }, { x: 20, y: 4 }] } });
+	document = editSketch(document, { sketch, curvePoint: { item: 'curve-1', x: 5, y: 0 } });
+	document = editSketch(document, { sketch, polygon: { x: 0, y: 0, radius: 8, sides: 5 } });
+	document = editSketch(document, { sketch, text: { letters: 'Hi', x: 0, y: 0, size: 8 } });
+	document = editSketch(document, { sketch, letters: { item: 'text-1', text: 'Go' } });
+	document = editSketch(document, { sketch, drag: { point: 'line-1-p1', x: 4, y: 6 } });
+	document = editSketch(document, { sketch, shift: { points: [{ id: 'line-1-p0', x: 1, y: 2 }] } });
+	document = editSketch(document, { sketch, constraint: { type: 'horizontal', line: 'line-1-e0' } });
+	const items = sketchOf(document).items || [];
+	expect(items.map((item) => item.kind)).toEqual(expect.arrayContaining(['line', 'arc', 'curve', 'polygon', 'text']));
+	expect(items.find((item) => item.kind === 'curve' && item.id === 'curve-1')).toMatchObject({ count: 4 });
+	expect(items.find((item) => item.kind === 'text')?.text).toBe('Go');
+	expect(document.parameters['sketch-1.line-1.y1']).toBe(2);
+	expect(document.parameters['sketch-1.line-1.y2']).toBe(8);
+	expect(sketchOf(document).constraints.some((constraint) => constraint.type === 'horizontal')).toBe(true);
+	expect(rectangleCorners(0, 0, 10, 4, 0)).toHaveLength(4);
+	expect(polygonCorners(0, 0, 8, 5, 0)).toHaveLength(5);
+	expect(() => editSketch(document, { sketch, text: { letters: '', x: 0, y: 0, size: 8 } })).toThrow(RebuildError);
+	expect(() => editSketch(document, { sketch, text: { letters: 'Hi', x: 0, y: 0, size: 0.2 } })).toThrow(/at least 1/);
+});
+
+test('closed shapes can be offset, mirrored, combined, and trimmed', () => {
+	let document = drawing();
+	const sketch = sketchOf(document).id;
+	document = editSketch(document, { sketch, circle: { x: 4, y: 4, radius: 3 } });
+	document = editSketch(document, { sketch, rectangle: { x1: 0, y1: 0, x2: 10, y2: 6 } });
+	document = editSketch(document, { sketch, rectangle: { x1: 2, y1: 1, x2: 6, y2: 4 } });
+	document = editSketch(document, { sketch, offset: { distance: 1, item: 'circle-1' } });
+	document = editSketch(document, { sketch, mirror: { items: ['rect-1'] } });
+	document = editSketch(document, { sketch, turn: { item: 'rect-1', angle: 90 } });
+	document = editSketch(document, { sketch, combine: { kind: 'diff', target: 'rect-1', tools: ['rect-2'] } });
+	const regions = sketchRegions(sketchOf(document), document.parameters);
+	expect(regions.some((region) => 'op' in region && region.op === 'diff')).toBe(true);
+	const circle = regions.find((region) => 'circle' in region);
+	expect(circle && regionLoop(circle)).toHaveLength(64);
+	const combo = regions.find((region) => 'op' in region);
+	if (combo) expect(() => regionLoop(combo)).toThrow(/plain closed shape/);
+	let trimmed = drawing();
+	trimmed = editSketch(trimmed, { line: { x1: 0, y1: 0, x2: 10, y2: 0 } });
+	trimmed = editSketch(trimmed, { line: { x1: 5, y1: -5, x2: 5, y2: 5 } });
+	trimmed = editSketch(trimmed, { trim: { line: 'line-1-e0', x: 2, y: 0 } });
+	expect(trimmed.parameters['sketch-1.line-1.x1']).toBe(5);
+	document = editSketch(document, { sketch, remove: { item: 'diff-1' } });
+	expect(sketchOf(document).items?.some((item) => item.kind === 'diff')).toBe(false);
+	expect(() => editSketch(document, { sketch, offset: { distance: 0 } })).toThrow(/distance/);
+	expect(() => editSketch(document, { sketch, mirror: { items: [] } })).toThrow(RebuildError);
+});

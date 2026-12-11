@@ -1,0 +1,58 @@
+/** @jest-environment jsdom */
+import { expect, test } from '@jest/globals';
+import { cadFileName, canPickComputerDirectory, computerDirectory, computerPickFailure, diskChild, diskFolderOf, diskPathFor, documentForDiskPath, forgetComputerDirectory, forgetDiskPath, forgetDiskPrefix, knownDiskBytes, makeDiskFolder, moveDiskEntry, readDiskBytes, readDiskText, rememberComputerDirectory, rememberDiskPath, removeDisk, removeDiskFolder, renameDiskEntry, requestCachedPermission, requestComputerPermission, retargetDiskPaths, scanComputer, useDocumentsDirectory, writeDiskText } from '@/service/disk';
+import { directory } from '../fixtures/directoryHandle.ts';
+
+test('disk paths remember which part owns a file', () => {
+	expect(diskChild('/', 'a.cad.json')).toBe('/a.cad.json');
+	expect(diskChild('jobs', 'a.cad.json')).toBe('jobs/a.cad.json');
+	expect(diskFolderOf('jobs/a.cad.json')).toBe('jobs');
+	expect(diskFolderOf('a.cad.json')).toBe('');
+	expect(cadFileName('Hook')).toBe('Hook.cad.json');
+	expect(cadFileName('hook.cad.json')).toBe('hook.cad.json');
+	expect(cadFileName('../secret')).toBe('-secret.cad.json');
+	rememberDiskPath('part-1', 'jobs/hook.cad.json');
+	expect(diskPathFor('part-1')).toBe('jobs/hook.cad.json');
+	expect(documentForDiskPath('jobs/hook.cad.json')).toBe('part-1');
+	rememberDiskPath('part-2', 'jobs/hook.cad.json');
+	expect(diskPathFor('part-1')).toBe('');
+	retargetDiskPaths('jobs', 'archive');
+	expect(diskPathFor('part-2')).toBe('archive/hook.cad.json');
+	expect(forgetDiskPrefix('archive')).toEqual(['part-2']);
+	rememberDiskPath('part-3', 'loose.cad.json');
+	expect(forgetDiskPath('loose.cad.json')).toEqual(['part-3']);
+	expect(computerPickFailure()).toBe('');
+	expect(canPickComputerDirectory()).toBe(false);
+});
+
+
+test('a chosen folder can be listed, written, renamed, and removed', async () => {
+	HTMLAnchorElement.prototype.click = () => undefined;
+	const root = directory({ kind: 'directory', name: 'Home', kids: new Map() });
+	await rememberComputerDirectory(root);
+	expect(await useDocumentsDirectory()).toBe(false);
+	expect(await computerDirectory()).toBe(root);
+	expect(await requestComputerPermission()).toBe(true);
+	expect(await requestCachedPermission()).toBe(true);
+	const written = await writeDiskText('jobs', 'Hook', JSON.stringify({ cad: 1, features: [], kind: 'part' }));
+	expect(written).toBe('jobs/Hook.cad.json');
+	expect(knownDiskBytes(written)).toBeGreaterThan(0);
+	expect(await readDiskBytes(written)).toBeGreaterThan(0);
+	expect(await readDiskText(written)).toMatch(/features/);
+	const listing = await scanComputer('jobs');
+	expect(listing?.files.map((item) => item.name)).toEqual(['Hook']);
+	expect(listing?.access).toBe('ready');
+	const folder = await makeDiskFolder('jobs', 'Archive');
+	expect(folder).toBe('jobs/Archive');
+	const renamed = await renameDiskEntry(written, 'Latch', true);
+	expect(renamed).toBe('jobs/Latch.cad.json');
+	const moved = await moveDiskEntry(renamed, folder);
+	expect(moved).toBe('jobs/Archive/Latch.cad.json');
+	await removeDisk(moved);
+	expect(await readDiskBytes(moved)).toBeNull();
+	expect(await removeDiskFolder(folder)).toEqual([]);
+	await forgetComputerDirectory();
+	await expect(writeDiskText('', 'Hook', '{}')).rejects.toThrow(/folders are available/);
+	expect(await scanComputer()).toBeNull();
+});
+

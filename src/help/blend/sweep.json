@@ -1,0 +1,25 @@
+{
+  "id": "sweep",
+  "title": "Sweep along a path",
+  "group": "Blend",
+  "tool": "sweep",
+  "words": ["sweep", "path", "pipe", "follow"],
+  "refusals": [
+    "Draw a path before sweeping",
+    "Draw a path, then sweep",
+    "Sweep needs a path",
+    "Put the profile across the path"
+  ],
+  "pages": [
+    {
+      "title": "Sweep",
+      "figure": "sweep.svg",
+      "rule": "A closed profile follows an open path. A path on its own sweeps a circle.",
+      "steps": [
+        { "tool": "sketch", "text": "Sketch an open path." },
+        { "tool": "curve", "text": "Draw the path. Leave it open." },
+        { "tool": "sweep", "text": "Sweep. A path on its own becomes a circle." }
+      ]
+    }
+  ]
+}

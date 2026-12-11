@@ -1,0 +1,21 @@
+{
+  "id": "sketch-mirror",
+  "title": "Flip lines",
+  "group": "Draw",
+  "words": ["mirror", "reflect", "sketch", "flip"],
+  "refusals": [
+    "Select the shapes to mirror. Select a line with them to mirror across that line.",
+    "Select one line to mirror across."
+  ],
+  "pages": [
+    {
+      "title": "Mirror a sketch",
+      "figure": "draw.svg",
+      "rule": "Sketch, Mirror copies the selected shapes to the other side of a line.",
+      "steps": [
+        { "text": "Select the shapes. Select one line with them to mirror across that line." },
+        { "text": "Sketch, Mirror." }
+      ]
+    }
+  ]
+}

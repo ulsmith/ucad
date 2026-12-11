@@ -1,0 +1,35 @@
+{
+  "id": "sketch",
+  "title": "Start a sketch",
+  "group": "Draw",
+  "tool": "sketch",
+  "words": [
+    "sketch",
+    "draw",
+    "plane",
+    "face",
+    "profile"
+  ],
+  "refusals": [
+    "Start a sketch first. Use Start sketch at the front of the Sketch tools.",
+    "Pick a face to sketch on",
+    "Pick a face, then sketch on it."
+  ],
+  "pages": [
+    {
+      "title": "Start a sketch",
+      "figure": "draw.svg",
+      "rule": "A sketch is the drawing a solid is made from.",
+      "steps": [
+        {
+          "tool": "sketch",
+          "text": "Start sketch. Pick a plane, or a flat face."
+        },
+        {
+          "tool": "sketch",
+          "text": "Finish the sketch when the profile is closed."
+        }
+      ]
+    }
+  ]
+}

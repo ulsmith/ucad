@@ -1,0 +1,29 @@
+{
+  "id": "torus",
+  "title": "Torus",
+  "group": "Make",
+  "tool": "torus",
+  "words": [
+    "torus",
+    "ring",
+    "doughnut",
+    "donut",
+    "o-ring"
+  ],
+  "refusals": [
+    "A torus tube has to be smaller than the ring"
+  ],
+  "pages": [
+    {
+      "title": "Torus",
+      "figure": "solid.svg",
+      "rule": "A torus is a ring. Radius is the ring. Inner is the tube.",
+      "steps": [
+        {
+          "tool": "torus",
+          "text": "Torus. Keep the tube smaller than the ring."
+        }
+      ]
+    }
+  ]
+}

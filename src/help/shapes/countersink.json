@@ -1,0 +1,30 @@
+{
+  "id": "countersink",
+  "title": "Countersunk hole",
+  "group": "Shapes",
+  "tool": "chamfer",
+  "words": [
+    "countersink",
+    "countersunk",
+    "screw",
+    "hole",
+    "chamfer"
+  ],
+  "pages": [
+    {
+      "title": "Countersunk hole",
+      "figure": "plate.svg",
+      "rule": "Cut the hole, then chamfer the rim so a screw head sits flush.",
+      "steps": [
+        {
+          "tool": "circle",
+          "text": "Sketch a circle and cut the hole."
+        },
+        {
+          "tool": "chamfer",
+          "text": "Chamfer the rim of the hole. Set the distance to the head."
+        }
+      ]
+    }
+  ]
+}

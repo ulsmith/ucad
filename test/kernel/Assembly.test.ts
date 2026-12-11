@@ -1,0 +1,98 @@
+import { expect, test } from '@jest/globals';
+import { assemblyBodies, buildInstance, copyInstanceBodies, copyInstanceTree, createAssembly, instancePlacementOf, isAssembly, nextInstanceId, orderInstances, refreshInstance, seatInstance } from '@/kernel/Assembly';
+import { RebuildError } from '@/kernel/RebuildError';
+
+const placement = { x: 2, y: 0, z: 0, rx: 0, ry: 0, rz: 0 };
+
+/** A part with one meshed body and one empty body. */
+function source() {
+	return {
+		id: 'src',
+		name: '  Bracket  ',
+		kind: 'part',
+		version: 4,
+		parameters: { width: 1, depth: 2, thickness: 3, hole: 4, fillet: 5 },
+		features: [{ id: 'cube-1', type: 'cube' }],
+		folders: [{ id: 'folder-1', name: 'Solids' }],
+		muted: ['cube-1'],
+		rollback: 'cube-1',
+		bodies: [
+			{
+				id: 'body-1',
+				name: 'Solid',
+				features: ['cube-1'],
+				placement,
+				colour: '#fff',
+				mesh: { positions: [0, 0, 0, 1, 0, 0, 0, 1, 0], indices: [0, 1, 2], groups: [{ id: 'side', start: 0, count: 3 }], parts: [{ id: 'cube-1', start: 0, count: 3 }] },
+			},
+			{ id: 'empty', features: [], placement, mesh: { positions: [], indices: [] } },
+		],
+	};
+}
+
+test('an assembly starts empty and refuses another assembly', () => {
+	const assembly = createAssembly('asm');
+	expect(isAssembly(assembly)).toBe(true);
+	expect(isAssembly(null)).toBe(false);
+	expect(assembly.name).toBe('Assembly');
+	expect(seatInstance(assembly)).toEqual({ x: 0, y: 0, z: 0, rx: 0, ry: 0, rz: 0 });
+	expect(nextInstanceId(assembly)).toBe('part-1');
+	expect(assemblyBodies(assembly)).toEqual([]);
+	expect(() => copyInstanceBodies(assembly as never)).toThrow(RebuildError);
+});
+
+test('an inserted part copies the mesh and the tree, and keeps its own name', () => {
+	const assembly = createAssembly('asm');
+	const part = source();
+	const bodies = copyInstanceBodies(part as never);
+	expect(bodies).toHaveLength(1);
+	expect(bodies[0].mesh.positions).not.toBe(part.bodies[0].mesh.positions);
+	expect(copyInstanceTree(part as never).muted).toEqual(['cube-1']);
+	const inserted = buildInstance(assembly as never, part as never);
+	expect(inserted.id).toBe('part-1');
+	expect(inserted.name).toBe('Bracket');
+	assembly.instances = [inserted as never];
+	expect(nextInstanceId(assembly as never)).toBe('part-2');
+	const named = buildInstance(assembly as never, { ...part, id: 'other' } as never, 'part-9', ' ');
+	expect(named.name).toBe('Part');
+	expect(() => buildInstance(assembly as never, part as never, 'part-1')).toThrow(/already listed/);
+	expect(() => buildInstance(assembly as never, { ...part, id: 'asm' } as never)).toThrow(/itself/);
+	expect(() => buildInstance({ ...assembly, id: 'other' } as never, assembly as never)).toThrow(/another assembly/);
+});
+
+test('display bodies use the world pose, and order remembers a drop', () => {
+	const assembly = createAssembly('asm');
+	const part = source();
+	const inserted = buildInstance(assembly as never, part as never);
+	inserted.placement = { x: 10, y: 0, z: 0, rx: 0, ry: 0, rz: 0 };
+	inserted.colour = '#abc';
+	assembly.instances = [inserted as never, { ...inserted, id: 'part-2', bodies: [{ ...inserted.bodies[0], mesh: { positions: [], indices: [] } }] } as never];
+	const shown = assemblyBodies(assembly as never);
+	expect(shown).toHaveLength(1);
+	expect(shown[0].id).toBe('part-1:body-1');
+	expect(shown[0].placement.x).toBe(12);
+	expect(shown[0].colour).toBe('#abc');
+	expect(instancePlacementOf(assembly as never, 'part-1', { x: Number.NaN, y: 4 }).y).toBe(4);
+	expect(instancePlacementOf(assembly as never, 'missing', {}).x).toBe(0);
+	expect(orderInstances(assembly as never, 'part-1', '')).toBe(assembly);
+	const moved = orderInstances(assembly as never, 'part-2', 'part-1');
+	expect(moved.instances?.map((item) => item.id)).toEqual(['part-2', 'part-1']);
+	expect(() => orderInstances(assembly as never, 'missing', '')).toThrow(/not found/);
+	expect(() => orderInstances(assembly as never, 'part-1', 'nope')).toThrow(/Drop onto a part/);
+});
+
+test('refreshing an insert takes the new mesh and drops a rollback that is gone', () => {
+	const assembly = createAssembly('asm');
+	const part = source();
+	const inserted = buildInstance(assembly as never, part as never);
+	const fresh = source();
+	delete (fresh as { muted?: string[] }).muted;
+	delete (fresh as { rollback?: string }).rollback;
+	fresh.version = 9;
+	const next = refreshInstance(inserted, fresh as never);
+	expect(next.version).toBe(9);
+	expect(next.muted).toBeUndefined();
+	expect(next.rollback).toBeUndefined();
+	expect(() => refreshInstance(inserted, { ...fresh, id: 'other' } as never)).toThrow(/does not match/);
+	expect(() => refreshInstance(inserted, assembly as never)).toThrow(RebuildError);
+});

@@ -1,0 +1,29 @@
+{
+  "id": "hook",
+  "title": "Hook",
+  "group": "Shapes",
+  "tool": "sweep",
+  "words": [
+    "hook",
+    "handle",
+    "sweep",
+    "rail"
+  ],
+  "pages": [
+    {
+      "title": "Hook",
+      "figure": "path.svg",
+      "rule": "A hook is a circle swept along an open curve.",
+      "steps": [
+        {
+          "tool": "sketch",
+          "text": "Sketch an open curve for the hook. Leave it open."
+        },
+        {
+          "tool": "sweep",
+          "text": "Sweep. A path on its own becomes a round bar."
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,28 @@
+{
+  "id": "mirror",
+  "title": "Mirror",
+  "group": "Modify",
+  "tool": "mirror",
+  "words": [
+    "mirror",
+    "reflect",
+    "symmetric",
+    "opposite"
+  ],
+  "refusals": [
+    "Mirror needs a feature"
+  ],
+  "pages": [
+    {
+      "title": "Mirror",
+      "figure": "modify.svg",
+      "rule": "Mirror copies a feature across a plane.",
+      "steps": [
+        {
+          "tool": "mirror",
+          "text": "Mirror. Pick the plane in Properties."
+        }
+      ]
+    }
+  ]
+}

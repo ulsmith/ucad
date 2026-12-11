@@ -1,0 +1,26 @@
+{
+  "id": "flat",
+  "title": "Flat pattern",
+  "group": "Modify",
+  "tool": "flat",
+  "words": [
+    "flat",
+    "pattern",
+    "blank",
+    "unfold",
+    "sheet"
+  ],
+  "pages": [
+    {
+      "title": "Flat pattern",
+      "figure": "modify.svg",
+      "rule": "Flat pattern unfolds a bent sheet into the blank. Run it again to fold.",
+      "steps": [
+        {
+          "tool": "flat",
+          "text": "Flat pattern, on a sheet that has a bend."
+        }
+      ]
+    }
+  ]
+}

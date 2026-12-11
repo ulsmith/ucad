@@ -1,0 +1,36 @@
+{
+  "id": "bend",
+  "title": "Bend",
+  "group": "Modify",
+  "tool": "bend",
+  "words": [
+    "bend",
+    "fold",
+    "sheet",
+    "bracket",
+    "angle"
+  ],
+  "refusals": [
+    "Make a sheet before bending it",
+    "The bend has to sit on the sheet",
+    "A bend stays within 170 degrees",
+    "The sheet is too narrow to bend"
+  ],
+  "pages": [
+    {
+      "title": "Bend",
+      "figure": "modify.svg",
+      "rule": "Bend folds a sheet. The side past the line lifts by the angle.",
+      "steps": [
+        {
+          "tool": "sheet",
+          "text": "Make a sheet from a closed sketch."
+        },
+        {
+          "tool": "bend",
+          "text": "Bend. Set where, the angle, and the radius in Properties."
+        }
+      ]
+    }
+  ]
+}
