@@ -182,7 +182,9 @@ async function shown(): Promise<View> {
 
 /** A pointer event on the canvas. */
 function pointer(type: string, init: PointerEventInit = {}) {
-	return new PointerEvent(type, { bubbles: true, cancelable: true, pointerId: 1, pointerType: 'mouse', clientX: 400, clientY: 300, ...init });
+	const event = new PointerEvent(type, { bubbles: true, cancelable: true, pointerId: 1, clientX: 400, clientY: 300, ...init });
+	Object.defineProperty(event, 'pointerType', { value: init.pointerType || 'mouse' });
+	return event;
 }
 
 test('the viewport draws a part and answers the pointer', async () => {
@@ -392,6 +394,21 @@ test('the viewport draws a part and answers the pointer', async () => {
 	view.holdNudge(pointer('pointerdown', { button: 0 }), 'up');
 	view.stopNudge();
 	view.centerView();
+	const held = view as unknown as { solidMenu: unknown; closeSolidMenu: () => void; sketchAnchor: unknown; move: string };
+	held.sketchAnchor = null;
+	held.move = '';
+	view.tool = 'select';
+	held.closeSolidMenu();
+	canvas.dispatchEvent(pointer('pointerdown', { pointerType: 'touch', button: 0, clientX: 120, clientY: 140, pointerId: 7 }));
+	canvas.dispatchEvent(pointer('pointermove', { pointerType: 'touch', buttons: 1, clientX: 160, clientY: 190, pointerId: 7 }));
+	canvas.dispatchEvent(pointer('pointerup', { pointerType: 'touch', button: 0, clientX: 160, clientY: 190, pointerId: 7 }));
+	expect(held.solidMenu).toBeFalsy();
+	canvas.dispatchEvent(pointer('pointerdown', { pointerType: 'touch', button: 0, clientX: 120, clientY: 140, pointerId: 8 }));
+	await new Promise((resolve) => setTimeout(resolve, 760));
+	expect(held.solidMenu).toBeTruthy();
+	canvas.dispatchEvent(pointer('pointerup', { pointerType: 'touch', button: 0, clientX: 120, clientY: 140, pointerId: 8 }));
+	expect(held.solidMenu).toBeTruthy();
+	held.closeSolidMenu();
 	view.compassFade = true;
 	view.tick();
 	view.disconnected();

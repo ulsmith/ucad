@@ -84,3 +84,32 @@ test('a narrow toolbar folds each group to its name and scrolls', async () => {
 	expect(bar.shadowRoot?.querySelector('.popup')).toBeNull();
 	bar.remove();
 });
+
+test('a sideways swipe leaves the groups, and a one second hold moves one', async () => {
+	const bar = await shown('cad-toolbar');
+	const orders: string[][] = [];
+	bar.addEventListener('arrange', (event) => orders.push([...(event as CustomEvent).detail.order]));
+	const groups = [...(bar.shadowRoot?.querySelectorAll('.group') || [])] as HTMLElement[];
+	groups.forEach((group, index) => {
+		group.getBoundingClientRect = () => ({ left: index * 120, right: index * 120 + 100, width: 100, top: 8, bottom: 40, height: 32, x: index * 120, y: 8, toJSON: () => ({}) }) as DOMRect;
+	});
+	const label = groups[0]?.querySelector('span.name') as HTMLElement;
+	const before = (bar.groupOrder() as string[]).join();
+	label.dispatchEvent(new PointerEvent('pointerdown', { button: 0, clientX: 20, clientY: 20, pointerId: 7, bubbles: true }));
+	window.dispatchEvent(new PointerEvent('pointermove', { clientX: 200, clientY: 20, pointerId: 7, bubbles: true }));
+	window.dispatchEvent(new PointerEvent('pointerup', { clientX: 200, clientY: 20, pointerId: 7, bubbles: true }));
+	expect((bar.groupOrder() as string[]).join()).toBe(before);
+	expect(orders).toEqual([]);
+	expect(bar.shadowRoot?.querySelector('.group.ghost')).toBeNull();
+
+	label.dispatchEvent(new PointerEvent('pointerdown', { button: 0, clientX: 20, clientY: 20, pointerId: 8, bubbles: true }));
+	await new Promise((resolve) => setTimeout(resolve, 1100));
+	expect(groups[0].classList.contains('ghost')).toBe(true);
+	expect(groups[0].style.position).toBe('fixed');
+	window.dispatchEvent(new PointerEvent('pointermove', { clientX: 400, clientY: 20, pointerId: 8, bubbles: true }));
+	expect(groups[3].style.marginLeft).not.toBe('');
+	window.dispatchEvent(new PointerEvent('pointerup', { clientX: 400, clientY: 20, pointerId: 8, bubbles: true }));
+	expect(orders).toEqual([['Solids', 'Modify', 'Sketch', 'Compound', 'Tools']]);
+	expect(bar.shadowRoot?.querySelector('.group.ghost')).toBeNull();
+	bar.remove();
+});

@@ -22,11 +22,14 @@
       "rule": "Intersect keeps only the volume the solids share.",
       "steps": [
         {
-          "text": "Ctrl-click or Shift-click the solids."
+          "text": "Select the solid that stays."
         },
         {
           "tool": "intersect",
           "text": "Intersect."
+        },
+        {
+          "text": "Tap the other solids, then Continue. Ctrl-click or Shift-click selects them before Intersect instead."
         }
       ]
     }

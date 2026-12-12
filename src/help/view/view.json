@@ -21,13 +21,13 @@
     {
       "title": "Messages",
       "figure": "mark.svg",
-      "rule": "Messages is the line along the bottom. It shows what Cad just did, and How when a command refuses.",
+      "rule": "Messages is the line along the bottom. It shows what Cad just did, and How when a command refuses. A compound asks you to tap the other parts, then Continue.",
       "steps": []
     },
     {
       "title": "Parts",
       "figure": "mark.svg",
-      "rule": "Parts is the tree of the model. Click a name to select it. The eye hides that part.",
+      "rule": "Parts is the tree of the model. Click a name to select it. Press and hold a name for its menu. The eye hides that part.",
       "steps": []
     },
     {

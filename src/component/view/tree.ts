@@ -503,9 +503,9 @@ class CadTree extends CustomHTMLElement {
 		const nested = ((this.instances || []) as Instance[]).find((item) => menu.id.startsWith(`${item.id}:`));
 		if (nested) return [hidden(menu.id), { id: 'open-source', label: 'Open part' }];
 		const compound: ContextItem[] = [
-			{ id: 'merge', label: 'Merge', disabled: this.combineIds().length < 2 },
-			{ id: 'diff', label: 'Diff', disabled: this.combineIds().length < 2 },
-			{ id: 'intersect', label: 'Intersect', disabled: this.combineIds().length < 2 },
+			{ id: 'merge', label: 'Merge', disabled: this.combineIds().length < 1 },
+			{ id: 'diff', label: 'Diff', disabled: this.combineIds().length < 1 },
+			{ id: 'intersect', label: 'Intersect', disabled: this.combineIds().length < 1 },
 		];
 		if (menu.kind === 'feature') {
 			const feature = this.featureAt(menu.id);

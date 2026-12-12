@@ -11,7 +11,8 @@
       "steps": [
         { "tool": "merge", "text": "Merge fuses them." },
         { "tool": "diff", "text": "Diff subtracts the others from the first." },
-        { "tool": "intersect", "text": "Intersect keeps only the shared volume." }
+        { "tool": "intersect", "text": "Intersect keeps only the shared volume." },
+        { "text": "Select the one that stays, choose the command, tap the others, then Continue." }
       ]
     }
   ]

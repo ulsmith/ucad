@@ -285,6 +285,7 @@ class CadViewport extends CustomHTMLElement {
 	}
 
 	disconnected() {
+		this.disarmTouchHold();
 		this.flushView();
 		this.stopTurn();
 		this.stopNudge();
@@ -1448,6 +1449,65 @@ class CadViewport extends CustomHTMLElement {
 		this.nudgeRepeat = 0;
 	}
 
+	/** A finger that rests opens the same menu as a right-click. */
+	armTouchHold(event) {
+		this.disarmTouchHold();
+		const pointerId = event.pointerId;
+		const x = event.clientX;
+		const y = event.clientY;
+		const timer = window.setTimeout(() => this.finishTouchHold(pointerId, x, y), 700);
+		this.touchHold = { pointerId, x, y, timer };
+	}
+
+	/** Forgets a resting finger so a drag does not open the menu. */
+	disarmTouchHold() {
+		if (this.touchHold) window.clearTimeout(this.touchHold.timer);
+		this.touchHold = null;
+	}
+
+	/** Opens the menu where the finger rested, or cancels a shape that is being drawn. */
+	finishTouchHold(pointerId, x, y) {
+		const hold = this.touchHold;
+
+		if (!hold || hold.pointerId !== pointerId) return;
+
+		if ((this.touches?.size || 0) !== 1) {
+			this.disarmTouchHold();
+
+			return;
+		}
+
+		this.touchHold = null;
+		if (this.sketchAnchor) {
+			this.sketchAnchor = null;
+			this.preview = null;
+			this.gesture = null;
+			if (this.controls) this.controls.enabled = true;
+			this.style.cursor = '';
+			this.draw();
+			this.emit({ live: '' });
+
+			return;
+		}
+
+		this.openSolidMenu({ clientX: x, clientY: y, preventDefault() {}, stopPropagation() {} });
+
+		if (!this.solidMenu) return;
+
+		this.gesture = null;
+		if (this.controls) this.controls.enabled = true;
+		if (!this.move) this.style.cursor = '';
+		const stop = (event) => {
+			window.removeEventListener('click', stop, true);
+			if (event.target?.classList?.contains('backdrop')) {
+				event.preventDefault();
+				event.stopPropagation();
+			}
+		};
+		window.addEventListener('click', stop, true);
+		window.setTimeout(() => window.removeEventListener('click', stop, true), 300);
+	}
+
 	pointerDown(event) {
 		releaseFocus();
 		if (event.pointerType === 'touch') {
@@ -1455,9 +1515,11 @@ class CadViewport extends CustomHTMLElement {
 			event.preventDefault();
 			event.stopPropagation();
 			if (this.touches.size >= 2) {
+				this.disarmTouchHold();
 				this.beginNavigate(event);
 				return;
 			}
+			this.armTouchHold(event);
 		}
 		if (event.button === 2) {
 			event.preventDefault();
@@ -1842,7 +1904,15 @@ class CadViewport extends CustomHTMLElement {
 	}
 
 	pointerMove(event) {
-		if (event.pointerType === 'touch') this.noteTouch(event);
+		if (event.pointerType === 'touch') {
+			this.noteTouch(event);
+			const hold = this.touchHold;
+			if (hold && event.pointerId === hold.pointerId) {
+				const dx = event.clientX - hold.x;
+				const dy = event.clientY - hold.y;
+				if (dx * dx + dy * dy > 100) this.disarmTouchHold();
+			}
+		}
 		if (this.gesture?.kind === 'navigate' || (event.pointerType === 'touch' && this.touches.size >= 2)) {
 			if (this.gesture?.kind !== 'navigate') this.beginNavigate(event);
 			this.steerNavigate();
@@ -1963,7 +2033,10 @@ class CadViewport extends CustomHTMLElement {
 	}
 
 	pointerUp(event) {
-		if (event.pointerType === 'touch') this.forgetTouch(event.pointerId);
+		if (event.pointerType === 'touch') {
+			this.forgetTouch(event.pointerId);
+			this.disarmTouchHold();
+		}
 		if (this.gesture?.kind === 'navigate') {
 			if (this.touches.size >= 2) {
 				this.reseatNavigate();
@@ -2100,6 +2173,7 @@ class CadViewport extends CustomHTMLElement {
 	}
 
 	cancelGesture() {
+		this.disarmTouchHold();
 		this.touches?.clear();
 		this.gesture = null;
 		this.preview = null;
@@ -2184,9 +2258,9 @@ class CadViewport extends CustomHTMLElement {
 			];
 		}
 		const compound = [
-			{ id: 'merge', label: 'Merge', disabled: (menu.count || 0) < 2 },
-			{ id: 'diff', label: 'Diff', disabled: (menu.count || 0) < 2 },
-			{ id: 'intersect', label: 'Intersect', disabled: (menu.count || 0) < 2 },
+			{ id: 'merge', label: 'Merge', disabled: (menu.count || 0) < 1 },
+			{ id: 'diff', label: 'Diff', disabled: (menu.count || 0) < 1 },
+			{ id: 'intersect', label: 'Intersect', disabled: (menu.count || 0) < 1 },
 		];
 		return [
 			none,
@@ -2259,7 +2333,7 @@ class CadViewport extends CustomHTMLElement {
 		if (action === 'undo') this.emit({ solidMenu: 'undo' });
 		if (action === 'redo') this.emit({ solidMenu: 'redo' });
 		if (action === 'delete') this.emit({ solidMenu: 'delete', id: menu.id });
-		if (action === 'merge' || action === 'diff' || action === 'intersect') this.emit({ compound: action });
+		if (action === 'merge' || action === 'diff' || action === 'intersect') this.emit({ compound: action, id: menu.id || '' });
 	}
 
 	previewDrag(id, x, y) {
@@ -3323,6 +3397,7 @@ class CadViewport extends CustomHTMLElement {
 	}
 
 	pointerCancel(event) {
+		this.disarmTouchHold();
 		if (event?.pointerType === 'touch') this.forgetTouch(event.pointerId);
 		if (this.gesture?.kind === 'navigate' && this.touches?.size >= 2) {
 			this.reseatNavigate();

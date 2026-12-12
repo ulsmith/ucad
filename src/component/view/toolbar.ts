@@ -144,14 +144,6 @@ function shownCounts(count: number): number[] {
 	return groups.map((group) => Math.min(count, group.items.length));
 }
 
-function placeGroup(order: string[], label: string, target: string, before: boolean): string[] {
-	const next = order.filter((item) => item !== label);
-	const index = next.indexOf(target);
-	if (index < 0) return order.slice();
-	next.splice(before ? index : index + 1, 0, label);
-	return next;
-}
-
 function barWidth(caps: number[]): number {
 	let total = 32;
 	groups.forEach((group, index) => {
@@ -213,9 +205,9 @@ class CadToolbar extends CustomHTMLElement {
 				:host { position: relative; display: flex; flex-wrap: nowrap; gap: 10px; align-items: center; min-width: 0; padding: 8px 12px; border-bottom: 1px solid var(--cad-line); background: var(--cad-panel); overflow-x: auto; overflow-y: hidden; scrollbar-width: thin; scrollbar-color: var(--cad-border) transparent; }
 				button.backdrop { position: fixed; inset: 0; z-index: 6; margin: 0; padding: 0; border: 0; background: transparent; cursor: default; }
 				.group { position: relative; display: flex; flex: none; align-items: center; gap: 4px; padding: 3px; background: var(--cad-inset); border: 1px solid var(--cad-line); border-radius: 8px; }
-				.group.dragging { z-index: 2; box-shadow: 0 6px 16px var(--cad-overlay); }
-				.group span.name { padding: 0 6px; color: var(--cad-muted); font-size: 10px; letter-spacing: 0.05em; text-transform: uppercase; cursor: grab; user-select: none; touch-action: none; }
-				.group.dragging span.name { cursor: grabbing; }
+				.group.ghost { z-index: 8; opacity: 0.92; background: var(--cad-wash); box-shadow: 0 8px 18px var(--cad-overlay), inset 0 0 0 1px var(--cad-accent); }
+				.group span.name { padding: 0 6px; color: var(--cad-muted); font-size: 10px; letter-spacing: 0.05em; text-transform: uppercase; cursor: grab; user-select: none; touch-action: pan-x; }
+				.group.ghost span.name { cursor: grabbing; }
 				button.icon {
 					position: relative;
 					display: grid;
@@ -269,8 +261,8 @@ class CadToolbar extends CustomHTMLElement {
 				const rest = group.items.slice(shown.length);
 				const open = this.more === group.label;
 				return html`
-					<div class=${this.dragLabel === group.label ? 'group dragging' : 'group'} data-group=${group.label}>
-						<span class="name" @pointerenter=${(event: PointerEvent) => showTip(event.currentTarget as HTMLElement, 'Drag to move this group')} @pointerleave=${() => hideTip()} @pointerdown=${(event: PointerEvent) => { hideTip(); this.grabGroup(event, group.label); }}>${group.label}</span>
+					<div class="group" data-group=${group.label}>
+						<span class="name" @pointerenter=${(event: PointerEvent) => showTip(event.currentTarget as HTMLElement, 'Press and hold to move this group')} @pointerleave=${() => hideTip()} @pointerdown=${(event: PointerEvent) => { hideTip(); this.grabGroup(event, group.label); }}>${group.label}</span>
 						${shown.map((item) => {
 							const look = this.look(item);
 							const rung = this.guide === item.id;
@@ -364,12 +356,16 @@ class CadToolbar extends CustomHTMLElement {
 	}
 
 	disconnected() {
+		this.releaseGroup();
 		this.observer?.disconnect();
 		this.observer = null;
 		if (this.onBarScroll) this.removeEventListener('scroll', this.onBarScroll);
 	}
 
 	fit() {
+
+		if (this.pressLabel) return;
+
 		const width = this.clientWidth;
 		if (!width) return;
 		if (Math.abs(width - (this.fitWidth || 0)) > 0.5) {
@@ -463,41 +459,175 @@ class CadToolbar extends CustomHTMLElement {
 		return [...pinned, ...sorted];
 	}
 
+	/** A still hold can reorder the group. Movement before the hold is a scroll. */
 	grabGroup(event: PointerEvent, label: string) {
-		if (event.button !== 0 || this.dragging) return;
+
+		if (event.button !== 0 || this.pressLabel) return;
+
+		const group = (event.currentTarget as HTMLElement).closest('.group') as HTMLElement | null;
+
+		if (!group) return;
+
+		const box = group.getBoundingClientRect();
+		this.pressLabel = label;
+		this.pressX = event.clientX;
+		this.pressY = event.clientY;
+		this.pointerId = event.pointerId;
+		this.dragOffsetX = event.clientX - box.left;
+		this.dragTop = box.top;
+		this.dragWidth = box.width;
+		this.dragArmed = false;
+		this.dragOrder = null;
+		this.onGroupMove = (next: PointerEvent) => this.moveGroup(next);
+		this.onGroupEnd = (next: PointerEvent) => this.endGroup(next);
+		window.addEventListener('pointermove', this.onGroupMove);
+		window.addEventListener('pointerup', this.onGroupEnd);
+		window.addEventListener('pointercancel', this.onGroupEnd);
+		this.armGroupHold();
+	}
+
+	/** The group stays put until the finger has been still for a second. */
+	armGroupHold() {
+		this.disarmGroupHold();
+		this.holdTimer = window.setTimeout(() => {
+			this.holdTimer = 0;
+
+			if (this.pressLabel) this.liftGroup();
+		}, 1000);
+	}
+
+	/** Forgets a hold that has not lifted the group yet. */
+	disarmGroupHold() {
+
+		if (this.holdTimer) window.clearTimeout(this.holdTimer);
+
+		this.holdTimer = 0;
+	}
+
+	/** Movement before the hold is a scroll. After it, the ghost follows the finger. */
+	moveGroup(event: PointerEvent) {
+
+		if (event.pointerId !== this.pointerId || !this.pressLabel) return;
+
+		if (!this.dragArmed) {
+			const dx = event.clientX - this.pressX;
+			const dy = event.clientY - this.pressY;
+
+			if (dx * dx + dy * dy > 100) this.releaseGroup();
+
+			return;
+		}
 		event.preventDefault();
-		const startX = event.clientX;
-		const origin = this.groupOrder().join(',');
-		let moved = false;
-		const move = (next: PointerEvent) => {
-			if (!moved && Math.abs(next.clientX - startX) < 4) return;
-			moved = true;
-			const target = [...(this.shadowRoot?.querySelectorAll('.group') || [])].find((peer) => {
-				const box = peer.getBoundingClientRect();
-				return next.clientX >= box.left && next.clientX <= box.right;
-			});
-			const targetLabel = target?.getAttribute('data-group') || '';
-			if (!targetLabel || targetLabel === label) return;
-			const box = target.getBoundingClientRect();
-			const nextOrder = placeGroup(this.groupOrder(), label, targetLabel, next.clientX < box.left + box.width / 2);
-			if (nextOrder.join(',') === this.groupOrder().join(',')) return;
-			this.dragLabel = label;
-			this.order = nextOrder;
-		};
-		const end = () => {
-			window.removeEventListener('pointermove', move);
-			window.removeEventListener('pointerup', end);
-			window.removeEventListener('pointercancel', end);
-			this.dragging = false;
-			this.dragLabel = '';
-			this.updateTemplate();
-			if (!moved || this.groupOrder().join(',') === origin) return;
-			this.dispatchEvent(new CustomEvent('arrange', { detail: { order: this.groupOrder() }, bubbles: true }));
-		};
-		this.dragging = true;
-		window.addEventListener('pointermove', move);
-		window.addEventListener('pointerup', end);
-		window.addEventListener('pointercancel', end);
+		const box = this.getBoundingClientRect();
+		if (this.scrollWidth > this.clientWidth) {
+			if (event.clientX < box.left + 28) this.scrollLeft -= 14;
+			else if (event.clientX > box.right - 28) this.scrollLeft += 14;
+		}
+		this.parkGroup(event.clientX);
+	}
+
+	/** Lifts the group out of the row and opens a gap where it will land. */
+	liftGroup() {
+		const group = this.groupNode(this.pressLabel);
+
+		if (!group) return;
+
+		this.dragArmed = true;
+		group.classList.add('ghost');
+		group.style.position = 'fixed';
+		group.style.top = `${this.dragTop}px`;
+		group.style.width = `${this.dragWidth}px`;
+		group.style.left = `${this.pressX - this.dragOffsetX}px`;
+		group.style.pointerEvents = 'none';
+		try { this.setPointerCapture(this.pointerId); } catch { /* The pointer may already be gone. */ }
+		this.parkGroup(this.pressX);
+	}
+
+	/**
+	 * The held group is out of the row, so the place it will land is the slot under the pointer.
+	 * A margin shows that slot without moving the edges the pointer is measured against.
+	 */
+	parkGroup(clientX: number) {
+		const group = this.groupNode(this.pressLabel);
+		const flow = this.groupFlow();
+
+		if (!group) return;
+
+		group.style.left = `${clientX - this.dragOffsetX}px`;
+		for (const node of flow) {
+			node.style.marginLeft = '';
+			node.style.marginRight = '';
+		}
+		let index = flow.length;
+		for (let i = 0; i < flow.length; i += 1) {
+			const spot = flow[i].getBoundingClientRect();
+			if (clientX < spot.left + spot.width / 2) {
+				index = i;
+				break;
+			}
+		}
+		const hole = `${this.dragWidth + 10}px`;
+		if (flow[index]) flow[index].style.marginLeft = hole;
+		else if (flow.length) flow[flow.length - 1].style.marginRight = hole;
+		const labels = flow.map((node) => node.getAttribute('data-group') || '').filter(Boolean);
+		this.dragOrder = [...labels.slice(0, index), this.pressLabel, ...labels.slice(index)];
+	}
+
+	/** Drops the group into the gap it was tracking. A swipe that never held leaves the order alone. */
+	endGroup(event: PointerEvent) {
+
+		if (event.pointerId !== this.pointerId) return;
+
+		const order = this.dragArmed && Array.isArray(this.dragOrder) ? this.dragOrder as string[] : null;
+		const same = !order || order.join(',') === this.groupOrder().join(',');
+		this.releaseGroup();
+
+		if (!order || same) return;
+
+		this.order = order;
+		this.dispatchEvent(new CustomEvent('arrange', { detail: { order: this.groupOrder() }, bubbles: true }));
+	}
+
+	/** Puts the groups back in the row and drops the hold. */
+	releaseGroup() {
+		this.disarmGroupHold();
+		if (this.onGroupMove) window.removeEventListener('pointermove', this.onGroupMove);
+		if (this.onGroupEnd) {
+			window.removeEventListener('pointerup', this.onGroupEnd);
+			window.removeEventListener('pointercancel', this.onGroupEnd);
+		}
+		if (this.pointerId) {
+			try { this.releasePointerCapture(this.pointerId); } catch { /* Capture was not set. */ }
+		}
+		for (const node of this.shadowRoot?.querySelectorAll('.group') || []) {
+
+			if (!(node instanceof HTMLElement)) continue;
+
+			node.classList.remove('ghost');
+			node.style.position = '';
+			node.style.left = '';
+			node.style.top = '';
+			node.style.width = '';
+			node.style.pointerEvents = '';
+			node.style.marginLeft = '';
+			node.style.marginRight = '';
+		}
+		this.pressLabel = '';
+		this.dragArmed = false;
+		this.dragOrder = null;
+		this.pointerId = 0;
+	}
+
+	/** The group being held, still in the shadow tree while it floats. */
+	groupNode(label: string) {
+		const node = this.shadowRoot?.querySelector(`.group[data-group="${CSS.escape(label)}"]`);
+		return node instanceof HTMLElement ? node : null;
+	}
+
+	/** Groups still in the row. The ghost is left out, so the gap cannot sit on top of it. */
+	groupFlow() {
+		const nodes = [...(this.shadowRoot?.querySelectorAll('.group') || [])] as HTMLElement[];
+		return nodes.filter((node) => node.getAttribute('data-group') !== this.pressLabel);
 	}
 
 	toggleMore(label: string, event: Event) {

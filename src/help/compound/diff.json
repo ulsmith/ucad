@@ -24,11 +24,14 @@
       "rule": "Subtract takes one solid out of another. The first one you pick stays.",
       "steps": [
         {
-          "text": "Ctrl-click or Shift-click the solid that stays, then the one to remove."
+          "text": "Select the solid that stays."
         },
         {
           "tool": "diff",
           "text": "Diff."
+        },
+        {
+          "text": "Tap the solids to remove, then Continue. Ctrl-click or Shift-click selects them before Diff instead."
         }
       ]
     }

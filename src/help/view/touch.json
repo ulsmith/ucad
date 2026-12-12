@@ -1,0 +1,29 @@
+{
+  "id": "touch",
+  "title": "Touch",
+  "group": "View",
+  "words": [
+    "touch",
+    "mobile",
+    "finger",
+    "long press",
+    "hold",
+    "tablet",
+    "phone"
+  ],
+  "pages": [
+    {
+      "title": "Touch",
+      "figure": "mark.svg",
+      "rule": "A finger drives the model. One finger orbits. Two fingers pan and zoom.",
+      "steps": [
+        {
+          "text": "Press and hold the workspace, or a name in the parts list, for the menu."
+        },
+        {
+          "text": "Select the part that stays. Choose Merge, Diff, or Intersect. Tap the other parts, then Continue."
+        }
+      ]
+    }
+  ]
+}

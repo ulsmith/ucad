@@ -111,6 +111,7 @@ type Page = HTMLElement & {
 	foldPart: (id: string) => void;
 	newBody: () => void;
 	combine: (command: string) => void;
+	compoundPick: string;
 	queueParameter: (name: string, number: number) => void;
 	endMode: () => void;
 	finishSketch: () => void;
@@ -141,10 +142,14 @@ async function guestPage(): Promise<Page> {
 	return page;
 }
 
-/** Store a cube and a sketch on the open part, then show that copy. */
+/** Store a cube and a sketch on a new part, then show that copy. */
 async function seedCube(page: Page) {
+	const before = page.document?.id || '';
 	page.onAction({ detail: { action: 'new' } });
-	await until(() => page.document?.features && page.document.id);
+	await until(() => {
+		const id = page.document?.id || '';
+		return id && id !== before && page.document?.features;
+	});
 	const id = page.document?.id || '';
 	let document = applyCommand(page.document as never, { command: 'cube' } as never) as Cad;
 	document = applyCommand(document as never, { command: 'sketch', plane: 'xy' } as never) as Cad;
@@ -490,4 +495,47 @@ test('a narrow window keeps the side panels on the edge until they are opened', 
 	expect(page.displayLimited()).toBe(false);
 	expect(page.shadowRoot?.querySelector('.rail.left')).toBeNull();
 	page.remove();
+});
+
+test('a compound waits for the other parts, then continues', async () => {
+	const page = await guestPage();
+	try {
+		const part = await seedCube(page);
+		const extra = applyCommand(part as never, { command: 'cube' } as never) as Cad;
+		page.adopt(extra);
+		await until(() => (page.document?.features || []).filter((feature) => feature.type === 'cube').length > 1);
+		const cubes = page.document?.features.filter((feature) => feature.type === 'cube') || [];
+		const first = cubes[0]?.id || '';
+		const second = cubes[1]?.id || '';
+		page.pickPart(first);
+		page.combine('merge');
+		expect(page.compoundPick).toBe('merge');
+		expect(page.status).toMatch(/Tap the other parts/);
+		page.pickPart(second);
+		expect(page.picked).toEqual([first, second]);
+		page.pickPart(second);
+		expect(page.picked).toEqual([first]);
+		page.pickPart(first);
+		expect(page.picked).toEqual([first]);
+		page.endMode();
+		expect(page.compoundPick).toBe('');
+		expect(page.picked).toEqual([first]);
+		page.combine('merge');
+		page.pickPart(second);
+		expect(page.picked).toEqual([first, second]);
+		await new Promise((resolve) => setTimeout(resolve, 50));
+		expect(page.picked).toEqual([first, second]);
+		const bar = page.shadowRoot?.querySelector('cad-status-bar') as HTMLElement & { next: string };
+		const button = [...(bar.shadowRoot?.querySelectorAll('button') || [])].find((item) => item.textContent === 'Continue') as HTMLButtonElement | undefined;
+		expect(bar.next).toBe('Continue');
+		expect(button?.disabled).toBe(false);
+		button?.click();
+		expect(page.compoundPick).toBe('');
+		expect(page.status).toMatch(/Merge uses|Merging/);
+		page.clearSelection();
+		page.combine('diff');
+		expect(page.status).toMatch(/Select the part that stays, then Diff/);
+	} finally {
+		page.remove();
+	}
 });

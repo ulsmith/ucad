@@ -259,6 +259,8 @@ class CadWorkspace extends CustomHTMLElement {
 		this.conflict = false;
 		this.narrow = false;
 		this.drawer = '';
+		this.compoundPick = '';
+		this.compoundAnchor = '';
 		this.onKeyDown = (event: KeyboardEvent) => this.nudge(event);
 		this.onOnline = () => { void this.syncQueue(); };
 		this.onOffline = () => {
@@ -269,7 +271,7 @@ class CadWorkspace extends CustomHTMLElement {
 	}
 
 	static get observedProperties() {
-		return ['document', 'documents', 'tabs', 'user', 'consent', 'error', 'status', 'tool', 'selection', 'face', 'faceStart', 'faceTriangle', 'revision', 'menu', 'selected', 'picked', 'clip', 'editId', 'moveId', 'placer', 'revealed', 'concealed', 'folded', 'ghosts', 'shownParts', 'partials', 'sketchId', 'sketching', 'drafts', 'measuring', 'measurePoints', 'measureText', 'sectionAt', 'sectionMin', 'sectionMax', 'sectionAxis', 'recent', 'chooser', 'fileAsk', 'panelSheet', 'inserting', 'naming', 'library', 'shelf', 'libraryPick', 'libraryFolder', 'libraryParent', 'libraryOpen', 'libraryMenu', 'libraryDraft', 'libraryMode', 'filePlace', 'fileIntent', 'computerFiles', 'computerFolders', 'computerRoot', 'computerKind', 'computerAccess', 'pickingFolder', 'planeAsk', 'closeAsk', 'live', 'constraint', 'leftPanels', 'rightPanels', 'hiddenPanels', 'leftWidth', 'rightWidth', 'panelHeights', 'toolOrder', 'toolUsage', 'toolFrequent', 'commsOpen', 'log', 'edgePick', 'edgeFeature', 'edgeMarks', 'light', 'parallel', 'drawing', 'people', 'partOwner', 'company', 'signing', 'offline', 'conflict', 'guideId', 'guidePage', 'guideStep', 'tour', 'working', 'workingLabel', 'narrow', 'drawer'];
+		return ['document', 'documents', 'tabs', 'user', 'consent', 'error', 'status', 'tool', 'selection', 'face', 'faceStart', 'faceTriangle', 'revision', 'menu', 'selected', 'picked', 'clip', 'editId', 'moveId', 'placer', 'revealed', 'concealed', 'folded', 'ghosts', 'shownParts', 'partials', 'sketchId', 'sketching', 'drafts', 'measuring', 'measurePoints', 'measureText', 'sectionAt', 'sectionMin', 'sectionMax', 'sectionAxis', 'recent', 'chooser', 'fileAsk', 'panelSheet', 'inserting', 'naming', 'library', 'shelf', 'libraryPick', 'libraryFolder', 'libraryParent', 'libraryOpen', 'libraryMenu', 'libraryDraft', 'libraryMode', 'filePlace', 'fileIntent', 'computerFiles', 'computerFolders', 'computerRoot', 'computerKind', 'computerAccess', 'pickingFolder', 'planeAsk', 'closeAsk', 'live', 'constraint', 'leftPanels', 'rightPanels', 'hiddenPanels', 'leftWidth', 'rightWidth', 'panelHeights', 'toolOrder', 'toolUsage', 'toolFrequent', 'commsOpen', 'log', 'edgePick', 'edgeFeature', 'edgeMarks', 'light', 'parallel', 'drawing', 'people', 'partOwner', 'company', 'signing', 'offline', 'conflict', 'guideId', 'guidePage', 'guideStep', 'tour', 'working', 'workingLabel', 'narrow', 'drawer', 'compoundPick', 'compoundAnchor'];
 	}
 
 	static template(this: CadWorkspace) {
@@ -502,7 +504,7 @@ class CadWorkspace extends CustomHTMLElement {
 			${left.length && !narrow ? html`<div class="grip left" role="separator" aria-orientation="vertical" aria-label="Resize the left panel" @pointerenter=${(event: PointerEvent) => this.showHandle(event, 'Drag to resize the left panel')} @pointerleave=${(event: PointerEvent) => this.hideHandle(event)} @pointerdown=${(event: PointerEvent) => { this.grabHandle(event.currentTarget as HTMLElement); hideTip(); this.resizeDock(event, 'left'); }}></div>` : ''}
 			${right.length && !narrow ? html`<div class="grip right" role="separator" aria-orientation="vertical" aria-label="Resize the right panel" @pointerenter=${(event: PointerEvent) => this.showHandle(event, 'Drag to resize the right panel')} @pointerleave=${(event: PointerEvent) => this.hideHandle(event)} @pointerdown=${(event: PointerEvent) => { this.grabHandle(event.currentTarget as HTMLElement); hideTip(); this.resizeDock(event, 'right'); }}></div>` : ''}
 			${this.drawing ? html`<cad-drawing .document=${document} @close=${() => this.closeDrawing()}></cad-drawing>` : ''}
-			<cad-status-bar class=${messages ? '' : 'hidden'} .status=${this.status} .error=${this.error || ''} .live=${this.live || ''} .measureText=${this.measureText || ''} .mode=${this.modeLabel()} .working=${!!this.working} .workingLabel=${this.workingLabel || ''} .log=${this.log || []} .open=${!!this.commsOpen} .how=${this.howGuide() ? 'How' : ''} @how=${() => this.openHow()} @end=${() => this.endMode()} @toggle=${() => { this.commsOpen = !this.commsOpen; }}></cad-status-bar>
+			<cad-status-bar class=${messages ? '' : 'hidden'} .status=${this.status} .error=${this.error || ''} .live=${this.live || ''} .measureText=${this.measureText || ''} .mode=${this.modeLabel()} .working=${!!this.working} .workingLabel=${this.workingLabel || ''} .log=${this.log || []} .open=${!!this.commsOpen} .how=${this.howGuide() ? 'How' : ''} .next=${this.compoundPick ? 'Continue' : ''} .nextOff=${!!this.compoundPick && this.compoundCount() < 2} @how=${() => this.openHow()} @next=${() => { if (this.compoundPick) this.combine(this.compoundPick); }} @end=${() => this.endMode()} @toggle=${() => { this.commsOpen = !this.commsOpen; }}></cad-status-bar>
 		`;
 	}
 
@@ -968,6 +970,8 @@ class CadWorkspace extends CustomHTMLElement {
 		this.faceTriangle = null;
 		this.selected = '';
 		this.picked = [];
+		this.compoundPick = '';
+		this.compoundAnchor = '';
 		this.edgeMarks = [];
 		this.stopEdge();
 		this.activeBody = '';
@@ -1058,6 +1062,8 @@ class CadWorkspace extends CustomHTMLElement {
 		this.previewId = '';
 		this.picked = [];
 		this.selected = '';
+		this.compoundPick = '';
+		this.compoundAnchor = '';
 		this.face = '';
 		this.faceStart = null;
 		this.faceTriangle = null;
@@ -1512,6 +1518,8 @@ class CadWorkspace extends CustomHTMLElement {
 			this.combine(command);
 			return;
 		}
+		this.compoundPick = '';
+		this.compoundAnchor = '';
 		this.noteUse(command);
 		const follow = (body: Record<string, unknown>) => {
 			void this.runFeature(body).then((ok) => { if (ok) this.advanceGuide(command); }, () => undefined);
@@ -1935,6 +1943,18 @@ class CadWorkspace extends CustomHTMLElement {
 	}
 
 	endMode() {
+		if (this.compoundPick) {
+			const anchor = String(this.compoundAnchor || '');
+			this.compoundPick = '';
+			this.compoundAnchor = '';
+			if (anchor) {
+				this.picked = [anchor];
+				this.selected = anchor;
+			}
+			this.status = this.kernelNote();
+
+			return;
+		}
 		if (this.sketching) {
 			this.finishSketch();
 			return;
@@ -2434,6 +2454,8 @@ class CadWorkspace extends CustomHTMLElement {
 
 	startSketch(plane: string) {
 		this.planeAsk = false;
+		this.compoundPick = '';
+		this.compoundAnchor = '';
 		if (this.isAssembly()) {
 			this.status = this.partTabNote();
 			return;
@@ -2452,6 +2474,9 @@ class CadWorkspace extends CustomHTMLElement {
 	}
 
 	modeLabel() {
+		if (this.compoundPick === 'merge') return 'Merge';
+		if (this.compoundPick === 'diff') return 'Diff';
+		if (this.compoundPick === 'intersect') return 'Intersect';
 		if (this.edgePick === 'fillet') return 'Round';
 		if (this.edgePick === 'chamfer') return 'Chamfer';
 		if (this.measuring) return 'Measure';
@@ -2484,6 +2509,8 @@ class CadWorkspace extends CustomHTMLElement {
 	}
 
 	beginSketch(id: string) {
+		this.compoundPick = '';
+		this.compoundAnchor = '';
 		if (this.isAssembly()) {
 			this.status = this.partTabNote();
 			return;
@@ -2543,6 +2570,8 @@ class CadWorkspace extends CustomHTMLElement {
 		this.measureText = '';
 		this.live = '';
 		if (this.measuring) {
+			this.compoundPick = '';
+			this.compoundAnchor = '';
 			this.stopMove();
 			this.tool = 'select';
 			this.status = 'Click two points. Near an edge it snaps to that edge. A line close to vertical, horizontal, or a face locks to that. Anything else keeps the straight distance. Escape ends measuring.';
@@ -3395,18 +3424,27 @@ class CadWorkspace extends CustomHTMLElement {
 			return;
 		}
 		if (detail.ids?.length) {
-			this.picked = detail.ids.map((item) => this.resolvePickId(item));
-			this.selected = detail.ids[detail.ids.length - 1] || '';
+			const ids = detail.ids.map((item) => this.resolvePickId(item));
+			if (this.compoundPick) {
+				const anchor = String(this.compoundAnchor || '');
+				const rest = ids.filter((id) => id !== anchor);
+				this.picked = anchor ? [anchor, ...rest] : ids;
+			} else this.picked = ids;
+			this.selected = this.picked[this.picked.length - 1] || '';
 			const feature = this.document?.features?.find((item: Feature) => item.id === this.selected);
 			if (feature?.type === 'sketch') this.sketchId = feature.id;
 			const ref = parseItemRef(this.selected);
 			if (ref) this.sketchId = ref.sketch;
+			if (this.compoundPick) this.noteCompound();
+
 			return;
 		}
 		this.pickPart(String(detail.id || ''), !!detail.toggle, !!detail.keep);
 	}
 
 	clearSelection() {
+		this.compoundPick = '';
+		this.compoundAnchor = '';
 		this.picked = [];
 		this.selected = '';
 		this.face = '';
@@ -3422,6 +3460,11 @@ class CadWorkspace extends CustomHTMLElement {
 		const current = [...(this.picked || [])];
 		if (keep && current.includes(id)) {
 			this.selected = id;
+			return;
+		}
+		if (this.compoundPick) {
+			this.pickForCompound(id);
+
 			return;
 		}
 		if (!fromFace && !shift) {
@@ -3498,33 +3541,150 @@ class CadWorkspace extends CustomHTMLElement {
 		return { sketch, items: found.map((entry: ReturnType<typeof findItem>) => entry!.item) };
 	}
 
+	/** Joins the selected parts, or waits on the status bar until another part is tapped. */
 	combine(command: string) {
-		this.noteUse(command);
 		const shapes = this.sketchItemPicks();
-		if (shapes) {
-			if (shapes.items.length < 2) {
-				this.status = 'Ctrl-click or Shift-click the closed shapes to combine. The first one stays, and the others join it.';
-				return;
-			}
+		if (shapes && shapes.items.length >= 2) {
+			this.noteUse(command);
+			this.compoundPick = '';
+			this.compoundAnchor = '';
 			const [target, ...tools] = shapes.items;
 			this.workingLabel = command === 'merge' ? 'Merging…' : command === 'diff' ? 'Cutting…' : 'Intersecting…';
 			this.status = `${command === 'merge' ? 'Merging' : command === 'diff' ? 'Cutting' : 'Intersecting'} ${shapes.items.map(itemName).join(', ')}.`;
 			this.picked = [];
 			this.selected = shapes.sketch.id;
 			void this.commit({ sketch: { sketch: shapes.sketch.id, combine: { kind: command, target: target.id, tools: tools.map((item) => item.id) } } });
+
+			return;
+		}
+		if (shapes && shapes.items.length === 1) {
+			this.armCompound(command, String((this.picked || [])[0] || ''));
+
 			return;
 		}
 		const ids = this.compoundIds();
-		if (ids.length < 2) {
-			this.status = 'Ctrl-click or Shift-click the parts to combine. The first one stays, and the others join it.';
+		if (ids.length >= 2) {
+			this.noteUse(command);
+			this.compoundPick = '';
+			this.compoundAnchor = '';
+			const [target, tool, ...tools] = ids;
+			const names: Record<string, string> = { merge: 'Merge', diff: 'Diff', intersect: 'Intersect' };
+			const busy: Record<string, string> = { merge: 'Merging…', diff: 'Cutting…', intersect: 'Intersecting…' };
+			this.workingLabel = busy[command] || 'Combining…';
+			this.status = `${names[command] || 'Combine'} uses ${ids.join(', ')}. ${target} stays.`;
+			void this.runFeature({ command, target, tool, ...(tools.length ? { tools } : {}) });
+
 			return;
 		}
-		const [target, tool, ...tools] = ids;
-		const names: Record<string, string> = { merge: 'Merge', diff: 'Diff', intersect: 'Intersect' };
-		const busy: Record<string, string> = { merge: 'Merging…', diff: 'Cutting…', intersect: 'Intersecting…' };
-		this.workingLabel = busy[command] || 'Combining…';
-		this.status = `${names[command] || 'Combine'} uses ${ids.join(', ')}. ${target} stays.`;
-		void this.runFeature({ command, target, tool, ...(tools.length ? { tools } : {}) });
+		if (ids.length === 1) {
+			this.armCompound(command, ids[0]);
+
+			return;
+		}
+		this.compoundPick = '';
+		this.compoundAnchor = '';
+		const label = command === 'diff' ? 'Diff' : command === 'intersect' ? 'Intersect' : 'Merge';
+		this.status = `Select the part that stays, then ${label}.`;
+	}
+
+	/** Starts a compound and keeps the first part selected. */
+	armCompound(command: string, anchor: string) {
+		this.stopMove();
+		this.stopEdge();
+		this.tool = 'select';
+		this.measuring = false;
+		this.measurePoints = [];
+		this.measureText = '';
+		this.compoundPick = command;
+		this.compoundAnchor = anchor;
+		if (!parseItemRef(anchor)) {
+			const ids = this.compoundIds();
+			this.picked = ids.length ? ids : [anchor];
+			this.selected = this.picked[this.picked.length - 1] || anchor;
+		}
+		this.noteCompound();
+	}
+
+	/** How many parts or closed shapes are ready to combine. */
+	compoundCount(): number {
+		const anchor = String(this.compoundAnchor || '');
+		if (parseItemRef(anchor)) return this.sketchItemPicks()?.items.length || 1;
+		return Math.max(this.compoundIds().length, anchor ? 1 : 0);
+	}
+
+	/** The name of the part or shape that stays. */
+	compoundStayName(): string {
+		const anchor = String(this.compoundAnchor || '');
+		const found = findItem(this.document, anchor);
+		if (found) return itemName(found.item);
+		const feature = this.document?.features?.find((item: Feature) => item.id === anchor);
+		if (feature?.name) return feature.name;
+		const body = this.document?.bodies?.find((item: Body) => item.id === anchor);
+		if (body?.name) return body.name;
+		const instance = this.document?.instances?.find((item) => item.id === anchor || anchor.startsWith(`${item.id}:`));
+		const local = instance?.features?.find((item) => item.id === anchor.slice(instance.id.length + 1));
+		if (local?.name) return local.name;
+		return anchor || 'The first part';
+	}
+
+	/** Says which part stays, and how many others have been tapped. */
+	noteCompound() {
+		const anchor = String(this.compoundAnchor || '');
+
+		if (!this.compoundPick || !anchor) return;
+
+		const shape = !!parseItemRef(anchor);
+		const count = this.compoundCount();
+		const name = this.compoundStayName();
+		const noun = shape ? 'shapes' : 'parts';
+		this.status = count > 1 ? `${count} ${noun}. ${name} stays.` : `Tap the other ${noun}. ${name} stays.`;
+	}
+
+	/** A tap during a compound adds a part, or removes one other than the part that stays. */
+	pickForCompound(id: string) {
+		const anchor = String(this.compoundAnchor || '');
+		const sketchRef = parseItemRef(anchor);
+		if (sketchRef) {
+			const found = findItem(this.document, id);
+			if (!found || found.sketch.id !== sketchRef.sketch || !closedItem(found.item)) {
+				this.status = `Tap another closed shape in the same sketch. ${this.compoundStayName()} stays.`;
+
+				return;
+			}
+		} else {
+			const document = this.document as CadDocument | null;
+			const owned = this.ownerOf(id);
+			let next = '';
+			if (owned) {
+				const prefix = `${owned.instance.id}:`;
+				const local = id.startsWith(prefix) ? id.slice(prefix.length) : '';
+				const mapped = local ? combineId(owned.instance.features || [], local) : '';
+				next = mapped ? `${prefix}${mapped}` : '';
+			} else if (document) next = combineId(document.features, id);
+			if (!next) {
+				this.status = `Tap another part. ${this.compoundStayName()} stays.`;
+
+				return;
+			}
+			id = next;
+		}
+		if (id === anchor) {
+			this.selected = anchor;
+			this.noteCompound();
+
+			return;
+		}
+		const current = [...(this.picked || [])];
+		if (anchor && !current.includes(anchor)) current.unshift(anchor);
+		this.picked = current.includes(id) ? current.filter((item) => item !== id) : [...current, id];
+		if (anchor && !(this.picked || []).includes(anchor)) this.picked = [anchor, ...(this.picked || [])];
+		this.selected = (this.picked || [])[(this.picked || []).length - 1] || anchor;
+		const feature = this.document?.features?.find((item: Feature) => item.id === id);
+		if (feature?.type === 'sketch') this.sketchId = id;
+		const ref = parseItemRef(id);
+		if (ref) this.sketchId = ref.sketch;
+		this.scheduleGhosts();
+		this.noteCompound();
 	}
 
 	renamePart(detail: { kind: string; id: string; name: string }) {
@@ -3898,10 +4058,14 @@ class CadWorkspace extends CustomHTMLElement {
 			this.status = 'Start a sketch first. Use Start sketch at the front of the Sketch tools.';
 			return;
 		}
-		if (tool !== 'select') this.stopMove();
+		if (tool !== 'select') {
+			this.compoundPick = '';
+			this.compoundAnchor = '';
+			this.stopMove();
+		}
 		this.tool = tool;
 		const hints: Record<string, string> = {
-			select: 'Click a part to select it, then drag that selection to move it. Right-click to choose the part or its parent.',
+			select: 'Click a part to select it, then drag that selection to move it. Right-click, or press and hold, to choose the part or its parent.',
 			line: 'Click the start, then click the end. The pointer snaps to a nearby point or edge. Right-click cancels.',
 			curve: 'Click the start, then the end. Click the curve to add a handle, then drag that handle to bend it. Right-click cancels the length.',
 			arc: 'Click the start, then the end, then pull the bulge. The pointer snaps to a nearby point or edge. Near the middle a free pointer snaps to a uniform arc; pull toward either end to bias it.',
@@ -3913,6 +4077,7 @@ class CadWorkspace extends CustomHTMLElement {
 			trim: 'Click the piece of a line or shape between two crossings to cut it away.',
 		};
 		this.status = tool === 'select' && this.sketching ? this.sketchHint() : hints[tool] || this.kernelNote();
+		if (this.compoundPick) this.noteCompound();
 		this.advanceGuide(tool);
 	}
 
@@ -3967,7 +4132,13 @@ class CadWorkspace extends CustomHTMLElement {
 			return;
 		}
 		if (detail.compound) {
+			const hit = String(detail.id || '');
+			if (hit) {
+				const resolved = this.resolvePickId(hit);
+				if (!(this.picked || []).includes(resolved)) this.pickPart(resolved);
+			}
 			this.combine(String(detail.compound));
+
 			return;
 		}
 		if (detail.pick) {
@@ -3986,6 +4157,9 @@ class CadWorkspace extends CustomHTMLElement {
 				this.faceTriangle = null;
 				this.pickPart(part);
 			}
+
+			if (this.compoundPick) return;
+
 			const label = this.document?.instances?.find((item) => item.id === part)?.name || part;
 			this.status = `${label}. ${this.kernelNote()}`;
 			return;
@@ -4970,6 +5144,12 @@ class CadWorkspace extends CustomHTMLElement {
 			}
 		}
 		if (event.key !== 'Escape') return;
+		if (this.compoundPick) {
+			event.preventDefault();
+			this.endMode();
+
+			return;
+		}
 		if (this.closeAsk) {
 			event.preventDefault();
 			this.closeAsk = '';

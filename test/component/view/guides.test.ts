@@ -30,6 +30,7 @@ test('the guide panel searches, turns a page, and opens a part', async () => {
 		search.dispatchEvent(new Event('input', { bubbles: true }));
 	}
 	expect(guideList.some((guide) => guide.id === 'cube')).toBe(true);
+	expect(guideList.some((guide) => guide.id === 'touch')).toBe(true);
 	expect(guidePart('box')?.name).toBe('Box');
 	expect(guidePart('missing')).toBeNull();
 	guides.choose('start', 0);

@@ -22,10 +22,12 @@ class CadStatusBar extends CustomHTMLElement {
 		this.log = [];
 		this.open = false;
 		this.how = '';
+		this.next = '';
+		this.nextOff = false;
 	}
 
 	static get observedProperties() {
-		return ['status', 'error', 'live', 'measureText', 'mode', 'dragging', 'cursor', 'working', 'workingLabel', 'log', 'open', 'how'];
+		return ['status', 'error', 'live', 'measureText', 'mode', 'dragging', 'cursor', 'working', 'workingLabel', 'log', 'open', 'how', 'next', 'nextOff'];
 	}
 
 	static template(this: CadStatusBar) {
@@ -48,11 +50,21 @@ class CadStatusBar extends CustomHTMLElement {
 				}
 				.grow { flex: 1; min-width: 8px; }
 				button.end, button.expand { background: transparent; color: inherit; border: 0; font: inherit; cursor: pointer; }
-				button.end { flex: none; height: 18px; padding: 0 8px; border: 1px solid var(--cad-border); border-radius: 3px; color: var(--cad-text); font-size: 11px; line-height: 16px; }
+				button.end { flex: none; min-height: 24px; padding: 2px 8px; border: 1px solid var(--cad-border); border-radius: 3px; color: var(--cad-text); font-size: 11px; line-height: 16px; }
+				button.end:disabled { color: var(--cad-faint); cursor: default; }
 				button.expand { flex: none; padding: 0 4px; }
 				.error { color: var(--cad-error); }
 				span.error { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 				span.note { color: var(--cad-text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+				@media (pointer: coarse) {
+					:host { font-size: 14px; }
+					.bar { min-height: 40px; padding: 6px 8px 6px 12px; }
+					.tag { height: auto; min-height: 24px; font-size: 13px; }
+					button.end { min-height: 32px; padding: 4px 12px; font-size: 14px; }
+					button.expand { min-width: 32px; min-height: 32px; }
+					.grow { flex: none; width: 0; }
+					span.note, span.error { flex: 1; min-width: 0; white-space: normal; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; }
+				}
 				span.cursor { flex: none; color: var(--cad-cursor); font-variant-numeric: tabular-nums; white-space: pre; }
 				.log {
 					display: flex;
@@ -78,6 +90,7 @@ class CadStatusBar extends CustomHTMLElement {
 				<span class="grow"></span>
 				${this.cursor ? html`<span class="cursor" aria-label="Cursor position">${this.cursor}</span>` : ''}
 				${this.how ? html`<button class="end" type="button" @click=${() => this.dispatchEvent(new CustomEvent('how', { bubbles: true }))}>How</button>` : ''}
+				${this.next ? html`<button class="end" type="button" ?disabled=${!!this.nextOff} @click=${() => this.dispatchEvent(new CustomEvent('next', { bubbles: true }))}>${this.next}</button>` : ''}
 				${this.mode ? html`<button class="end" type="button" @click=${() => this.dispatchEvent(new CustomEvent('end', { bubbles: true }))}>End</button>` : ''}
 				<button class="expand" type="button" aria-label=${this.open ? 'Hide actions' : 'Show actions'} aria-expanded=${this.open ? 'true' : 'false'} @click=${() => this.dispatchEvent(new CustomEvent('toggle', { bubbles: true }))}>${this.open ? '▾' : '▸'}</button>
 			</div>
