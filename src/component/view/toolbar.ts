@@ -206,7 +206,7 @@ class CadToolbar extends CustomHTMLElement {
 				button.backdrop { position: fixed; inset: 0; z-index: 6; margin: 0; padding: 0; border: 0; background: transparent; cursor: default; }
 				.group { position: relative; display: flex; flex: none; align-items: center; gap: 4px; padding: 3px; background: var(--cad-inset); border: 1px solid var(--cad-line); border-radius: 8px; }
 				.group.ghost { z-index: 8; opacity: 0.92; background: var(--cad-wash); box-shadow: 0 8px 18px var(--cad-overlay), inset 0 0 0 1px var(--cad-accent); }
-				.group span.name { padding: 0 6px; color: var(--cad-muted); font-size: 10px; letter-spacing: 0.05em; text-transform: uppercase; cursor: grab; user-select: none; touch-action: pan-x; }
+				.group span.name { padding: 0 6px; color: var(--cad-muted); font-size: 10px; letter-spacing: 0.05em; text-transform: uppercase; cursor: grab; user-select: none; touch-action: none; }
 				.group.ghost span.name { cursor: grabbing; }
 				button.icon {
 					position: relative;
@@ -468,6 +468,7 @@ class CadToolbar extends CustomHTMLElement {
 
 		if (!group) return;
 
+		event.preventDefault();
 		const box = group.getBoundingClientRect();
 		this.pressLabel = label;
 		this.pressX = event.clientX;
@@ -478,11 +479,14 @@ class CadToolbar extends CustomHTMLElement {
 		this.dragWidth = box.width;
 		this.dragArmed = false;
 		this.dragOrder = null;
+		this.lastX = event.clientX;
 		this.onGroupMove = (next: PointerEvent) => this.moveGroup(next);
 		this.onGroupEnd = (next: PointerEvent) => this.endGroup(next);
+		this.onGroupTouch = (next: TouchEvent) => { if (this.pressLabel) next.preventDefault(); };
 		window.addEventListener('pointermove', this.onGroupMove);
 		window.addEventListener('pointerup', this.onGroupEnd);
 		window.addEventListener('pointercancel', this.onGroupEnd);
+		window.addEventListener('touchmove', this.onGroupTouch, { passive: false });
 		this.armGroupHold();
 	}
 
@@ -504,25 +508,22 @@ class CadToolbar extends CustomHTMLElement {
 		this.holdTimer = 0;
 	}
 
-	/** Movement before the hold is a scroll. After it, the ghost follows the finger. */
+	/** A swipe before the hold scrolls the bar. After the hold, the finger moves the ghost and the bar stays put. */
 	moveGroup(event: PointerEvent) {
 
 		if (event.pointerId !== this.pointerId || !this.pressLabel) return;
 
 		if (!this.dragArmed) {
+			this.scrollLeft += this.lastX - event.clientX;
+			this.lastX = event.clientX;
 			const dx = event.clientX - this.pressX;
 			const dy = event.clientY - this.pressY;
 
-			if (dx * dx + dy * dy > 100) this.releaseGroup();
+			if (dx * dx + dy * dy > 100) this.disarmGroupHold();
 
 			return;
 		}
 		event.preventDefault();
-		const box = this.getBoundingClientRect();
-		if (this.scrollWidth > this.clientWidth) {
-			if (event.clientX < box.left + 28) this.scrollLeft -= 14;
-			else if (event.clientX > box.right - 28) this.scrollLeft += 14;
-		}
 		this.parkGroup(event.clientX);
 	}
 
@@ -533,6 +534,7 @@ class CadToolbar extends CustomHTMLElement {
 		if (!group) return;
 
 		this.dragArmed = true;
+		this.style.overflowX = 'hidden';
 		group.classList.add('ghost');
 		group.style.position = 'fixed';
 		group.style.top = `${this.dragTop}px`;
@@ -596,6 +598,8 @@ class CadToolbar extends CustomHTMLElement {
 			window.removeEventListener('pointerup', this.onGroupEnd);
 			window.removeEventListener('pointercancel', this.onGroupEnd);
 		}
+		if (this.onGroupTouch) window.removeEventListener('touchmove', this.onGroupTouch);
+		this.style.overflowX = '';
 		if (this.pointerId) {
 			try { this.releasePointerCapture(this.pointerId); } catch { /* Capture was not set. */ }
 		}

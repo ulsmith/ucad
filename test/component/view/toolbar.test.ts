@@ -94,10 +94,14 @@ test('a sideways swipe leaves the groups, and a one second hold moves one', asyn
 		group.getBoundingClientRect = () => ({ left: index * 120, right: index * 120 + 100, width: 100, top: 8, bottom: 40, height: 32, x: index * 120, y: 8, toJSON: () => ({}) }) as DOMRect;
 	});
 	const label = groups[0]?.querySelector('span.name') as HTMLElement;
+	expect(bar.shadowRoot?.querySelector('style')?.textContent).toContain('touch-action: none');
 	const before = (bar.groupOrder() as string[]).join();
-	label.dispatchEvent(new PointerEvent('pointerdown', { button: 0, clientX: 20, clientY: 20, pointerId: 7, bubbles: true }));
-	window.dispatchEvent(new PointerEvent('pointermove', { clientX: 200, clientY: 20, pointerId: 7, bubbles: true }));
-	window.dispatchEvent(new PointerEvent('pointerup', { clientX: 200, clientY: 20, pointerId: 7, bubbles: true }));
+	let scrolled = 0;
+	Object.defineProperty(bar, 'scrollLeft', { configurable: true, get: () => scrolled, set: (value: number) => { scrolled = value; } });
+	label.dispatchEvent(new PointerEvent('pointerdown', { button: 0, clientX: 80, clientY: 20, pointerId: 7, bubbles: true }));
+	window.dispatchEvent(new PointerEvent('pointermove', { clientX: 20, clientY: 20, pointerId: 7, bubbles: true }));
+	expect(bar.scrollLeft).toBe(60);
+	window.dispatchEvent(new PointerEvent('pointerup', { clientX: 20, clientY: 20, pointerId: 7, bubbles: true }));
 	expect((bar.groupOrder() as string[]).join()).toBe(before);
 	expect(orders).toEqual([]);
 	expect(bar.shadowRoot?.querySelector('.group.ghost')).toBeNull();
