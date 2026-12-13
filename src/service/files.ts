@@ -23,18 +23,48 @@ export async function pickCadFile(): Promise<Picked | 'cancel' | null> {
 }
 
 type SaveChoice = FileSystemFileHandle | 'same' | 'download' | 'cancel';
+type PermissionedFile = FileSystemFileHandle & {
+	queryPermission?: (options: { mode: 'readwrite' }) => Promise<PermissionState>;
+};
+
+const heldWriters = new Map<string, FileSystemWritableFileStream>();
 
 function savePicker(): ((options: unknown) => Promise<FileSystemFileHandle>) | undefined {
 	return (window as unknown as { showSaveFilePicker?: (options: unknown) => Promise<FileSystemFileHandle> }).showSaveFilePicker;
 }
 
-async function allowWrite(handle: FileSystemFileHandle): Promise<boolean> {
-	const ask = (handle as FileSystemFileHandle & { requestPermission?: (options: { mode: 'readwrite' }) => Promise<PermissionState> }).requestPermission;
-	if (!ask) return true;
+function gesture(): boolean {
+	const activation = navigator.userActivation;
+	if (!activation) return true;
+	return activation.isActive;
+}
+
+function activationError(error: unknown): boolean {
+	return String((error as { message?: string }).message || '').includes('User activation is required');
+}
+
+async function writePermission(handle: FileSystemFileHandle): Promise<PermissionState | 'unknown'> {
+	const query = (handle as PermissionedFile).queryPermission;
+	if (!query) return 'unknown';
 	try {
-		return (await ask.call(handle, { mode: 'readwrite' })) === 'granted';
+		const state = await query.call(handle, { mode: 'readwrite' });
+		return state === 'granted' || state === 'denied' ? state : 'prompt';
 	} catch {
-		return false;
+		return 'unknown';
+	}
+}
+
+/** Drop a writer opened during Save when that save does not finish. */
+export async function abortHeldWrite(id: string): Promise<void> {
+	const writer = heldWriters.get(id);
+
+	if (!writer) return;
+
+	heldWriters.delete(id);
+	try {
+		await writer.abort();
+	} catch {
+		/* The browser may already have closed the stream. */
 	}
 }
 
@@ -43,7 +73,21 @@ export function beginDiskSave(id: string, suggested: string, fresh: boolean): Pr
 	const picker = savePicker();
 	return (async () => {
 		const existing = id ? await handleFor(id) : null;
-		if (!fresh && existing && await allowWrite(existing)) return 'same';
+		if (!fresh && existing) {
+			const state = await writePermission(existing);
+			const ask = state === 'prompt';
+			if (state !== 'denied' && (!ask || gesture())) {
+				try {
+					heldWriters.set(id, await existing.createWritable());
+					return 'same';
+				} catch (error) {
+					heldWriters.delete(id);
+					const name = (error as { name?: string }).name;
+					if (name === 'AbortError') return 'cancel';
+					if (!activationError(error) && !(ask && name === 'NotAllowedError')) throw error;
+				}
+			}
+		}
 		if (!picker) return 'download';
 		const options = {
 			suggestedName: suggested,
@@ -64,6 +108,38 @@ export function beginDiskSave(id: string, suggested: string, fresh: boolean): Pr
 	})();
 }
 
+/** Open part files while the click is still active. The first file that still needs permission can show Save changes. The rest wait for another save. */
+export async function beginPartWrites(ids: string[]): Promise<Map<string, FileSystemWritableFileStream>> {
+	const open = new Map<string, FileSystemWritableFileStream>();
+	try {
+		for (const id of ids) {
+			const handle = await handleFor(id);
+
+			if (!handle) continue;
+
+			const state = await writePermission(handle);
+			if (state === 'denied' || (state === 'prompt' && !gesture())) continue;
+			try {
+				open.set(id, await handle.createWritable());
+			} catch (error) {
+				const name = (error as { name?: string }).name;
+				if (name === 'AbortError' || name === 'NotAllowedError' || activationError(error)) continue;
+				throw error;
+			}
+		}
+	} catch (error) {
+		for (const writer of open.values()) {
+			try {
+				await writer.abort();
+			} catch {
+				/* The browser may already have closed the stream. */
+			}
+		}
+		throw error;
+	}
+	return open;
+}
+
 /** Write the bytes from a choice `beginDiskSave` already made. */
 export async function finishDiskSave(id: string, filename: string, text: string, choice: SaveChoice): Promise<'written' | 'download' | 'cancel'> {
 	if (choice === 'cancel') return 'cancel';
@@ -71,15 +147,17 @@ export async function finishDiskSave(id: string, filename: string, text: string,
 		downloadText(filename, text);
 		return 'download';
 	}
+	const held = choice === 'same' && id ? heldWriters.get(id) : undefined;
+	if (choice === 'same' && id) heldWriters.delete(id);
 	const handle = choice === 'same' ? await handleFor(id) : choice;
-	if (!handle) {
+	const writable = held ?? (handle ? await handle.createWritable() : null);
+	if (!writable) {
 		downloadText(filename, text);
 		return 'download';
 	}
-	const writable = await handle.createWritable();
 	await writable.write(text);
 	await writable.close();
-	if (id) await rememberHandle(id, handle);
+	if (id && handle) await rememberHandle(id, handle);
 	return 'written';
 }
 
@@ -100,7 +178,11 @@ export type ExportKind = { description: string; mime: string; extension: string 
 export type ExportChoice = FileSystemFileHandle | 'download' | 'cancel';
 
 function cleanExportName(filename: string): string {
-	const cleaned = filename.trim().replace(/[\\/:*?"<>|]+/g, '-').replace(/^\.+/, '').slice(0, 180);
+	const cleaned = filename
+		.trim()
+		.replace(/[\\/:*?"<>|]+/g, '-')
+		.replace(/^\.+/, '')
+		.slice(0, 180);
 	return cleaned || 'export';
 }
 
@@ -155,14 +237,21 @@ export async function dropExport(choice: ExportChoice): Promise<void> {
 	}
 }
 
-/** Update a file this part was already opened from. Never asks for a new path. */
-export async function writeKnownFile(id: string, text: string): Promise<boolean> {
+/** Update a file this part was already opened from. Never asks for a new path. `blocked` means the browser would not show Save changes. */
+export async function writeKnownFile(id: string, text: string): Promise<'written' | 'missing' | 'blocked'> {
 	const existing = await handleFor(id);
-	if (!existing) return false;
-	const writable = await existing.createWritable();
-	await writable.write(text);
-	await writable.close();
-	return true;
+
+	if (!existing) return 'missing';
+
+	try {
+		const writable = await existing.createWritable();
+		await writable.write(text);
+		await writable.close();
+		return 'written';
+	} catch (error) {
+		if (activationError(error)) return 'blocked';
+		throw error;
+	}
 }
 
 /** Drop the saved file when a part leaves this computer. The part list is updated by the caller. */

@@ -153,6 +153,9 @@ class CadWorkspace extends CustomHTMLElement {
 		this.chooser = false;
 		this.fileAsk = '';
 		this.panelSheet = '';
+		this.welcome = welcomeShown();
+		this.welcomeStay = false;
+		this.welcomeFocused = false;
 		this.shareEmail = '';
 		this.inserting = false;
 		this.naming = false;
@@ -271,7 +274,7 @@ class CadWorkspace extends CustomHTMLElement {
 	}
 
 	static get observedProperties() {
-		return ['document', 'documents', 'tabs', 'user', 'consent', 'error', 'status', 'tool', 'selection', 'face', 'faceStart', 'faceTriangle', 'revision', 'menu', 'selected', 'picked', 'clip', 'editId', 'moveId', 'placer', 'revealed', 'concealed', 'folded', 'ghosts', 'shownParts', 'partials', 'sketchId', 'sketching', 'drafts', 'measuring', 'measurePoints', 'measureText', 'sectionAt', 'sectionMin', 'sectionMax', 'sectionAxis', 'recent', 'chooser', 'fileAsk', 'panelSheet', 'inserting', 'naming', 'library', 'shelf', 'libraryPick', 'libraryFolder', 'libraryParent', 'libraryOpen', 'libraryMenu', 'libraryDraft', 'libraryMode', 'filePlace', 'fileIntent', 'computerFiles', 'computerFolders', 'computerRoot', 'computerKind', 'computerAccess', 'pickingFolder', 'planeAsk', 'closeAsk', 'live', 'constraint', 'leftPanels', 'rightPanels', 'hiddenPanels', 'leftWidth', 'rightWidth', 'panelHeights', 'toolOrder', 'toolUsage', 'toolFrequent', 'commsOpen', 'log', 'edgePick', 'edgeFeature', 'edgeMarks', 'light', 'parallel', 'drawing', 'people', 'partOwner', 'company', 'signing', 'offline', 'conflict', 'guideId', 'guidePage', 'guideStep', 'tour', 'working', 'workingLabel', 'narrow', 'drawer', 'compoundPick', 'compoundAnchor'];
+		return ['document', 'documents', 'tabs', 'user', 'consent', 'error', 'status', 'tool', 'selection', 'face', 'faceStart', 'faceTriangle', 'revision', 'menu', 'selected', 'picked', 'clip', 'editId', 'moveId', 'placer', 'revealed', 'concealed', 'folded', 'ghosts', 'shownParts', 'partials', 'sketchId', 'sketching', 'drafts', 'measuring', 'measurePoints', 'measureText', 'sectionAt', 'sectionMin', 'sectionMax', 'sectionAxis', 'recent', 'chooser', 'fileAsk', 'panelSheet', 'inserting', 'naming', 'library', 'shelf', 'libraryPick', 'libraryFolder', 'libraryParent', 'libraryOpen', 'libraryMenu', 'libraryDraft', 'libraryMode', 'filePlace', 'fileIntent', 'computerFiles', 'computerFolders', 'computerRoot', 'computerKind', 'computerAccess', 'pickingFolder', 'planeAsk', 'closeAsk', 'live', 'constraint', 'leftPanels', 'rightPanels', 'hiddenPanels', 'leftWidth', 'rightWidth', 'panelHeights', 'toolOrder', 'toolUsage', 'toolFrequent', 'commsOpen', 'log', 'edgePick', 'edgeFeature', 'edgeMarks', 'light', 'parallel', 'drawing', 'people', 'partOwner', 'company', 'signing', 'offline', 'conflict', 'guideId', 'guidePage', 'guideStep', 'tour', 'working', 'workingLabel', 'narrow', 'drawer', 'compoundPick', 'compoundAnchor', 'welcome', 'welcomeStay'];
 	}
 
 	static template(this: CadWorkspace) {
@@ -392,6 +395,14 @@ class CadWorkspace extends CustomHTMLElement {
 				.dialog.about dl { display: grid; grid-template-columns: auto 1fr; gap: 6px 16px; margin: 0; font-size: 13px; }
 				.dialog.about dt { color: var(--cad-muted); }
 				.dialog.about dd { margin: 0; }
+				.dialog.welcome { box-sizing: border-box; width: min(520px, calc(100% - 32px)); max-height: min(70vh, 560px); overflow: hidden; gap: 12px; }
+				.dialog.welcome header { font-size: 18px; }
+				.dialog.welcome .copy { overflow: auto; display: grid; gap: 8px; min-height: 0; }
+				.dialog.welcome h2 { margin: 6px 0 0; font-size: 14px; font-weight: 600; }
+				.dialog.welcome p { color: var(--cad-text); }
+				.dialog.welcome label.keep { display: flex; align-items: center; gap: 8px; min-height: 24px; color: var(--cad-text); font-size: 13px; cursor: pointer; }
+				.dialog.welcome label.keep input { width: 24px; height: 24px; flex: none; margin: 0; padding: 0; background: var(--cad-inset); border: 1px solid var(--cad-border); border-radius: 4px; accent-color: var(--cad-accent); }
+				.dialog.welcome button.go:focus-visible, .dialog.welcome label.keep input:focus-visible { outline: 2px solid var(--cad-accent); outline-offset: 2px; }
 				.dialog.settings { width: min(480px, calc(100% - 32px)); gap: 16px; }
 				.dialog.settings header { font-size: 16px; }
 				.dialog.settings section { display: grid; gap: 6px; }
@@ -504,6 +515,7 @@ class CadWorkspace extends CustomHTMLElement {
 			${left.length && !narrow ? html`<div class="grip left" role="separator" aria-orientation="vertical" aria-label="Resize the left panel" @pointerenter=${(event: PointerEvent) => this.showHandle(event, 'Drag to resize the left panel')} @pointerleave=${(event: PointerEvent) => this.hideHandle(event)} @pointerdown=${(event: PointerEvent) => { this.grabHandle(event.currentTarget as HTMLElement); hideTip(); this.resizeDock(event, 'left'); }}></div>` : ''}
 			${right.length && !narrow ? html`<div class="grip right" role="separator" aria-orientation="vertical" aria-label="Resize the right panel" @pointerenter=${(event: PointerEvent) => this.showHandle(event, 'Drag to resize the right panel')} @pointerleave=${(event: PointerEvent) => this.hideHandle(event)} @pointerdown=${(event: PointerEvent) => { this.grabHandle(event.currentTarget as HTMLElement); hideTip(); this.resizeDock(event, 'right'); }}></div>` : ''}
 			${this.drawing ? html`<cad-drawing .document=${document} @close=${() => this.closeDrawing()}></cad-drawing>` : ''}
+			${this.welcome ? this.welcomeSheet() : ''}
 			<cad-status-bar class=${messages ? '' : 'hidden'} .status=${this.status} .error=${this.error || ''} .live=${this.live || ''} .measureText=${this.measureText || ''} .mode=${this.modeLabel()} .working=${!!this.working} .workingLabel=${this.workingLabel || ''} .log=${this.log || []} .open=${!!this.commsOpen} .how=${this.howGuide() ? 'How' : ''} .next=${this.compoundPick ? 'Continue' : ''} .nextOff=${!!this.compoundPick && this.compoundCount() < 2} @how=${() => this.openHow()} @next=${() => { if (this.compoundPick) this.combine(this.compoundPick); }} @end=${() => this.endMode()} @toggle=${() => { this.commsOpen = !this.commsOpen; }}></cad-status-bar>
 		`;
 	}
@@ -521,6 +533,13 @@ class CadWorkspace extends CustomHTMLElement {
 	templateUpdated() {
 		this.placeDrawer();
 		this.bindDrawerClose();
+		if (this.welcome && !this.welcomeFocused) {
+			const button = this.shadowRoot?.querySelector('.dialog.welcome button.go') as HTMLButtonElement | null;
+			if (button) {
+				this.welcomeFocused = true;
+				button.focus();
+			}
+		}
 		const input = this.shadowRoot?.querySelector('input.library-name') as HTMLInputElement | null;
 		if (!input || input.dataset.ready) return;
 		input.dataset.ready = '1';
@@ -2800,6 +2819,45 @@ class CadWorkspace extends CustomHTMLElement {
 					<div class="actions"><button type="button" @click=${close}>Close</button></div>
 				</div>
 			</div>`;
+	}
+
+	/** Explains the app on startup, with a choice to stay hidden next time. */
+	welcomeSheet() {
+		const close = () => this.dismissWelcome();
+		return html`
+			<div class="sheet front" @click=${(event: Event) => { if (event.target === event.currentTarget) close(); }}>
+				<div class="dialog welcome" role="dialog" aria-labelledby="welcome-title">
+					<header id="welcome-title">Welcome to uCad</header>
+					<div class="copy">
+						<p>uCad is a CAD app in the browser. Sketch a shape, build a solid, and look at it in the 3D view. A part is a file on this computer.</p>
+						<h2>How to use it</h2>
+						<p>File, New, Part starts an empty part. Sketch draws on a face. Extrude and the other solid commands build from that sketch. The toolbar under the menus has the same commands. Drag in the view to turn the model. The Orientation cube looks straight at a face, and Properties shows the sizes of what you select.</p>
+						<h2>Where help lives</h2>
+						<p>View, Help opens the Help panel. It walks through each command, and you can search it. A question mark beside a control explains that control. The line along the bottom says what Cad just did, and How when a command needs a closer look.</p>
+					</div>
+					<label class="keep">
+						<input type="checkbox" .checked=${!!this.welcomeStay} @change=${(event: Event) => this.keepWelcome((event.target as HTMLInputElement).checked)} />
+						Don't show this again
+					</label>
+					<div class="actions"><button class="go" type="button" @click=${close}>Get started</button></div>
+				</div>
+			</div>`;
+	}
+
+	/** Remembers whether the welcome should open next time. */
+	keepWelcome(checked: boolean) {
+		this.welcomeStay = checked;
+		try {
+			if (checked) localStorage.setItem('cad-welcome', 'off'); else localStorage.removeItem('cad-welcome');
+		} catch {
+			// A private window can refuse storage. The box still changes for this visit.
+		}
+	}
+
+	/** Closes the welcome for this visit. */
+	dismissWelcome() {
+		this.welcome = false;
+		this.welcomeFocused = false;
 	}
 
 	useTheme(next: 'dark' | 'light') {
@@ -5144,6 +5202,12 @@ class CadWorkspace extends CustomHTMLElement {
 			}
 		}
 		if (event.key !== 'Escape') return;
+		if (this.welcome) {
+			event.preventDefault();
+			this.dismissWelcome();
+
+			return;
+		}
 		if (this.compoundPick) {
 			event.preventDefault();
 			this.endMode();
@@ -8058,6 +8122,15 @@ function writeOpenTabs(userId: string, tabs: { id: string; name: string }[], act
 		localStorage.setItem(openTabsKey(userId), JSON.stringify({ tabs, active }));
 	} catch {
 		// A private window can refuse storage. The parts stay open for this visit.
+	}
+}
+
+/** True until this browser has been asked to keep the welcome hidden. */
+function welcomeShown(): boolean {
+	try {
+		return localStorage.getItem('cad-welcome') !== 'off';
+	} catch {
+		return true;
 	}
 }
 

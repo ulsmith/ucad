@@ -136,6 +136,7 @@ async function guestPage(): Promise<Page> {
 	if (!customElements.get('cad-viewport')) customElements.define('cad-viewport', QuietViewport);
 	await import('@/main');
 	setGeometryTransport(transport());
+	localStorage.setItem('cad-welcome', 'off');
 	const page = document.createElement('cad-workspace') as Page;
 	document.body.appendChild(page);
 	await until(() => page.status);
@@ -330,6 +331,7 @@ test('the workspace opens on this computer, makes a part, and shows about', asyn
 	if (!customElements.get('cad-viewport')) customElements.define('cad-viewport', QuietViewport);
 	await import('@/main');
 	setGeometryTransport(transport());
+	localStorage.setItem('cad-welcome', 'off');
 	const page = document.createElement('cad-workspace') as HTMLElement & {
 		status: string;
 		document: { id: string; name: string; features: { type: string }[] } | null;
@@ -372,6 +374,7 @@ test('an open part takes a sketch, a measure, and the panel menu', async () => {
 	if (!customElements.get('cad-viewport')) customElements.define('cad-viewport', QuietViewport);
 	await import('@/main');
 	setGeometryTransport(transport());
+	localStorage.setItem('cad-welcome', 'off');
 	const page = document.createElement('cad-workspace') as HTMLElement & {
 		status: string;
 		error: string;
@@ -538,4 +541,58 @@ test('a compound waits for the other parts, then continues', async () => {
 	} finally {
 		page.remove();
 	}
+});
+
+test('the welcome shows on startup and stays hidden when asked', async () => {
+	localStorage.removeItem('cad-welcome');
+	if (!customElements.get('cad-viewport')) customElements.define('cad-viewport', QuietViewport);
+	await import('@/main');
+	setGeometryTransport(transport());
+	type WelcomePage = HTMLElement & {
+		status: string;
+		welcome: boolean;
+		welcomeStay: boolean;
+		nudge: (event: KeyboardEvent) => void;
+		keepWelcome: (checked: boolean) => void;
+	};
+	const open = async () => {
+		const page = document.createElement('cad-workspace') as WelcomePage;
+		document.body.appendChild(page);
+		await until(() => page.status);
+		await new Promise((resolve) => setTimeout(resolve, 30));
+		return page;
+	};
+	const first = await open();
+	expect(first.shadowRoot?.querySelector('.dialog.welcome')?.textContent).toMatch(/Welcome to uCad/);
+	expect(first.shadowRoot?.textContent).toMatch(/View, Help/);
+	expect(localStorage.getItem('cad-welcome')).toBeNull();
+	first.nudge(new KeyboardEvent('keydown', { key: 'Escape' }));
+	expect(first.welcome).toBe(false);
+	await new Promise((resolve) => setTimeout(resolve, 30));
+	expect(first.shadowRoot?.querySelector('.dialog.welcome')).toBeNull();
+	expect(localStorage.getItem('cad-welcome')).toBeNull();
+	first.remove();
+
+	const again = await open();
+	const box = again.shadowRoot?.querySelector('.dialog.welcome input') as HTMLInputElement;
+	box.checked = true;
+	box.dispatchEvent(new Event('change', { bubbles: true }));
+	expect(again.welcomeStay).toBe(true);
+	expect(localStorage.getItem('cad-welcome')).toBe('off');
+	box.checked = false;
+	box.dispatchEvent(new Event('change', { bubbles: true }));
+	expect(localStorage.getItem('cad-welcome')).toBeNull();
+	box.checked = true;
+	box.dispatchEvent(new Event('change', { bubbles: true }));
+	(again.shadowRoot?.querySelector('.dialog.welcome button.go') as HTMLButtonElement).click();
+	expect(again.welcome).toBe(false);
+	await new Promise((resolve) => setTimeout(resolve, 30));
+	expect(again.shadowRoot?.querySelector('.dialog.welcome')).toBeNull();
+	again.remove();
+
+	const hidden = await open();
+	expect(hidden.welcome).toBe(false);
+	expect(hidden.shadowRoot?.querySelector('.dialog.welcome')).toBeNull();
+	hidden.remove();
+	localStorage.removeItem('cad-welcome');
 });

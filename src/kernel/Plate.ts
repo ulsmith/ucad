@@ -196,6 +196,9 @@ export async function rebuild(document: CadDocument): Promise<{ document: CadDoc
 				continue;
 			}
 			const built = await buildBody(solved.id, body.id, compiled.recipe, fromStep, single);
+			for (const fit of built.fitted || []) {
+				if (fit.key && fit.amount > 0) parameters[fit.key] = fit.amount;
+			}
 			const mesh = built.bodies[0];
 			if (!mesh?.indices.length) throw new RebuildError('The part has no solid');
 			body.mesh = { positions: mesh.positions, indices: mesh.indices, groups: mesh.groups, ...(mesh.parts?.length ? { parts: mesh.parts } : {}) };
@@ -667,7 +670,7 @@ function compile(document: CadDocument, parameters: Parameters, source?: CadDocu
 		if ((feature.type === 'fillet' || feature.type === 'chamfer') && feature.edges?.length) {
 			requireRecipe(feature.edge, knownEdges, 'edge');
 			const owner = feature.edge.split('.')[0];
-			const picks = feature.edges.map((pick) => ({ id: pick.id, at: pick.at, along: pick.along, amount: measureParam(parameters, pick.amount) }));
+			const picks = feature.edges.map((pick) => ({ id: pick.id, at: pick.at, along: pick.along, amount: measureParam(parameters, pick.amount), key: pick.amount }));
 			if (feature.type === 'fillet') steps.push({ op: 'fillet', name: feature.id, radius: 0, atZ: 0, picks, owner });
 			else steps.push({ op: 'chamfer', name: feature.id, distance: 0, atZ: 0, picks, owner });
 			continue;

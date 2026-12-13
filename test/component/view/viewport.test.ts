@@ -414,3 +414,13 @@ test('the viewport draws a part and answers the pointer', async () => {
 	view.disconnected();
 	expect(view.isConnected).toBe(true);
 });
+
+test('an edge counts as picked only on the body that already rounds it', async () => {
+	const { edgeTaken } = await import('@/component/view/viewport');
+	const line = [[0, 0, 0], [10, 0, 0]];
+	const features = [{ id: 'fillet-1', type: 'fillet', edges: [{ at: [5, 0, 0], along: [1, 0, 0] }] }];
+	const bodies = [{ id: 'body-1', features: ['fillet-1'] }, { id: 'body-2', features: ['cube-2'] }];
+	expect(edgeTaken(features, bodies, 'body-1', line)).toBe(true);
+	expect(edgeTaken(features, bodies, 'body-2', line)).toBe(false);
+	expect(edgeTaken(features, bodies, 'body-1', [[0, 1, 0], [10, 1, 0]])).toBe(false);
+});

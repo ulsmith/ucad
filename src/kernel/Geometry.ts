@@ -3,7 +3,7 @@ import type { Region } from '@/kernel/SketchItems';
 
 export type LoopPoint = { x: number; y: number; sagitta?: number; bias?: number };
 
-export type EdgeStep = { id: string; at: [number, number, number]; along: [number, number, number]; amount: number };
+export type EdgeStep = { id: string; at: [number, number, number]; along: [number, number, number]; amount: number; key?: string };
 
 type StepPose = { x?: number; y?: number; z?: number; rx?: number; ry?: number; rz?: number };
 
@@ -85,6 +85,7 @@ export type BuildBodiesResult = {
 	ran?: string[];
 	reused?: boolean;
 	timings?: RebuildTimings;
+	fitted?: { key: string; amount: number }[];
 };
 
 export type BuildBodiesRequest = {

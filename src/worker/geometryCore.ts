@@ -642,13 +642,146 @@ function cachedThread(step) {
 	return copySolid(entry.solid);
 }
 
+let pendingFits = [];
+
+/** Drops round and chamfer sizes left over from an earlier build. */
+function resetFits() {
+	pendingFits = [];
+}
+
+/** Returns the sizes this build had to reduce, and clears them. */
+function takeFits() {
+	const rows = pendingFits;
+	pendingFits = [];
+	return rows;
+}
+
+/** Records a round or chamfer that had to be smaller than the number stored on the edge. */
+function noteFits(original, used) {
+	for (const pick of original || []) {
+		if (!pick?.key) continue;
+		const next = (used || []).find((row) => row.id === pick.id);
+		const amount = Number(next?.amount);
+		if (!(amount > 0) || amount + 0.001 >= Number(pick.amount)) continue;
+		const fit = { key: pick.key, amount };
+		const index = pendingFits.findIndex((row) => row.key === pick.key);
+		if (index >= 0) pendingFits[index] = fit;
+		else pendingFits.push(fit);
+	}
+}
+
+/** Keeps a trim just inside the far side of the face. An exact fit is refused by the modeller. */
+function capAmount(wanted, room) {
+	const asked = Number(wanted);
+
+	if (!(asked > 0)) return asked;
+
+	if (!Number.isFinite(room)) return asked;
+
+	const cap = Math.round((room - 0.05) * 1000) / 1000;
+
+	if (!(cap >= 0.05)) return Math.min(asked, 0.05);
+
+	if (asked <= cap) return asked;
+
+	return cap;
+}
+
+/** The widest round or chamfer this edge can take before it runs into another edge of the same face. */
+function edgeRoom(solid, edge) {
+	let probe = null;
+	try {
+		const faces = solid.faces.filter((face) => face.edges.some((item) => item.isSame(edge)));
+		const mid = edge.pointAt(0.5);
+		probe = makeVertex([mid.x, mid.y, mid.z]);
+		let limit = Infinity;
+		for (const face of faces) {
+			let across = Infinity;
+			let beside = Infinity;
+			for (const other of face.edges) {
+				if (other.isSame(edge)) continue;
+				if (edge.geomType === 'CIRCLE' && other.geomType === 'CIRCLE') {
+					const left = circleSpec(edge);
+					const right = circleSpec(other);
+					if (left && right && sameCircle(left, right)) continue;
+				}
+				const ends = edgeEnds(edge);
+				const tips = edgeEnds(other);
+				const joined = ends.some((end) => tips.some((tip) => Math.hypot(end[0] - tip[0], end[1] - tip[1], end[2] - tip[2]) < 0.05));
+				if (joined) {
+					const width = leavingRoom(edge, other);
+					if (width > 0.08 && width < beside) beside = width;
+					continue;
+				}
+				const distance = measureDistanceBetween(probe, other);
+				if (distance > 0.08 && distance < across) across = distance;
+			}
+			const faceLimit = Math.min(across, beside);
+			if (faceLimit < limit) limit = faceLimit;
+		}
+		if (edge.geomType === 'CIRCLE') {
+			const radius = circleSpec(edge)?.radius || 0;
+			if (radius > 0.08) limit = Math.min(limit, radius);
+		}
+		return limit;
+	} catch {
+		return Infinity;
+	} finally {
+		try { probe?.delete(); } catch { /* The probe is only a measuring point. */ }
+	}
+}
+
+/** How far the face runs from this edge along the edge that leaves its corner. */
+function leavingRoom(edge, other) {
+	const ends = edgeEnds(edge);
+	const tips = edgeEnds(other);
+	let shared = null;
+	let far = null;
+	for (const end of ends) {
+		for (let index = 0; index < tips.length; index++) {
+			const tip = tips[index];
+			if (Math.hypot(end[0] - tip[0], end[1] - tip[1], end[2] - tip[2]) >= 0.05) continue;
+			shared = end;
+			far = tips[index === 0 ? 1 : 0];
+		}
+	}
+	if (!shared || !far) return 0;
+
+	const step = [far[0] - shared[0], far[1] - shared[1], far[2] - shared[2]];
+	const span = Math.hypot(step[0], step[1], step[2]);
+
+	if (!(span > 0.05)) return 0;
+
+	const atStart = Math.hypot(ends[0][0] - shared[0], ends[0][1] - shared[1], ends[0][2] - shared[2]) < 0.05;
+	const tangent = edge.tangentAt(atStart ? 0 : 1);
+	const tangentSpan = Math.hypot(tangent.x, tangent.y, tangent.z) || 1;
+	const dot = Math.abs((tangent.x * step[0] + tangent.y * step[1] + tangent.z * step[2]) / (tangentSpan * span));
+
+	if (dot > 0.985) return 0;
+
+	return span * Math.sqrt(Math.max(0, 1 - dot * dot));
+}
+
+/** True when the modeller refused the size, rather than losing the edge itself. */
+function sizeFailure(error) {
+	const message = error instanceof Error ? error.message : String(error || '');
+
+	if (message.includes('lost edge')) return false;
+
+	if (message.includes('no edge')) return false;
+
+	return true;
+}
+
 /**
  * Finds the solid's edge for each pick and returns the amount to use on any edge. A pick must sit on its edge,
  * or near a parallel one when an earlier size change has moved it; otherwise the user has to pick it again.
+ * `cap` pulls an amount down to the widest size that edge can take. `used` is the amount each pick settled on.
  */
-function pickedEdges(solid, picks, label) {
+function pickedEdges(solid, picks, label, cap = true) {
 	const edges = solid.edges;
 	const chosen = [];
+	const used = [];
 	picks.forEach((pick, index) => {
 		const point = makeVertex(pick.at);
 		let best = null;
@@ -665,11 +798,79 @@ function pickedEdges(solid, picks, label) {
 		}
 		point.delete();
 		if (!best) throw new Error(`${label} lost edge ${index + 1}. Pick it again in Properties.`);
+		const amount = cap ? capAmount(pick.amount, edgeRoom(solid, best.edge)) : Number(pick.amount);
+		used.push({ ...pick, amount });
 		for (const edge of circleRun(edges, best.edge)) {
-			if (!chosen.some((item) => item.edge.isSame(edge))) chosen.push({ edge, amount: pick.amount });
+			if (!chosen.some((item) => item.edge.isSame(edge))) chosen.push({ edge, amount });
 		}
 	});
-	return (edge) => chosen.find((item) => item.edge.isSame(edge))?.amount ?? null;
+	const apply = (edge) => chosen.find((item) => item.edge.isSame(edge))?.amount ?? null;
+	return { apply, used };
+}
+
+/** Lowers one edge until the trim builds, leaving the other edges at their own sizes. */
+function relaxTrim(base, step, picks, label) {
+	const rows = picks.map((pick) => ({ ...pick, amount: Number(pick.amount) }));
+
+	if (!rows.length) return null;
+
+	const original = step.picks || [];
+	let index = -1;
+	for (let item = 0; item < rows.length; item++) {
+		const asked = Number(original[item]?.amount);
+		if (!(rows[item].amount + 0.001 < asked)) continue;
+		if (index < 0 || rows[item].amount > rows[index].amount) index = item;
+	}
+	if (index < 0) index = rows.reduce((best, row, item) => (row.amount > rows[best].amount ? item : best), 0);
+	let lo = 0.05;
+	let hi = rows[index].amount;
+	let best = null;
+	for (let count = 0; count < 8; count++) {
+		const mid = Math.round(((lo + hi) / 2) * 1000) / 1000;
+		if (!(mid > lo + 0.001) || !(mid < hi - 0.001)) break;
+		const next = rows.map((row, item) => (item === index ? { ...row, amount: mid } : row));
+		try {
+			const amountOf = pickedEdges(base, next, label, false);
+			const shape = step.op === 'fillet' ? base.fillet(amountOf.apply) : base.chamfer(amountOf.apply);
+			if (best) dropShape(best.shape);
+			best = { shape, used: next };
+			lo = mid;
+		} catch (error) {
+			if (!sizeFailure(error)) throw error;
+			hi = mid;
+		}
+	}
+	return best;
+}
+
+/** Shrinks every edge by the same fraction when one edge alone cannot make room. */
+function scaleTrim(base, step, picks, label) {
+	const rows = picks.map((pick) => ({ ...pick, amount: Number(pick.amount) }));
+
+	if (!rows.length) return null;
+
+	let lo = 0;
+	let hi = 1;
+	let best = null;
+	for (let count = 0; count < 8; count++) {
+		const scale = (lo + hi) / 2;
+		const next = rows.map((row) => ({ ...row, amount: Math.round(row.amount * scale * 1000) / 1000 }));
+		if (next.some((row) => !(row.amount >= 0.05))) {
+			hi = scale;
+			continue;
+		}
+		try {
+			const amountOf = pickedEdges(base, next, label, false);
+			const shape = step.op === 'fillet' ? base.fillet(amountOf.apply) : base.chamfer(amountOf.apply);
+			if (best) dropShape(best.shape);
+			best = { shape, used: next };
+			lo = scale;
+		} catch (error) {
+			if (!sizeFailure(error)) throw error;
+			hi = scale;
+		}
+	}
+	return best;
 }
 
 /** A circle drawn as two semicircles is still one edge. Keep every piece that meets the picked one. */
@@ -1165,8 +1366,19 @@ function applyTrim(solid, step, tools, label) {
 	let trimmed;
 	try {
 		if (step.picks?.length) {
-			const amountOf = pickedEdges(base, step.picks, label);
-			trimmed = step.op === 'fillet' ? base.fillet(amountOf) : base.chamfer(amountOf);
+			let used = step.picks;
+			try {
+				const amountOf = pickedEdges(base, step.picks, label);
+				used = amountOf.used;
+				trimmed = step.op === 'fillet' ? base.fillet(amountOf.apply) : base.chamfer(amountOf.apply);
+			} catch (error) {
+				if (!sizeFailure(error)) throw error;
+				const recovered = relaxTrim(base, step, used, label) || scaleTrim(base, step, used, label);
+				if (!recovered) throw error;
+				trimmed = recovered.shape;
+				used = recovered.used;
+			}
+			noteFits(step.picks, used);
 		} else {
 			trimmed = step.op === 'fillet' ? base.fillet(step.radius) : base.chamfer(step.distance);
 		}
@@ -1734,6 +1946,7 @@ function prefixLength(previous, hashes, requested) {
 
 async function runSteps(recipe, start, previous) {
 	return withTimingAsync('stepsMs', async () => {
+		resetFits();
 		const tools: ToolMap = new Map();
 		const prefixShapes = new Set();
 		if (previous && start > 0) {
@@ -2300,12 +2513,13 @@ async function buildRooted(message, groups) {
 		let step = '';
 		if (message.step) step = await stepText(existing.solid);
 		const mesh = relabelMesh(existing.mesh, existing.names, stepNames(message.recipe));
-		return { bodies: [mesh], step, asked: [], ran: [], fromStep: message.recipe.steps.length, heap: heapBytes(), reused: true };
+		return { bodies: [mesh], step, asked: [], ran: [], fromStep: message.recipe.steps.length, heap: heapBytes(), reused: true, fitted: existing.fitted || [] };
 	}
 	const meshes = [];
 	const solids = [];
 	const asked = [];
 	const ran = [];
+	const fitted = [];
 	for (const group of groups) {
 		const recipe = { steps: group.steps };
 		const built = await buildCached({ part: message.part, body: `${message.body}#${group.id}`, recipe, fromStep: 0, step: false });
@@ -2315,6 +2529,7 @@ async function buildRooted(message, groups) {
 		meshes.push({ id: group.id, mesh: built.bodies[0] });
 		asked.push(...(built.asked || []));
 		ran.push(...(built.ran || []));
+		fitted.push(...(built.fitted || []));
 	}
 	const mesh = packParts(meshes);
 	if (!mesh.indices?.length) throw new Error('The part has no solid');
@@ -2341,12 +2556,13 @@ async function buildRooted(message, groups) {
 		mesh,
 		users: new Set([id]),
 		temps: copies,
+		fitted,
 	});
 	part.bodies.set(message.body, { key, hashes: message.recipe.steps.map(stepHash) });
 	part.used = Date.now();
 	let step = '';
 	if (message.step) step = await stepText(compound);
-	return { bodies: [mesh], step, asked, ran, fromStep: 0, heap: heapBytes() };
+	return { bodies: [mesh], step, asked, ran, fromStep: 0, heap: heapBytes(), fitted };
 }
 
 async function buildCached(message) {
@@ -2369,7 +2585,7 @@ async function buildCached(message) {
 		let step = '';
 		if (message.step) step = await stepText(shared.solid);
 		const mesh = relabelMesh(shared.mesh, shared.names, stepNames(recipe));
-		return { bodies: [mesh], step, asked: [message.body], ran: [], fromStep: recipe.steps.length, heap: heapBytes(), reused: true, timings: takeTimings(started) };
+		return { bodies: [mesh], step, asked: [message.body], ran: [], fromStep: recipe.steps.length, heap: heapBytes(), reused: true, timings: takeTimings(started), fitted: shared.fitted || [] };
 	}
 	if (shared) {
 		if (current?.key) releaseUser(message.part, message.body);
@@ -2379,7 +2595,7 @@ async function buildCached(message) {
 		part.used = Date.now();
 		let step = '';
 		if (message.step) step = await stepText(shared.solid);
-		return { bodies: [mesh], step, asked: [message.body], ran: [], fromStep: recipe.steps.length, heap: heapBytes(), reused: true, timings: takeTimings(started) };
+		return { bodies: [mesh], step, asked: [message.body], ran: [], fromStep: recipe.steps.length, heap: heapBytes(), reused: true, timings: takeTimings(started), fitted: shared.fitted || [] };
 	}
 	const previous = current?.key ? shapes.get(current.key) : null;
 	const sole = !!(previous && previous.users.size === 1 && previous.users.has(id));
@@ -2399,6 +2615,7 @@ async function buildCached(message) {
 			shapes.delete(current.key);
 			part.bodies.delete(message.body);
 		} else if (current?.key) releaseUser(message.part, message.body);
+		const fitted = takeFits();
 		shapes.set(key, {
 			hashes: built.hashes,
 			names: stepNames(recipe),
@@ -2409,9 +2626,10 @@ async function buildCached(message) {
 			tools: built.tools,
 			mesh,
 			users: new Set([id]),
+			fitted,
 		});
 		part.bodies.set(message.body, { key, hashes: built.hashes, mesh });
-		return { bodies: [mesh], step, asked: [message.body], ran: built.ran, fromStep: start, heap: heapBytes(), timings: takeTimings(started) };
+		return { bodies: [mesh], step, asked: [message.body], ran: built.ran, fromStep: start, heap: heapBytes(), timings: takeTimings(started), fitted };
 	} catch (error) {
 		disposeList(built.created);
 		if (error instanceof Error) throw error;

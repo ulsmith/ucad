@@ -444,6 +444,36 @@ test('the part tree reorders a row and can shift it onto another body', async ()
 	}
 });
 
+test('dragging a nested solid onto another merge shifts it there', async () => {
+	const tree = await openPanel('cad-tree') as Tree;
+	try {
+		const shifts: { feature: string; into: string }[] = [];
+		const orders: Seat[] = [];
+		tree.addEventListener('shift', (event) => shifts.push((event as CustomEvent).detail));
+		tree.addEventListener('order', (event) => orders.push((event as CustomEvent).detail));
+		tree.features = [
+			feature('cylinder-38', 'cylinder'),
+			feature('cylinder-39', 'cylinder'),
+			feature('merge-11', 'merge', { target: 'cylinder-38', tool: 'cylinder-39' }),
+			feature('cylinder-37', 'cylinder'),
+			feature('cylinder-40', 'cylinder'),
+			feature('merge-13', 'merge', { target: 'cylinder-37', tool: 'cylinder-38', tools: ['cylinder-38', 'cylinder-40'] }),
+			feature('merge-17', 'merge', { target: 'merge-15', tool: 'merge-13', tools: ['merge-13', 'merge-11'] }),
+			feature('merge-15', 'merge', { target: 'cylinder-36', tool: 'cylinder-36' }),
+			feature('cylinder-36', 'cylinder'),
+		];
+		tree.bodies = [body('body-1', 'Guide', ['cylinder-36', 'cylinder-37', 'cylinder-38', 'cylinder-39', 'merge-11', 'cylinder-40', 'merge-13', 'merge-15', 'merge-17'])];
+		await paint();
+		layout(tree);
+		gesture(tree, 'cylinder-38', [yOf('merge-13', 'after')], 'up');
+		expect(shifts.at(-1)).toEqual({ feature: 'cylinder-38', into: 'merge-13' });
+		expect(orders).toHaveLength(0);
+	} finally {
+		tree.remove();
+		restore();
+	}
+});
+
 /** Attach a control and wait until its shadow markup has been drawn. */
 async function openPanel(tag: string): Promise<HTMLElement> {
 	const element = document.createElement(tag);

@@ -2057,7 +2057,7 @@ class CadViewport extends CustomHTMLElement {
 		if (gesture.kind === 'edge') {
 			const dragged = Math.hypot(event.clientX - gesture.startX, event.clientY - gesture.startY) > 5;
 			if (dragged) return;
-			const taken = (this.features || []).some((feature) => (feature.edges || []).some((edge) => pickLiesOnChain(gesture.edge.points, edge)));
+			const taken = edgeTaken(this.features, this.bodies, gesture.edge.body, gesture.edge.points);
 			if (taken) {
 				this.emit({ status: 'That edge is already picked.' });
 				return;
@@ -4950,18 +4950,42 @@ function closestOnPolyline(points, point) {
 	return { at: at.map(place), along: along.map(aim) };
 }
 
+/** True when a round or chamfer on this body already uses the edge. A matching corner on another part does not count. */
+export function edgeTaken(features, bodies, bodyId, points) {
+	const body = (bodies || []).find((item) => item.id === bodyId);
+	const owned = new Set(body?.features || []);
+
+	if (!owned.size) return false;
+
+	return (features || []).some((feature) => {
+
+		if (feature.type !== 'fillet' && feature.type !== 'chamfer') return false;
+
+		if (!owned.has(feature.id)) return false;
+
+		return (feature.edges || []).some((edge) => pickLiesOnChain(points, edge));
+	});
+}
+
 function pickLiesOnChain(points, edge) {
+
 	if (!edge?.at || !points?.length) return false;
+
 	const point = { x: edge.at[0], y: edge.at[1], z: edge.at[2] };
 	const spot = closestOnPolyline(points, point);
 	const gap = Math.hypot(spot.at[0] - point.x, spot.at[1] - point.y, spot.at[2] - point.z);
-	if (gap > 0.45) return false;
+	// A parallel edge on a thin wall is a different edge. A remeshed curve stays within a fifth of a millimetre.
+	if (gap > 0.2) return false;
 	const along = edge.along || [0, 0, 0];
 	const dot = Math.abs(spot.along[0] * along[0] + spot.along[1] * along[1] + spot.along[2] * along[2]);
+
 	if (dot < 0.9) return false;
+
 	const endGap = (end) => Math.hypot(end[0] - spot.at[0], end[1] - spot.at[1], end[2] - spot.at[2]);
 	const atEnd = endGap(points[0]) < 0.15 || endGap(points[points.length - 1]) < 0.15;
+
 	if (atEnd && gap > 0.08) return false;
+
 	return true;
 }
 

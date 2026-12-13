@@ -500,3 +500,59 @@ test('the geometry worker continues a cached solid and keeps separate pieces', a
 	const reused = await built('part-roots', 'body-1', roots, { step: true });
 	expect(reused.reused).toBe(true);
 }, 120000);
+
+test('a round or chamfer uses 2 mm when the edge can take it, and the widest fit when it cannot', async () => {
+	await import('@/worker/geometry');
+	const top = { id: 'e1', at: [5, 0, 1], along: [1, 0, 0], amount: 2, key: 'fillet-1.e1' };
+	const rounded = await built('part-fit', 'body-top', chain([
+		primitive('box-1', 'cube', { width: 10, depth: 10, height: 1 }),
+		{ op: 'fillet', name: 'fillet-1', radius: 2, picks: [top], owner: 'box-1' },
+	]));
+	expect(rounded.bodies[0].indices.length).toBeGreaterThan(0);
+	expect(rounded.fitted?.[0]?.key).toBe('fillet-1.e1');
+	expect(rounded.fitted[0].amount).toBeGreaterThan(0.8);
+	expect(rounded.fitted[0].amount).toBeLessThan(1);
+
+	const side = { id: 'e1', at: [0, 0, 0.5], along: [0, 0, 1], amount: 2, key: 'fillet-1.e1' };
+	const tall = await built('part-fit', 'body-side', chain([
+		primitive('box-1', 'cube', { width: 10, depth: 10, height: 1 }),
+		{ op: 'fillet', name: 'fillet-1', radius: 2, picks: [side], owner: 'box-1' },
+	]));
+	expect(tall.bodies[0].indices.length).toBeGreaterThan(0);
+	expect(tall.fitted || []).toEqual([]);
+
+	const chamfered = await built('part-fit', 'body-chamfer', chain([
+		primitive('box-1', 'cube', { width: 10, depth: 10, height: 1 }),
+		{ op: 'chamfer', name: 'chamfer-1', distance: 2, picks: [{ id: 'e1', at: [5, 0, 1], along: [1, 0, 0], amount: 2, key: 'chamfer-1.e1' }], owner: 'box-1' },
+	]));
+	expect(chamfered.bodies[0].indices.length).toBeGreaterThan(0);
+	expect(chamfered.fitted?.[0]?.key).toBe('chamfer-1.e1');
+	expect(chamfered.fitted[0].amount).toBeGreaterThan(0.8);
+	expect(chamfered.fitted[0].amount).toBeLessThan(1);
+
+	const wide = await built('part-fit', 'body-wide', chain([
+		primitive('cube-1', 'cube'),
+		{ op: 'fillet', name: 'fillet-1', radius: 0.5, picks: [{ id: 'e1', at: [20, 0, 10], along: [0, 0, 1], amount: 0.5, key: 'fillet-1.e1' }], owner: 'cube-1' },
+	]));
+	expect(wide.fitted || []).toEqual([]);
+
+	const pair = await built('part-fit', 'body-pair', chain([
+		primitive('box-1', 'cube', { width: 10, depth: 10, height: 1 }),
+		{ op: 'fillet', name: 'fillet-1', radius: 2, picks: [
+			{ id: 'e1', at: [5, 0, 1], along: [1, 0, 0], amount: 2, key: 'fillet-1.e1' },
+			{ id: 'e2', at: [5, 0, 0], along: [1, 0, 0], amount: 2, key: 'fillet-1.e2' },
+		], owner: 'box-1' },
+	]));
+	expect(pair.bodies[0].indices.length).toBeGreaterThan(0);
+	const paired = [...(pair.fitted || [])].sort((left, right) => left.key.localeCompare(right.key));
+	expect(paired.map((row) => row.key)).toEqual(['fillet-1.e1', 'fillet-1.e2']);
+	expect(paired[0].amount + paired[1].amount).toBeLessThan(1);
+	expect(paired[0].amount).toBeGreaterThan(0.3);
+	expect(paired[1].amount).toBeGreaterThan(0.3);
+
+	const rim = await built('part-fit', 'body-rim', chain([
+		primitive('cyl-1', 'cylinder', { radius: 8, height: 20 }),
+		{ op: 'fillet', name: 'fillet-1', radius: 0.4, picks: [{ id: 'e1', at: [8, 0, 20], along: [0, 1, 0], amount: 0.4, key: 'fillet-1.e1' }], owner: 'cyl-1' },
+	]));
+	expect(rim.fitted || []).toEqual([]);
+}, 120000);

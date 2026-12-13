@@ -449,14 +449,29 @@ export function pickEdge(document: CadDocument, op: EdgeOp): string {
 	const feature = (named as Trim | undefined) || addTrim(document, op);
 	const picks = feature.edges || [];
 	const at = op.at.map((value) => Math.round(value * 1000) / 1000) as [number, number, number];
-	if (picks.some((pick) => Math.hypot(pick.at[0] - at[0], pick.at[1] - at[1], pick.at[2] - at[2]) < 0.01)) throw new RebuildError('That edge is already picked');
+	const along = op.along.map((value) => Math.round((value / length) * 10000) / 10000) as [number, number, number];
+	if (picks.some((pick) => samePickedEdge(pick, at, along))) throw new RebuildError('That edge is already picked');
 	let number = 1;
 	while (picks.some((pick) => pick.id === `e${number}`)) number += 1;
 	const amount = `${feature.id}.e${number}`;
 	const fallback = picks.length ? document.parameters[picks[picks.length - 1].amount] : document.parameters[feature.type === 'fillet' ? feature.radius : feature.distance];
 	document.parameters[amount] = op.amount ?? (Number(fallback) > 0 ? Number(fallback) : 2);
-	feature.edges = [...picks, { id: `e${number}`, at, along: op.along.map((value) => Math.round((value / length) * 10000) / 10000) as [number, number, number], amount }];
+	feature.edges = [...picks, { id: `e${number}`, at, along, amount }];
 	return feature.id;
+}
+
+/** True when this pick is the same edge. A corner shared with another edge is not the same edge. */
+function samePickedEdge(pick: { at?: [number, number, number]; along?: [number, number, number] }, at: [number, number, number], along: [number, number, number]): boolean {
+
+	if (!pick.at) return false;
+
+	const gap = Math.hypot(pick.at[0] - at[0], pick.at[1] - at[1], pick.at[2] - at[2]);
+	if (gap >= 0.01) return false;
+
+	if (!pick.along) return true;
+
+	const dot = Math.abs(pick.along[0] * along[0] + pick.along[1] * along[1] + pick.along[2] * along[2]);
+	return dot > 0.9;
 }
 
 type Trim = Extract<Feature, { type: 'fillet' | 'chamfer' }>;
@@ -1206,13 +1221,46 @@ function indexBefore(body: CadDocument['bodies'][number], id: string): number {
 
 function detachFromCompounds(document: CadDocument, moved: string[], keep?: string): void {
 	const ids = new Set(moved);
+	const gone = new Set<string>();
 	for (const feature of document.features) {
 		if (!isCompound(feature) || feature.id === keep || ids.has(feature.id)) continue;
-		const next = listedTools(feature).filter((id) => !ids.has(id));
-		if (next.length === listedTools(feature).length) continue;
-		feature.tools = next;
-		if (next[0] && !next.includes(feature.tool)) feature.tool = next[0];
+		const members = memberIds(feature);
+		const next = members.filter((id) => !ids.has(id));
+		if (next.length === members.length) continue;
+		if (!next.length) {
+			gone.add(feature.id);
+			continue;
+		}
+		assignMembers(feature, next);
 	}
+	let grew = true;
+	while (grew && gone.size) {
+		grew = false;
+		for (const feature of document.features) {
+			if (!isCompound(feature) || gone.has(feature.id)) continue;
+			const members = memberIds(feature);
+			const next = members.filter((id) => !gone.has(id));
+			if (next.length === members.length) continue;
+			if (!next.length) {
+				gone.add(feature.id);
+				grew = true;
+				continue;
+			}
+			assignMembers(feature, next);
+		}
+	}
+	if (!gone.size) return;
+	document.features = document.features.filter((feature) => !gone.has(feature.id));
+	for (const body of document.bodies) body.features = body.features.filter((id) => !gone.has(id));
+}
+
+/** Writes the remaining members. The first is the target and the rest are the tools. */
+function assignMembers(feature: CompoundFeature, next: string[]): void {
+	feature.target = next[0];
+	feature.tool = next[1] || next[0];
+	const rest = next.filter((id) => id !== feature.target);
+	if (rest.length) feature.tools = rest;
+	else delete feature.tools;
 }
 
 function compoundInCluster(document: CadDocument, featureId: string, cluster: string[]): CompoundFeature | undefined {
@@ -1262,13 +1310,15 @@ export function shiftFeature(document: CadDocument, featureId: string, into: str
 	const before = new Map(document.bodies.map((body) => [body.id, body.features.length]));
 	const source = bodyOf(document, featureId);
 	if (!source) throw new RebuildError('That part is not in a body');
-	const cluster = clusterIds(document, featureId);
-	if (cluster.includes(into)) throw new RebuildError('Drop onto another part');
 	const host = placeHost(document, into);
 	if (!host) throw new RebuildError('Drop onto a part');
-	if (host.compound && cluster.includes(host.compound.id)) throw new RebuildError('Drop onto another part');
-	const joinsCompound = !!host.compound && !listedTools(host.compound).includes(featureId);
-	if (source.id === host.body.id && !joinsCompound) return document;
+	const parentOf = partTree(document).parent as Map<string, string>;
+	const joining = !!host.compound && parentOf.get(featureId) !== host.compound.id;
+
+	if (source.id === host.body.id && !joining) return document;
+
+	const cluster = joining ? memberMoveIds(document, featureId) : clusterIds(document, featureId);
+	if (cluster.includes(into) || (host.compound && cluster.includes(host.compound.id))) throw new RebuildError('Drop onto another part');
 	const dx = source.placement.x - host.body.placement.x;
 	const dy = source.placement.y - host.body.placement.y;
 	const dz = source.placement.z - host.body.placement.z;
@@ -1280,7 +1330,7 @@ export function shiftFeature(document: CadDocument, featureId: string, into: str
 	const placed = document.features.find((item) => item.id === featureId);
 	if (host.compound && placed && (isSolidFeature(placed) || isCompound(placed))) {
 		if (isSolidFeature(placed)) placed.mode = 'tool';
-		adoptTool(host.compound, placed.id);
+		if (!memberIds(host.compound).includes(placed.id)) adoptTool(host.compound, placed.id);
 		detachFromCompounds(document, cluster, host.compound.id);
 	} else if (placed && isSolidFeature(placed) && !compoundInCluster(document, placed.id, cluster)) {
 		placed.mode = 'new';
@@ -1646,6 +1696,38 @@ function attachFeature(document: CadDocument, id: string, into?: string): void {
 		return;
 	}
 	last.features.push(id);
+}
+
+/** The dragged step, the steps nested under it, and a later step that uses one of them. A merge that only lists the step stays where it is. */
+function memberMoveIds(document: CadDocument, featureId: string): string[] {
+	const body = bodyOf(document, featureId);
+
+	if (!body) return [featureId];
+
+	const children = partTree(document).children as Map<string, string[]>;
+	const owned = new Set<string>();
+	const walk = (id: string) => {
+
+		if (!id || owned.has(id)) return;
+
+		owned.add(id);
+		for (const child of children.get(id) || []) walk(child);
+	};
+	walk(featureId);
+	let grew = true;
+	while (grew) {
+		grew = false;
+		for (const id of body.features) {
+			if (owned.has(id)) continue;
+			const feature = document.features.find((item) => item.id === id);
+			if (!feature || isCompound(feature)) continue;
+			if (!linkedRefs(feature).some((ref) => owned.has(ref))) continue;
+			owned.add(id);
+			grew = true;
+		}
+	}
+
+	return body.features.filter((id) => owned.has(id));
 }
 
 function clusterIds(document: CadDocument, featureId: string): string[] {

@@ -1,6 +1,7 @@
 import { expect, test } from '@jest/globals';
 import { editSketch } from '@/kernel/Sketch';
 import { applyCommand, createBlank, dropEdge, duplicateFeature, orderFeature, pasteCarried, pickEdge, removePart, shiftFeature } from '@/kernel/Part';
+import { partTree } from '@/kernel/partTree';
 import { RebuildError } from '@/kernel/RebuildError';
 import { identityPlacement } from '@/kernel/placementMath';
 import type { CadDocument, SketchFeature } from '@/types/model';
@@ -74,6 +75,15 @@ test('cuts, booleans, picked edges, and pasted solids land on the part', () => {
 	expect(() => pickEdge(edged, { kind: 'fillet', body: edged.bodies[0].id, at: [0, 0, 0], along: [0, 0, 0] })).toThrow(/no direction/);
 });
 
+test('two edges that only share a corner can both be rounded', () => {
+	const edged = applyCommand(part(), { command: 'cube' });
+	const fillet = pickEdge(edged, { kind: 'fillet', body: edged.bodies[0].id, at: [0, 0, 20], along: [1, 0, 0], amount: 1 });
+	expect(() => pickEdge(edged, { kind: 'fillet', body: edged.bodies[0].id, feature: fillet, at: [0, 0, 20], along: [1, 0, 0] })).toThrow(/already picked/);
+	pickEdge(edged, { kind: 'fillet', body: edged.bodies[0].id, feature: fillet, at: [0, 0, 20], along: [0, 1, 0] });
+	const feature = edged.features.find((item) => item.id === fillet);
+	expect(feature && 'edges' in feature && feature.edges).toHaveLength(2);
+});
+
 /** A new empty part. */
 function bracket() {
 	return createBlank('part-1', 'Bracket');
@@ -113,4 +123,56 @@ test('solids can be patterned, mirrored, cut, and removed', () => {
 	expect(removed.features.some((feature) => feature.id === 'cube-1')).toBe(false);
 	expect(() => applyCommand(bracket(), { command: 'extrude' })).toThrow(/closed profile/);
 	expect(() => applyCommand(bracket(), { command: 'cut' })).toThrow(/circle/);
+});
+
+/** Four cylinders, joined as two merges, then those merges joined. */
+function joinedCylinders(): CadDocument {
+	let document = applyCommand(part(), { command: 'cylinder' });
+	const bodyId = document.bodies[0].id;
+	for (let count = 0; count < 3; count += 1) document = applyCommand(document, { command: 'cylinder', into: bodyId });
+	document = applyCommand(document, { command: 'merge', target: 'cylinder-1', tool: 'cylinder-2' });
+	document = applyCommand(document, { command: 'merge', target: 'cylinder-3', tool: 'cylinder-4' });
+	return applyCommand(document, { command: 'merge', target: 'merge-1', tool: 'merge-2' });
+}
+
+test('dragging a solid onto another merge takes it out of the merge that shows it', () => {
+	const document = joinedCylinders();
+	expect(partTree(document).parent.get('cylinder-2')).toBe('merge-1');
+	shiftFeature(document, 'cylinder-1', 'merge-1');
+	expect(partTree(document).parent.get('cylinder-1')).toBe('merge-1');
+	shiftFeature(document, 'cylinder-2', 'merge-2');
+	expect(partTree(document).parent.get('cylinder-2')).toBe('merge-2');
+	expect(partTree(document).parent.get('cylinder-1')).toBe('merge-1');
+	const left = document.features.find((feature) => feature.id === 'merge-1');
+	expect(left && left.type === 'merge' && [left.target, left.tool, ...(left.tools || [])].includes('cylinder-2')).toBe(false);
+	const right = document.features.find((feature) => feature.id === 'merge-2');
+	expect(right && right.type === 'merge' && [right.target, right.tool, ...(right.tools || [])].includes('cylinder-2')).toBe(true);
+	expect(partTree(document).parent.get('merge-1')).toBe('merge-3');
+	shiftFeature(document, 'cylinder-1', 'merge-2');
+	expect(partTree(document).parent.get('cylinder-1')).toBe('merge-2');
+	expect(document.features.some((feature) => feature.id === 'merge-1')).toBe(false);
+	const parent = document.features.find((feature) => feature.id === 'merge-3');
+	expect(parent && parent.type === 'merge' && [parent.target, parent.tool, ...(parent.tools || [])].includes('merge-1')).toBe(false);
+	expect(() => shiftFeature(document, 'merge-3', 'merge-1')).toThrow(/Drop onto a part/);
+});
+
+test('dragging a solid onto a merge that already lists it shows the solid under that merge', () => {
+	const document = joinedCylinders();
+	const listed = document.features.find((feature) => feature.id === 'merge-2');
+	if (listed && listed.type === 'merge') listed.tools = [listed.tool, 'cylinder-2'];
+	expect(partTree(document).parent.get('cylinder-2')).toBe('merge-1');
+	shiftFeature(document, 'cylinder-2', 'merge-2');
+	expect(partTree(document).parent.get('cylinder-2')).toBe('merge-2');
+	const left = document.features.find((feature) => feature.id === 'merge-1');
+	expect(left && left.type === 'merge' && [left.target, left.tool, ...(left.tools || [])].includes('cylinder-2')).toBe(false);
+	expect(partTree(document).parent.get('merge-2')).toBe('merge-3');
+});
+
+test('dragging a merge onto another merge keeps its solids underneath it', () => {
+	const document = joinedCylinders();
+	shiftFeature(document, 'merge-1', 'merge-2');
+	expect(partTree(document).parent.get('merge-1')).toBe('merge-2');
+	expect(partTree(document).parent.get('cylinder-1')).toBe('merge-1');
+	expect(partTree(document).parent.get('cylinder-2')).toBe('merge-1');
+	expect(() => shiftFeature(document, 'merge-2', 'cylinder-1')).toThrow(/Drop onto another part/);
 });
