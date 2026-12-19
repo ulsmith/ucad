@@ -63,6 +63,16 @@ test('the toolbar reports the tool that was pressed', async () => {
 	bar.remove();
 });
 
+test('the merge icon is a joined outline, unlike diff', async () => {
+	const bar = await shown('cad-toolbar');
+	const merge = bar.shadowRoot?.querySelector('[data-tool="merge"] path')?.getAttribute('d') || '';
+	const diff = bar.shadowRoot?.querySelector('[data-tool="diff"] path')?.getAttribute('d') || '';
+	expect(merge).toBe('M3 4.5h10.5V9H21v10.5H10.5V15H3z');
+	expect(diff).toContain('M2 3h13v13H2z');
+	expect(merge).not.toBe(diff);
+	bar.remove();
+});
+
 test('a narrow toolbar folds each group to its name and scrolls', async () => {
 	const bar = await shown('cad-toolbar');
 	Object.defineProperty(bar, 'clientWidth', { configurable: true, value: 280 });
