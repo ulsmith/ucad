@@ -109,3 +109,14 @@ test('closed shapes can be offset, mirrored, combined, and trimmed', () => {
 	expect(() => editSketch(document, { sketch, offset: { distance: 0 } })).toThrow(/distance/);
 	expect(() => editSketch(document, { sketch, mirror: { items: [] } })).toThrow(RebuildError);
 });
+
+test('a sketch item can move among the other shapes', () => {
+	let document = drawing();
+	const sketch = sketchOf(document).id;
+	document = editSketch(document, { sketch, line: { x1: 0, y1: 0, x2: 10, y2: 0 } });
+	document = editSketch(document, { sketch, circle: { x: 4, y: 4, radius: 2 } });
+	document = editSketch(document, { sketch, order: { item: 'circle-1', before: 'line-1' } });
+	expect((sketchOf(document).items || []).map((item) => item.id)).toEqual(['circle-1', 'line-1']);
+	document = editSketch(document, { sketch, order: { item: 'circle-1', before: '' } });
+	expect((sketchOf(document).items || []).map((item) => item.id)).toEqual(['line-1', 'circle-1']);
+});

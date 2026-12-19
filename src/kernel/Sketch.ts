@@ -13,7 +13,7 @@ import {
 	SketchPoint,
 } from '@/types/model';
 import { RebuildError } from '@/kernel/RebuildError';
-import { addShape, addText, adoptItems, combineItems, dragItemPoint, insertCurvePoint, itemizeLoose, itemOwning, layoutItems, mirrorItems, offsetItem, releaseItem, removeItem, rigid, rigidPointIds, setText, shiftItems, syncItems, trimLineItem, turnItem, usesItems, WELD } from '@/kernel/SketchItems';
+import { addShape, addText, adoptItems, combineItems, dragItemPoint, insertCurvePoint, itemizeLoose, itemOwning, layoutItems, mirrorItems, offsetItem, orderItem, releaseItem, removeItem, rigid, rigidPointIds, setText, shiftItems, syncItems, trimLineItem, turnItem, usesItems, WELD } from '@/kernel/SketchItems';
 import { arcCrown, arcPath, loopArc, sagittaOf as bendSagitta, storedBias } from '@/kernel/arcBend';
 import { curveSamples } from '@/kernel/curve';
 
@@ -108,6 +108,7 @@ export function editSketch(document: CadDocument, edit: SketchEdit): CadDocument
 	if (edit.remove) removeItem(next, sketchFeature(next, sketchId), edit.remove.item);
 	if (edit.combine) combineItems(sketchFeature(next, sketchId), edit.combine.kind, edit.combine.target, edit.combine.tools);
 	if (edit.turn) turnItem(next, sketchFeature(next, sketchId), edit.turn.item, edit.turn.angle);
+	if (edit.order) orderItem(sketchFeature(next, sketchId), edit.order.item, edit.order.before);
 	if (edit.letters) {
 		const sketch = sketchFeature(next, sketchId);
 		if (!usesItems(sketch)) throw new RebuildError('Text needs a sketch of your own. Start a new sketch first');

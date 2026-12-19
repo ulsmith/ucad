@@ -3842,6 +3842,21 @@ class CadWorkspace extends CustomHTMLElement {
 
 	async orderPart(detail: { feature: string; before: string }) {
 		const document = this.document as CadDocument | null;
+		const moving = parseItemRef(detail.feature);
+		if (moving) {
+			if (this.insidePart(detail.feature) || this.insidePart(moving.sketch)) {
+				this.status = this.partTabNote();
+				return;
+			}
+			const beforeRef = detail.before ? parseItemRef(detail.before) : null;
+			const before = beforeRef && beforeRef.sketch === moving.sketch ? beforeRef.item : '';
+			const found = findItem(document, detail.feature);
+			this.error = '';
+			await this.sendArrange({ type: 'sketch', edit: { sketch: moving.sketch, order: { item: moving.item, before } } });
+			if (this.error) return;
+			this.status = `Moved ${found ? itemName(found.item) : detail.feature}.`;
+			return;
+		}
 		const instance = document?.instances?.find((item) => item.id === detail.feature);
 		if (instance) {
 			this.error = '';
