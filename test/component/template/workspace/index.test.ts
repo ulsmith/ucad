@@ -2,7 +2,10 @@
 import { expect, test } from '@jest/globals';
 import { applyCommand } from '@/kernel/Part';
 import { setGeometryTransport } from '@/kernel/Geometry';
+import { rebuild } from '@/kernel/Plate';
+import { editSketch } from '@/kernel/Sketch';
 import { readPart, savePart } from '@/service/desk';
+import type { CadDocument, SketchFeature } from '@/types/model';
 
 const mesh = { positions: [0, 0, 0, 10, 0, 0, 0, 10, 0], indices: [0, 1, 2], groups: [] as { id?: string }[] };
 
@@ -109,6 +112,7 @@ type Page = HTMLElement & {
 	onHinge: (detail: { id?: string; angle?: number; play?: boolean }) => void;
 	nudge: (event: KeyboardEvent) => void;
 	foldPart: (id: string) => void;
+	orderPart: (detail: { feature: string; before: string }) => Promise<void>;
 	newBody: () => void;
 	combine: (command: string) => void;
 	compoundPick: string;
@@ -368,6 +372,52 @@ test('the workspace opens on this computer, makes a part, and shows about', asyn
 	page.onAction({ detail: { action: 'share' } });
 	expect(page.error).toMatch(/signed in/);
 	page.remove();
+});
+
+test('reordering a sketch item keeps the solid on screen', async () => {
+	const page = await guestPage();
+	try {
+		const before = page.document?.id || '';
+		page.onAction({ detail: { action: 'new' } });
+		await until(() => {
+			const id = page.document?.id || '';
+			return id && id !== before && page.document?.features;
+		});
+		const id = page.document?.id || '';
+		let document = applyCommand(page.document as never, { command: 'sketch' }) as CadDocument;
+		document = editSketch(document, { rectangle: { x1: 0, y1: 0, x2: 20, y2: 12 } });
+		document = editSketch(document, { line: { x1: 0, y1: 20, x2: 10, y2: 20 } });
+		document = applyCommand(document, { command: 'extrude', distance: 8 });
+		const ranged = {
+			positions: [0, 0, 0, 10, 0, 0, 0, 10, 0],
+			indices: [0, 1, 2],
+			groups: [{ id: 'extrude-1', start: 0, count: 3 }],
+			parts: [{ id: 'extrude-1', start: 0, count: 3 }],
+		};
+		setGeometryTransport({
+			connected: () => true,
+			close: async () => undefined,
+			post: async () => ({ bodies: [ranged], step: 'STEP', fused: { ...ranged, step: 'STEP', volume: 1 }, timings: { totalMs: 1 } }),
+		});
+		document = (await rebuild(document)).document;
+		const stored = await readPart('guest', id);
+		if (!stored) throw new Error('The new part was not stored.');
+		stored.document = document;
+		stored.version = document.version || 1;
+		stored.name = document.name;
+		await savePart(stored);
+		page.adopt(document);
+		await until(() => page.document?.bodies?.[0]?.mesh?.indices?.length);
+		expect(page.document?.bodies?.[0]?.mesh?.indices?.length).toBeGreaterThan(0);
+		await page.orderPart({ feature: 'sketch-1:line-1', before: 'sketch-1:rect-1' });
+		await page.editChain;
+		const sketch = page.document?.features.find((feature): feature is SketchFeature => feature.type === 'sketch');
+		expect((sketch?.items || []).map((item) => item.id)).toEqual(['line-1', 'rect-1']);
+		expect(page.document?.bodies?.[0]?.mesh?.indices?.length).toBeGreaterThan(0);
+		expect(page.error).toBe('');
+	} finally {
+		page.remove();
+	}
 });
 
 test('an open part takes a sketch, a measure, and the panel menu', async () => {
