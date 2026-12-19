@@ -12,8 +12,8 @@ import { CadDocument, Feature, SketchEntity, SketchItem, SketchPoint } from '@/t
 export type ItemField = [field: string, label: string, unit: string, hint?: string];
 
 const fields: Record<string, ItemField[]> = {
-	line: [['x1', 'Start X', 'mm'], ['x2', 'End X', 'mm'], ['y1', 'Start Y', 'mm'], ['y2', 'End Y', 'mm']],
-	arc: [['x1', 'Start X', 'mm'], ['x2', 'End X', 'mm'], ['y1', 'Start Y', 'mm'], ['y2', 'End Y', 'mm'], ['bulge', 'Bulge', 'mm'], ['bias', 'Bias', '%', '0% is a uniform arc. Negative pulls the bulge toward the start, positive toward the end.']],
+	line: [['x1', 'Start X', 'mm'], ['y1', 'Start Y', 'mm'], ['x2', 'End X', 'mm'], ['y2', 'End Y', 'mm']],
+	arc: [['x1', 'Start X', 'mm'], ['y1', 'Start Y', 'mm'], ['x2', 'End X', 'mm'], ['y2', 'End Y', 'mm'], ['bulge', 'Bulge', 'mm'], ['bias', 'Bias', '%', '0% is a uniform arc. Negative pulls the bulge toward the start, positive toward the end.']],
 	circle: [['x', 'Centre X', 'mm'], ['y', 'Centre Y', 'mm'], ['radius', 'Radius', 'mm']],
 	rectangle: [['x', 'Centre X', 'mm'], ['y', 'Centre Y', 'mm'], ['width', 'Width', 'mm'], ['height', 'Height', 'mm'], ['angle', 'Angle', '°']],
 	polygon: [['x', 'Centre X', 'mm'], ['y', 'Centre Y', 'mm'], ['radius', 'Radius', 'mm'], ['sides', 'Sides', ''], ['angle', 'Angle', '°']],
