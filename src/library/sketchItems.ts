@@ -197,6 +197,36 @@ function shapeGeometry(sketchId: string, item: SketchItem, parameters: Record<st
 	return { points, entities: points.map((entry, index) => ({ id: entity(index), type: 'line', a: entry.id, b: points[(index + 1) % points.length].id })) };
 }
 
+/** Point ids that should move with this one: coincident partners, and ends already sitting on the same spot. */
+export function joinedPointIds(sketch: Feature, pointId: string): string[] {
+	const points = sketch.points || [];
+	const start = points.find((entry) => entry.id === pointId);
+	if (!start) return [pointId];
+	const owner = itemOwning(sketch, pointId)?.id || '';
+	const ids = new Set<string>([pointId]);
+	const queue = [pointId];
+	while (queue.length) {
+		const id = queue.pop() as string;
+		const here = points.find((entry) => entry.id === id);
+		for (const constraint of sketch.constraints || []) {
+			if (constraint.type !== 'coincident') continue;
+			const other = constraint.a === id ? constraint.b : constraint.b === id ? constraint.a : '';
+			if (!other || ids.has(other)) continue;
+			ids.add(other);
+			queue.push(other);
+		}
+		if (!here) continue;
+		for (const point of points) {
+			if (ids.has(point.id)) continue;
+			if (owner && itemOwning(sketch, point.id)?.id === owner) continue;
+			if (Math.hypot(point.x - here.x, point.y - here.y) > 0.5) continue;
+			ids.add(point.id);
+			queue.push(point.id);
+		}
+	}
+	return [...ids];
+}
+
 /** The sizes an item would take if one of its points were dragged, matching the server. */
 export function draggedSizes(sketch: Feature, parameters: Record<string, unknown>, pointId: string, x: number, y: number): Record<string, number> | null {
 	const item = itemOwning(sketch, pointId);

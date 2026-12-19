@@ -451,7 +451,7 @@ class CadProperties extends CustomHTMLElement {
 		const shapes = closedShapes(sketch);
 		const size = sketchSize(sketch);
 		const users = (document.features || []).filter((item) => item.sketch === sketch.id || (item.type === 'loft' && (item.sketches || []).includes(sketch.id)));
-		const constraints = (sketch.constraints || []).length;
+		const constraints = sketch.constraints || [];
 		const poseFields: [string, string, string, string][] = [
 			['x', 'X', `sketchpose:${sketch.id}:x`, 'mm'],
 			['y', 'Y', `sketchpose:${sketch.id}:y`, 'mm'],
@@ -469,7 +469,7 @@ class CadProperties extends CustomHTMLElement {
 				<dt>Contents</dt><dd>${contentsLabel(sketch)}</dd>
 				<dt>Closed shapes</dt><dd>${shapes ? `${shapes}, ready to extrude` : 'None yet'}</dd>
 				${size ? html`<dt>Size</dt><dd>${size}</dd>` : ''}
-				${constraints ? html`<dt>Constraints</dt><dd>${constraints}${sketch.free === 0 ? ', fully defined' : ''}</dd>` : ''}
+				<dt>Constraints</dt><dd>${constraints.length ? `${constraints.map((constraint) => constraintLabel(constraint.type)).join(', ')}${sketch.free === 0 ? ', fully defined' : ''}` : 'None yet. Add them from the Sketch menu.'}</dd>
 				<dt>Used by</dt><dd>${users.length ? users.map((item) => item.name || item.id).join(', ') : 'Nothing yet'}</dd>
 			</dl>
 			${this.poseSection(document, poseFields)}
@@ -1073,6 +1073,11 @@ function itemNote(item: SketchItem): string {
 	if (item.kind === 'curve') return 'Click the curve with the Curve tool to add a handle. Drag a handle to bend it. The ends move like a line.';
 	if (item.kind === 'arc') return 'While drawing, it snaps uniform near the middle. Constraints can tie its ends to other lines and corners.';
 	return 'Constraints can tie its ends to other lines and corners. Angle turns it about its middle.';
+}
+
+function constraintLabel(type: string): string {
+	const names: Record<string, string> = { coincident: 'Coincident', horizontal: 'Horizontal', vertical: 'Vertical', distance: 'Distance', equal: 'Equal', tangent: 'Tangent', angle: 'Angle', parallel: 'Parallel', perpendicular: 'Perpendicular', concentric: 'Concentric', lock: 'Lock' };
+	return names[type] || type;
 }
 
 function contentsLabel(sketch: Feature): string {

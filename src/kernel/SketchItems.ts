@@ -92,6 +92,7 @@ export function addShape(document: CadDocument, sketch: SketchFeature, kind: Ske
 	}
 	sketch.items = [...(sketch.items || []), item];
 	layoutItems(sketch, document.parameters);
+	joinItemEnds(sketch, item.id);
 	return item;
 }
 
@@ -113,6 +114,7 @@ function addCurve(document: CadDocument, sketch: SketchFeature, id: string, valu
 	}
 	sketch.items = [...(sketch.items || []), item];
 	layoutItems(sketch, document.parameters);
+	joinItemEnds(sketch, item.id);
 	return item;
 }
 
@@ -127,6 +129,7 @@ export function addText(document: CadDocument, sketch: SketchFeature, letters: s
 	document.parameters[itemKey(sketch, item.id, 'size')] = round(size);
 	sketch.items = [...(sketch.items || []), item];
 	layoutItems(sketch, document.parameters);
+	joinItemEnds(sketch, item.id);
 	return item;
 }
 
@@ -268,6 +271,48 @@ function rotateAbout(document: CadDocument, sketch: SketchFeature, item: SketchI
 	set('x', centre.x);
 	set('y', centre.y);
 	if (item.kind === 'rectangle' || item.kind === 'polygon') set('angle', normalAngle(read('angle') + angle));
+}
+
+/** Point ids that should move with this one: coincident partners, and ends already sitting on the same spot. */
+export function joinedPointIds(sketch: SketchFeature, pointId: string): string[] {
+	const start = sketch.points.find((entry) => entry.id === pointId);
+	if (!start) return [pointId];
+	const owner = itemOwning(sketch, pointId)?.id || '';
+	const ids = new Set<string>([pointId]);
+	const queue = [pointId];
+	while (queue.length) {
+		const id = queue.pop() as string;
+		const here = sketch.points.find((entry) => entry.id === id);
+		for (const constraint of sketch.constraints) {
+			if (constraint.type !== 'coincident' || constraint.at) continue;
+			const other = constraint.a === id ? constraint.b : constraint.b === id ? constraint.a : '';
+			if (!other || ids.has(other)) continue;
+			ids.add(other);
+			queue.push(other);
+		}
+		if (!here) continue;
+		for (const point of sketch.points) {
+			if (ids.has(point.id)) continue;
+			if (owner && itemOwning(sketch, point.id)?.id === owner) continue;
+			if (Math.hypot(point.x - here.x, point.y - here.y) > 0.5) continue;
+			ids.add(point.id);
+			queue.push(point.id);
+		}
+	}
+	return [...ids];
+}
+
+/** Ties a new item's ends to any other point already at that spot. */
+function joinItemEnds(sketch: SketchFeature, itemId: string): void {
+	const own = sketch.points.filter((point) => ownedBy(itemId, point.id));
+	for (const point of own) {
+		for (const other of sketch.points) {
+			if (other.id === point.id || ownedBy(itemId, other.id)) continue;
+			if (Math.hypot(other.x - point.x, other.y - point.y) > 0.5) continue;
+			if (sketch.constraints.some((constraint) => constraint.type === 'coincident' && ((constraint.a === point.id && constraint.b === other.id) || (constraint.a === other.id && constraint.b === point.id)))) continue;
+			sketch.constraints.push({ id: nextConstraintId(sketch), type: 'coincident', a: point.id, b: other.id });
+		}
+	}
 }
 
 /** Moves the point an item owns. Lines and arcs move that end, circles move, rectangles resize, polygons follow the corner. */
@@ -436,7 +481,10 @@ export function itemizeLoose(document: CadDocument, sketch: SketchFeature): void
 		return next as SketchConstraint;
 	});
 	for (const made of ends.values()) {
-		for (const other of made.slice(1)) sketch.constraints.push({ id: nextConstraintId(sketch), type: 'coincident', a: made[0], b: other });
+		for (const other of made.slice(1)) {
+			if (sketch.constraints.some((constraint) => constraint.type === 'coincident' && ((constraint.a === made[0] && constraint.b === other) || (constraint.a === other && constraint.b === made[0])))) continue;
+			sketch.constraints.push({ id: nextConstraintId(sketch), type: 'coincident', a: made[0], b: other });
+		}
 	}
 	const used = new Set<string>();
 	for (const constraint of sketch.constraints) for (const value of Object.values(constraint)) if (typeof value === 'string') used.add(value);

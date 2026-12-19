@@ -13,7 +13,7 @@ import {
 	SketchPoint,
 } from '@/types/model';
 import { RebuildError } from '@/kernel/RebuildError';
-import { addShape, addText, adoptItems, combineItems, dragItemPoint, insertCurvePoint, itemizeLoose, itemOwning, layoutItems, mirrorItems, offsetItem, releaseItem, removeItem, rigid, rigidPointIds, setText, shiftItems, syncItems, trimLineItem, turnItem, usesItems, WELD } from '@/kernel/SketchItems';
+import { addShape, addText, adoptItems, combineItems, dragItemPoint, insertCurvePoint, itemizeLoose, itemOwning, joinedPointIds, layoutItems, mirrorItems, offsetItem, releaseItem, removeItem, rigid, rigidPointIds, setText, shiftItems, syncItems, trimLineItem, turnItem, usesItems, WELD } from '@/kernel/SketchItems';
 import { arcCrown, arcPath, loopArc, sagittaOf as bendSagitta, storedBias } from '@/kernel/arcBend';
 import { curveSamples } from '@/kernel/curve';
 
@@ -408,7 +408,16 @@ function applyDrag(document: CadDocument, drag: { point: string; x: number; y: n
 	const target = point(sketch, drag.point);
 	if (target.fixed) throw new RebuildError('That point is fixed');
 	if (!Number.isFinite(drag.x) || !Number.isFinite(drag.y)) throw new RebuildError('Drag needs a point on the sketch');
-	if (dragItemPoint(document, sketch, drag.point, drag.x, drag.y)) return;
+	if (usesItems(sketch)) {
+		const ids = joinedPointIds(sketch, drag.point);
+		let moved = false;
+		for (const id of ids) {
+			const here = sketch.points.find((entry) => entry.id === id);
+			if (here?.fixed && id !== drag.point) continue;
+			if (dragItemPoint(document, sketch, id, drag.x, drag.y)) moved = true;
+		}
+		if (moved) return;
+	} else if (dragItemPoint(document, sketch, drag.point, drag.x, drag.y)) return;
 	const outer = outerPointIds(sketch);
 	if (outer.has(target.id) && centered(sketch)) {
 		document.parameters.width = round(Math.max(0.2, Math.abs(drag.x) * 2));

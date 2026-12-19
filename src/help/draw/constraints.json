@@ -27,7 +27,7 @@
     {
       "title": "Coincident",
       "figure": "draw.svg",
-      "rule": "Coincident makes two points meet.",
+      "rule": "Coincident makes two points meet. Ends that snap together while drawing are joined the same way, and dragging one moves the other. The sketch Properties list shows the constraints.",
       "steps": [
         {
           "text": "Sketch, Coincident. Click the two points."
