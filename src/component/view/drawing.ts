@@ -46,22 +46,22 @@ class CadDrawing extends CustomHTMLElement {
 		return html`
 			<style>
 				:host { position: fixed; inset: 0; z-index: 30; display: grid; place-items: center; background: var(--cad-overlay); }
-				.page { box-sizing: border-box; width: min(1280px, calc(100vw - 32px)); height: calc(100vh - 32px); display: flex; flex-direction: column; background: #fbfaf7; color: #1d1a16; border-radius: 6px; padding: 16px 18px 18px; box-shadow: 0 16px 50px #0006; }
+				.page { box-sizing: border-box; width: min(1280px, calc(100vw - 32px)); height: calc(100vh - 32px); display: flex; flex-direction: column; background: var(--cad-panel); color: var(--cad-text); border-radius: 6px; padding: 16px 18px 18px; box-shadow: 0 16px 50px var(--cad-overlay); }
 				header { display: flex; align-items: center; gap: 12px; }
 				h1 { display: flex; align-items: center; gap: 8px; margin: 0; margin-right: auto; font-size: 20px; font-weight: 600; }
-				button { font: inherit; border: 1px solid #d0c6b6; background: #fff; color: #1d1a16; border-radius: 4px; padding: 6px 10px; cursor: pointer; }
+				button { font: inherit; border: 1px solid var(--cad-border); background: var(--cad-inset); color: var(--cad-text); border-radius: 4px; padding: 6px 10px; cursor: pointer; }
 				button.backdrop { position: fixed; inset: 0; z-index: 1; margin: 0; padding: 0; border: 0; border-radius: 0; background: transparent; }
 				.export { position: relative; z-index: 2; }
-				.export .menu { position: absolute; top: calc(100% + 4px); right: 0; z-index: 2; display: grid; min-width: 112px; padding: 4px; background: #fff; border: 1px solid #d0c6b6; border-radius: 4px; box-shadow: 0 8px 24px #0002; }
+				.export .menu { position: absolute; top: calc(100% + 4px); right: 0; z-index: 2; display: grid; min-width: 112px; padding: 4px; background: var(--cad-panel); border: 1px solid var(--cad-border); border-radius: 4px; box-shadow: 0 8px 24px var(--cad-overlay); }
 				.export .menu button { border: 0; background: transparent; text-align: left; border-radius: 3px; }
-				.export .menu button:hover { background: #f3efe8; }
+				.export .menu button:hover { background: var(--cad-hover); }
 				.board { flex: 1; min-height: 0; display: flex; flex-direction: column; margin-top: 10px; }
 				.tabs { display: flex; align-items: flex-end; gap: 4px; margin: 0 10px -1px; position: relative; z-index: 1; }
-				.tabs button { border: 1px solid #d9d0c4; border-radius: 6px 6px 0 0; background: #efeae2; color: #6d655c; padding: 8px 16px 7px; }
-				.tabs button[aria-selected='true'] { background: #fff; color: #1d1a16; border-bottom-color: #fff; padding-bottom: 8px; }
-				.sheet { flex: 1; min-height: 0; background: #fff; border: 1px solid #d9d0c4; border-radius: 4px; }
+				.tabs button { border: 1px solid var(--cad-border); border-radius: 6px 6px 0 0; background: var(--cad-hover); color: var(--cad-muted); padding: 8px 16px 7px; }
+				.tabs button[aria-selected='true'] { background: var(--cad-inset); color: var(--cad-text); border-bottom-color: var(--cad-inset); padding-bottom: 8px; }
+				.sheet { flex: 1; min-height: 0; background: #fff; border: 1px solid var(--cad-border); border-radius: 4px; }
 				svg.sheet { width: 100%; height: 100%; display: block; }
-				.empty { margin: 28px 12px; color: #6d655c; }
+				.empty { margin: 28px 12px; color: var(--cad-muted); }
 				.foot { display: flex; justify-content: flex-end; padding-top: 12px; }
 			</style>
 			<div class="page">

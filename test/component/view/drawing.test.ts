@@ -38,3 +38,13 @@ test('the drawing view shows a face and saves the sheet', async () => {
 	expect(closed).toEqual([1]);
 	drawing.remove();
 });
+
+test('the drawing modal uses the page theme colours', async () => {
+	const drawing = await shown('cad-drawing');
+	const style = drawing.shadowRoot?.querySelector('style')?.textContent || '';
+	expect(style).toContain('background: var(--cad-panel)');
+	expect(style).toContain('color: var(--cad-text)');
+	expect(style).toContain('background: var(--cad-inset)');
+	expect(style).not.toContain('#fbfaf7');
+	drawing.remove();
+});
