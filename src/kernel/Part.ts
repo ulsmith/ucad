@@ -10,7 +10,7 @@ import { sealProfile } from '@/kernel/Sketch';
 import { layoutItems, sketchRegions, usesItems } from '@/kernel/SketchItems';
 
 export type PartCommand = {
-	command: 'sketch' | 'extrude' | 'cut' | 'revolve' | 'sweep' | 'loft' | 'fillet' | 'chamfer' | 'shell' | 'slice' | 'sheet' | 'bend' | 'flat' | 'pattern' | 'mirror' | 'diff' | 'merge' | 'intersect' | 'circular' | 'box' | 'cube' | 'cylinder' | 'sphere' | 'cone' | 'tube' | 'torus' | 'prism' | 'thread';
+	command: 'sketch' | 'extrude' | 'cut' | 'revolve' | 'sweep' | 'loft' | 'fillet' | 'chamfer' | 'shell' | 'slice' | 'sheet' | 'bend' | 'flat' | 'pattern' | 'mirror' | 'diff' | 'merge' | 'intersect' | 'circular' | 'box' | 'cube' | 'cylinder' | 'sphere' | 'cone' | 'tube' | 'torus' | 'prism' | 'pyramid' | 'thread';
 	plane?: 'xy' | 'xz' | 'yz' | 'face';
 	frame?: SketchFrame;
 	distance?: number;
@@ -688,6 +688,7 @@ const shapeDefaults: Record<PrimitiveType, { width?: number; depth?: number; hei
 	tube: { radius: 12, inner: 8, height: 20 },
 	torus: { radius: 16, inner: 5 },
 	prism: { radius: 12, sides: 6, height: 20 },
+	pyramid: { radius: 12, sides: 4, height: 20 },
 	thread: { radius: 5, height: 20, pitch: 1.5, depth: 0.9 },
 };
 
@@ -1282,7 +1283,7 @@ function addPrimitive(document: CadDocument, shape: PrimitiveType, distance?: nu
 	}
 	document.features.push(feature);
 	if (shape === 'cube') document.parameters[`${id}.anchored`] = 1;
-	if (shape === 'prism') document.parameters[`${id}.centered`] = 1;
+	if (shape === 'prism' || shape === 'pyramid') document.parameters[`${id}.centered`] = 1;
 	if (shape === 'thread') {
 		document.parameters[`${id}.form`] = 0;
 		document.parameters[`${id}.hand`] = 1;

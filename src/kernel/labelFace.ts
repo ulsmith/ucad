@@ -158,7 +158,7 @@ function matchPrimitive(sample, item) {
 	if (item.shape === 'cone') return coneFace(sample, item, x, y, z);
 	if (item.shape === 'sphere') return radialBody(item, x, y, z - (item.radius ?? 12), item.radius ?? 12);
 	if (item.shape === 'torus') return ringBody(item, x, y, z);
-	if (item.shape === 'prism') return prismFace(sample, item, x, y, z);
+	if (item.shape === 'prism' || item.shape === 'pyramid') return prismFace(sample, item, x, y, z);
 	if (item.shape === 'thread') return threadFace(sample, item, x, y, z);
 	return '';
 }

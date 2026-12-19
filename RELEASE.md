@@ -1,3 +1,7 @@
+# Next
+
+- Add a pyramid solid where you can specify the amount of sides
+
 # 0.0.9
 
 - Compound > Diff icon looks kinda like merge icon... we need slightly better icons here to seperate the two, maybe merge is the one that needs to change as it looks like a less connected version fo the diff icon rather than combining two objects

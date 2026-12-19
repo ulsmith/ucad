@@ -64,7 +64,7 @@ test('play moves to the next page and then stops', () => {
 
 
 const root = new URL('../../src/help/', import.meta.url);
-const toolIds = new Set(['sketch', 'line', 'curve', 'arc', 'center-arc', 'circle', 'rectangle', 'polygon', 'text', 'trim', 'cube', 'cylinder', 'tube', 'cone', 'sphere', 'torus', 'prism', 'thread', 'extrude', 'cut', 'new', 'both', 'until', 'revolve', 'sweep', 'loft', 'fillet', 'chamfer', 'shell', 'slice', 'sheet', 'bend', 'flat', 'pattern', 'circular', 'mirror', 'merge', 'diff', 'intersect', 'measure', 'drawing']);
+const toolIds = new Set(['sketch', 'line', 'curve', 'arc', 'center-arc', 'circle', 'rectangle', 'polygon', 'text', 'trim', 'cube', 'cylinder', 'tube', 'cone', 'sphere', 'torus', 'prism', 'pyramid', 'thread', 'extrude', 'cut', 'new', 'both', 'until', 'revolve', 'sweep', 'loft', 'fillet', 'chamfer', 'shell', 'slice', 'sheet', 'bend', 'flat', 'pattern', 'circular', 'mirror', 'merge', 'diff', 'intersect', 'measure', 'drawing']);
 
 /** Walks a help folder and returns the raw guide files. */
 function guidesIn(dir: URL) {

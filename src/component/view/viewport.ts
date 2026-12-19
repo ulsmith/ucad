@@ -4318,10 +4318,10 @@ function primitiveBox(feature, parameters) {
 		const height = number(feature.height, 20);
 		return place([0, 0, 0], [width, depth, height]);
 	}
-	if (feature.type === 'prism') {
+	if (feature.type === 'prism' || feature.type === 'pyramid') {
 		const radius = number(feature.radius, 12);
 		const height = number(feature.height, 20);
-		const box = prismBounds(radius, number(feature.sides, 6));
+		const box = prismBounds(radius, number(feature.sides, feature.type === 'pyramid' ? 4 : 6));
 		return place([box.minX, box.minY, 0], [box.maxX, box.maxY, height]);
 	}
 	if (feature.type === 'cone') {

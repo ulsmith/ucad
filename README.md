@@ -7,7 +7,7 @@ Parts are files on this computer. Open and save them from a local folder.
 ## Modelling
 
 - **Sketch.** Line, curve, arc, circle, rectangle, polygon, text, trim, offset, mirror, and constraints.
-- **Solids.** Cube, cylinder, tube, cone, sphere, torus, polygon prism, and thread.
+- **Solids.** Cube, cylinder, tube, cone, sphere, torus, polygon prism, pyramid, and thread.
 - **From a sketch.** Extrude, cut, revolve, sweep, loft, and sheet metal (bend and flat pattern).
 - **Change a solid.** Round, chamfer, shell, slice, pattern, circular pattern, and mirror.
 - **Combine.** Merge, diff, and intersect.

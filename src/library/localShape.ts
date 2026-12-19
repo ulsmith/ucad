@@ -11,6 +11,7 @@ const shapeDefaults: Record<string, Record<string, number>> = {
 	tube: { radius: 12, inner: 8, height: 20 },
 	torus: { radius: 16, inner: 5 },
 	prism: { radius: 12, sides: 6, height: 20 },
+	pyramid: { radius: 12, sides: 4, height: 20 },
 	thread: { radius: 5, height: 20, pitch: 1.5, depth: 0.9 },
 };
 
@@ -218,7 +219,7 @@ export function addShape(document: CadDocument, shape: string, into = ''): { doc
 	}
 	next.features.push(feature);
 	if (shape === 'cube') next.parameters[`${featureId}.anchored`] = 1;
-	if (shape === 'prism') next.parameters[`${featureId}.centered`] = 1;
+	if (shape === 'prism' || shape === 'pyramid') next.parameters[`${featureId}.centered`] = 1;
 	if (shape === 'thread') {
 		next.parameters[`${featureId}.form`] = 0;
 		next.parameters[`${featureId}.hand`] = 1;

@@ -87,7 +87,7 @@ test('the geometry worker extrudes, shells, and fuses', async () => {
 	});
 	expect(shelled.bodies[0].indices.length).toBeGreaterThan(0);
 
-	for (const shape of ['sphere', 'cone', 'tube', 'torus', 'prism']) {
+	for (const shape of ['sphere', 'cone', 'tube', 'torus', 'prism', 'pyramid']) {
 		const built = await handleGeometry({
 			type: 'build',
 			part: 'part-3',

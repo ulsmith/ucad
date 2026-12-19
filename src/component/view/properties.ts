@@ -1197,7 +1197,7 @@ function shapeLabels(type: string): ['width' | 'depth' | 'height' | 'radius' | '
 	if (type === 'sphere') return [['radius', 'Radius']];
 	if (type === 'tube') return [['radius', 'Outer radius'], ['inner', 'Inner radius'], ['height', 'Height']];
 	if (type === 'torus') return [['radius', 'Ring'], ['inner', 'Tube']];
-	if (type === 'prism') return [['radius', 'Radius'], ['sides', 'Sides'], ['height', 'Height']];
+	if (type === 'prism' || type === 'pyramid') return [['radius', 'Radius'], ['sides', 'Sides'], ['height', 'Height']];
 	if (type === 'thread') return [['radius', 'Radius'], ['height', 'Length'], ['pitch', 'Pitch'], ['depth', 'Cut depth']];
 	return [];
 }

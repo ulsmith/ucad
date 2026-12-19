@@ -27,7 +27,7 @@ export type SolidStep =
 	| {
 			op: 'primitive';
 			name: string;
-			shape: 'cube' | 'cylinder' | 'sphere' | 'cone' | 'tube' | 'torus' | 'prism' | 'thread';
+			shape: 'cube' | 'cylinder' | 'sphere' | 'cone' | 'tube' | 'torus' | 'prism' | 'pyramid' | 'thread';
 			mode: 'new' | 'fuse' | 'tool';
 			width?: number;
 			depth?: number;

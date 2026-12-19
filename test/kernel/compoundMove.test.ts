@@ -13,6 +13,7 @@ test('a group is a diff, merge, or intersect, and a pose orbits its pivot', () =
 test('centres follow the solid, and a turn pivot uses the stored offset', () => {
 	expect(solidCenter('cube', { width: 10, depth: 8, height: 6 })).toEqual({ x: 5, y: 4, z: 3 });
 	expect(solidCenter('cylinder', { height: 10 })?.z).toBe(5);
+	expect(solidCenter('pyramid', { height: 20 })?.z).toBe(10);
 	expect(solidCenter('sphere', { radius: 4 })?.z).toBe(4);
 	expect(solidCenter('torus', { inner: 2 })?.z).toBe(2);
 	expect(solidCenter('note', {})).toBeNull();

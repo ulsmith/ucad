@@ -8,7 +8,7 @@ import { composePlacements, identityPlacement } from '@/kernel/placementMath';
  * rebuilt from the parts, so a later tool still cuts where the group sits.
  */
 
-const placedTypes = new Set(['cube', 'cylinder', 'sphere', 'cone', 'tube', 'torus', 'prism', 'thread', 'extrude', 'loft', 'revolve', 'sweep']);
+const placedTypes = new Set(['cube', 'cylinder', 'sphere', 'cone', 'tube', 'torus', 'prism', 'pyramid', 'thread', 'extrude', 'loft', 'revolve', 'sweep']);
 
 export function isGroupFeature(feature) {
 	return !!feature && (feature.type === 'diff' || feature.type === 'intersect' || feature.type === 'merge');
@@ -116,7 +116,7 @@ function applyDelta(pose, delta) {
 export function solidCenter(shape, size) {
 	const number = (value) => Number(value) || 0;
 	if (shape === 'cube') return { x: number(size?.width) / 2, y: number(size?.depth) / 2, z: number(size?.height) / 2 };
-	if (shape === 'cylinder' || shape === 'tube' || shape === 'cone' || shape === 'prism' || shape === 'thread') return { x: 0, y: 0, z: number(size?.height) / 2 };
+	if (shape === 'cylinder' || shape === 'tube' || shape === 'cone' || shape === 'prism' || shape === 'pyramid' || shape === 'thread') return { x: 0, y: 0, z: number(size?.height) / 2 };
 	if (shape === 'sphere') return { x: 0, y: 0, z: number(size?.radius) };
 	if (shape === 'torus') return { x: 0, y: 0, z: number(size?.inner) };
 	return null;

@@ -1121,6 +1121,7 @@ function glyph(type: string) {
 	if (type === 'polygon') return svg`<svg viewBox="0 0 16 16"><path d="M8 2.5 L13 5.25 V10.75 L8 13.5 L3 10.75 V5.25 Z" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/></svg>`;
 	if (type === 'text') return svg`<svg viewBox="0 0 16 16"><path d="M3 3.5 H13 M8 3.5 V13" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg>`;
 	if (type === 'prism') return svg`<svg viewBox="0 0 16 16"><path d="M5.5 2.5h5L13 4.5l-2.5 2h-5L3 4.5z M3 4.5v7l2.5 2h5l2.5-2v-7 M5.5 6.5v7 M10.5 6.5v7" fill="none" stroke="currentColor" stroke-width="1.1" stroke-linejoin="round"/></svg>`;
+	if (type === 'pyramid') return svg`<svg viewBox="0 0 16 16"><path d="M8 2 13.5 12.5 8 14.5 2.5 12.5z M8 2v12.5 M2.5 12.5h11" fill="none" stroke="currentColor" stroke-width="1.1" stroke-linejoin="round"/></svg>`;
 	if (type === 'thread') return svg`<svg viewBox="0 0 16 16"><path d="M5.5 2h5M5.5 14h5M5.5 2v12M10.5 2v12M5.5 4.2l5 2.1M5.5 7.6l5 2.1M5.5 11l5 2.1" fill="none" stroke="currentColor" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 	if (type === 'fillet') return svg`<svg viewBox="0 0 16 16"><path d="M3 13 V6 Q3 3 6 3 H13" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg>`;
 	if (type === 'chamfer') return svg`<svg viewBox="0 0 16 16"><path d="M3 13 V7 L7 3 H13" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round"/></svg>`;

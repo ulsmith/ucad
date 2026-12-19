@@ -626,6 +626,7 @@ function makePrimitive(step) {
 	if (step.shape === 'tube') return cutBore(makeCylinder(step.radius ?? 12, step.height ?? 20, [0, 0, 0], [0, 0, 1]), step.inner ?? 8, step.height ?? 20);
 	if (step.shape === 'torus') return revolveRing(step.radius ?? 16, step.inner ?? 5);
 	if (step.shape === 'prism') return polygonPrism(step.radius ?? 12, step.sides ?? 6, step.height ?? 20);
+	if (step.shape === 'pyramid') return polygonPyramid(step.radius ?? 12, step.sides ?? 4, step.height ?? 20);
 	if (step.shape === 'thread') return cachedThread(step);
 	throw new Error(`Unknown shape ${step.shape}`);
 }
@@ -1087,6 +1088,20 @@ function polygonPrism(radius, sides, height) {
 	let pen = draw(corner(0));
 	for (let index = 1; index < count; index++) pen = pen.lineTo(corner(index));
 	return pen.close().sketchOnPlane('XY').extrude(height);
+}
+
+/** A regular polygon lofted to a point. The tip stays 0.4 mm so the loft can close. */
+function polygonPyramid(radius, sides, height) {
+	const count = Math.min(64, Math.max(3, Math.round(sides) || 4));
+	const size = Number(radius) || 12;
+	const rise = Number(height) || 20;
+	const corner = (index, reach): Point2D => [Math.cos((2 * Math.PI * index) / count) * reach, Math.sin((2 * Math.PI * index) / count) * reach];
+	const ring = (reach, z) => {
+		let pen = draw(corner(0, reach));
+		for (let index = 1; index < count; index++) pen = pen.lineTo(corner(index, reach));
+		return asSketch(pen.close().sketchOnPlane('XY', z));
+	};
+	return ring(size, 0).loftWith([ring(0.4, rise)], { ruled: true });
 }
 
 function coneRing(value, fallback) {

@@ -485,6 +485,7 @@ const FeatureSchema = z.discriminatedUnion('type', [
 	primitiveSchema('tube'),
 	primitiveSchema('torus'),
 	primitiveSchema('prism'),
+	primitiveSchema('pyramid'),
 	primitiveSchema('thread'),
 ]);
 

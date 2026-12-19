@@ -861,8 +861,9 @@ function compile(document: CadDocument, parameters: Parameters, source?: CadDocu
 			const radius = feature.type === 'cone' ? coneSize(parameters, feature.radius, 12, 'Bottom radius') : feature.radius ? measureParam(parameters, feature.radius) : undefined;
 			const inner = feature.type === 'cone' ? coneSize(parameters, feature.inner, 0, 'Top radius') : feature.inner ? measureParam(parameters, feature.inner) : undefined;
 			if (feature.type === 'cone' && Math.max(radius ?? 0, inner ?? 0) < 0.4) throw new RebuildError('A cone needs a radius of at least 0.4 mm');
+			if (feature.type === 'pyramid' && (radius ?? 0) < 0.4) throw new RebuildError('A pyramid needs a radius of at least 0.4 mm');
 			const sides = feature.sides ? Math.round(Number(parameters[feature.sides])) : undefined;
-			if (sides !== undefined && !(sides >= 3 && sides <= 64)) throw new RebuildError('A prism needs 3 to 64 sides');
+			if (sides !== undefined && !(sides >= 3 && sides <= 64)) throw new RebuildError(feature.type === 'pyramid' ? 'A pyramid needs 3 to 64 sides' : 'A prism needs 3 to 64 sides');
 			if (feature.type === 'tube' && inner !== undefined && radius !== undefined && inner >= radius) throw new RebuildError('A tube needs a thinner wall');
 			if (feature.type === 'torus' && inner !== undefined && radius !== undefined && inner >= radius) throw new RebuildError('A torus tube has to be smaller than the ring');
 			const pitch = feature.pitch ? measureParam(parameters, feature.pitch) : undefined;

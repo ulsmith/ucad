@@ -1,9 +1,9 @@
 import type { DiffFeature, ExtrudeFeature, Feature, IntersectFeature, LoftFeature, PrimitiveFeature, RevolveFeature, SweepFeature } from '@/types/model';
 import { isCombo, itemFields, itemKey } from '@/kernel/SketchItems';
 
-const primitiveTypes = ['cube', 'cylinder', 'sphere', 'cone', 'tube', 'torus', 'prism', 'thread'] as const;
+const primitiveTypes = ['cube', 'cylinder', 'sphere', 'cone', 'tube', 'torus', 'prism', 'pyramid', 'thread'] as const;
 
-/** A cube, cylinder, sphere, cone, tube, torus, prism, or thread. */
+/** A cube, cylinder, sphere, cone, tube, torus, prism, pyramid, or thread. */
 export function isPrimitive(feature: Feature): feature is PrimitiveFeature {
 	return (primitiveTypes as readonly string[]).includes(feature.type);
 }

@@ -45,6 +45,7 @@ test('primitive faces name the end, the wall, and the body', () => {
 	expect(labelFace({ type: 'CURVED', x: 6, y: 0, z: 10, nx: 1, ny: 0, nz: 0 }, catalog({ primitives: [{ shape: 'cone', name: 'cone-1', radius: 12, inner: 0, height: 20 }] }))).toBe('cone-1.wall');
 	expect(labelFace({ type: 'CURVED', x: 16, y: 0, z: 5, nx: 1, ny: 0, nz: 0 }, catalog({ primitives: [{ shape: 'torus', name: 'torus-1', radius: 16, inner: 5 }] }))).toBe('torus-1.body');
 	expect(labelFace({ type: 'PLANE', x: 12, y: 0, z: 8, nx: 1, ny: 0, nz: 0 }, catalog({ primitives: [{ shape: 'prism', name: 'prism-1', radius: 12, height: 20 }] }))).toBe('prism-1.side');
+	expect(labelFace({ type: 'PLANE', x: 6, y: 0, z: 8, nx: 1, ny: 0, nz: 0.4 }, catalog({ primitives: [{ shape: 'pyramid', name: 'pyramid-1', radius: 12, height: 20 }] }))).toBe('pyramid-1.side');
 	expect(labelFace({ type: 'CURVED', x: 5, y: 0, z: 8, nx: 1, ny: 0, nz: 0 }, catalog({ primitives: [{ shape: 'thread', name: 'thread-1', radius: 5, height: 20 }] }))).toBe('thread-1.wall');
 });
 

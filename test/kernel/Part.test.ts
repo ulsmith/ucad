@@ -92,10 +92,13 @@ function bracket() {
 test('a box, a cube, and the other dropped shapes land in the part', () => {
 	const boxed = applyCommand(bracket(), { command: 'box', distance: 12 });
 	expect(boxed.features.map((feature) => feature.type)).toEqual(['sketch', 'extrude']);
-	for (const command of ['cube', 'cylinder', 'tube', 'cone', 'sphere', 'torus', 'prism', 'thread'] as const) {
+	for (const command of ['cube', 'cylinder', 'tube', 'cone', 'sphere', 'torus', 'prism', 'pyramid', 'thread'] as const) {
 		const document = applyCommand(bracket(), { command });
 		expect(document.features[0].type).toBe(command);
 	}
+	const pyramid = applyCommand(bracket(), { command: 'pyramid' });
+	expect(pyramid.parameters['pyramid-1.sides']).toBe(4);
+	expect(pyramid.parameters['pyramid-1.centered']).toBe(1);
 	expect(() => applyCommand(bracket(), { command: 'sketch', plane: 'face' })).toThrow(RebuildError);
 	const faced = applyCommand(bracket(), { command: 'sketch', plane: 'xz' });
 	expect(faced.features[0].plane).toBe('xz');

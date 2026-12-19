@@ -5,7 +5,7 @@
  */
 
 const RESULT = new Set(['fillet', 'chamfer', 'diff', 'intersect', 'merge', 'loft', 'revolve', 'sweep']);
-const PRIMITIVE = new Set(['cube', 'cylinder', 'sphere', 'cone', 'tube', 'torus', 'prism', 'thread']);
+const PRIMITIVE = new Set(['cube', 'cylinder', 'sphere', 'cone', 'tube', 'torus', 'prism', 'pyramid', 'thread']);
 
 function featuresOf(document) {
 	return document?.features || [];

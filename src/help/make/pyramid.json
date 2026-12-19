@@ -1,0 +1,29 @@
+{
+  "id": "pyramid",
+  "title": "Pyramid",
+  "group": "Make",
+  "tool": "pyramid",
+  "words": [
+    "pyramid",
+    "tetrahedron",
+    "sides",
+    "point"
+  ],
+  "refusals": [
+    "A pyramid needs 3 to 64 sides",
+    "A pyramid needs a radius of at least 0.4 mm"
+  ],
+  "pages": [
+    {
+      "title": "Pyramid",
+      "figure": "solid.svg",
+      "rule": "A pyramid starts with 4 sides and comes to a point. Change the sides in Properties.",
+      "steps": [
+        {
+          "tool": "pyramid",
+          "text": "Pyramid. Set the sides, the radius, and the height."
+        }
+      ]
+    }
+  ]
+}

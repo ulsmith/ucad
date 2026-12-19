@@ -11,6 +11,7 @@
       "steps": [
         { "tool": "cube", "text": "Cube, cylinder, tube, cone, sphere, and torus are the round and square ones." },
         { "tool": "prism", "text": "Polygon prism is the hex, and the other sided bars." },
+        { "tool": "pyramid", "text": "Pyramid is the sided solid that comes to a point." },
         { "tool": "thread", "text": "Thread is a screw." }
       ]
     }

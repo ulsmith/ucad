@@ -273,7 +273,7 @@ export type MergeFeature = {
 	tools?: string[];
 } & AxisPose;
 
-export type PrimitiveType = 'cube' | 'cylinder' | 'sphere' | 'cone' | 'tube' | 'torus' | 'prism' | 'thread';
+export type PrimitiveType = 'cube' | 'cylinder' | 'sphere' | 'cone' | 'tube' | 'torus' | 'prism' | 'pyramid' | 'thread';
 
 export type PrimitiveFeature = {
 	id: string;

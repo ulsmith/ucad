@@ -43,6 +43,7 @@ const solids = [
 	['sphere', 'Sphere'],
 	['torus', 'Torus'],
 	['prism', 'Polygon prism'],
+	['pyramid', 'Pyramid'],
 	['thread', 'Thread'],
 ];
 
