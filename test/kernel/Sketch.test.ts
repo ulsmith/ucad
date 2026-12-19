@@ -120,3 +120,16 @@ test('a sketch item can move among the other shapes', () => {
 	document = editSketch(document, { sketch, order: { item: 'circle-1', before: '' } });
 	expect((sketchOf(document).items || []).map((item) => item.id)).toEqual(['line-1', 'circle-1']);
 });
+
+test('a snapped end stays joined when the shared point moves', () => {
+	let document = drawing();
+	const sketch = sketchOf(document).id;
+	document = editSketch(document, { sketch, line: { x1: 0, y1: 0, x2: 10, y2: 0 } });
+	document = editSketch(document, { sketch, line: { x1: 10, y1: 0, x2: 10, y2: 8 } });
+	expect(sketchOf(document).constraints.some((constraint) => constraint.type === 'coincident')).toBe(true);
+	document = editSketch(document, { sketch, drag: { point: 'line-1-p1', x: 12, y: 3 } });
+	expect(document.parameters['sketch-1.line-1.x2']).toBe(12);
+	expect(document.parameters['sketch-1.line-1.y2']).toBe(3);
+	expect(document.parameters['sketch-1.line-2.x1']).toBe(12);
+	expect(document.parameters['sketch-1.line-2.y1']).toBe(3);
+});

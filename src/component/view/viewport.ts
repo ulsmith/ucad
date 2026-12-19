@@ -14,7 +14,7 @@ import { axisSnap, describeMeasure, formatMeasure, roundMeasure } from '@/kernel
 import { boundsAt, compose, snapMove, unrotate } from './moveSnap';
 import { advanceSweep, arcCrown, arcPath, centerArc, circleHits, onUniformArc, sagittaOf, segmentCircleHits, uniformCircle } from '@/kernel/arcBend';
 import { curveSamples } from '@/kernel/curve';
-import { draggedSizes, itemEntities, itemOwning, itemPoints, layoutSketch, parseItemRef, polygonCorners } from '@/library/sketchItems';
+import { draggedSizes, itemEntities, itemOwning, itemPoints, joinedPointIds, layoutSketch, parseItemRef, polygonCorners } from '@/library/sketchItems';
 import '../common/context-menu';
 import { selectChoices } from '../common/context-menu';
 import { projectionName } from '@/service/projection';
@@ -2338,8 +2338,12 @@ class CadViewport extends CustomHTMLElement {
 
 	previewDrag(id, x, y) {
 		if (itemOwning(this.sketch, id)) {
-			const sizes = draggedSizes(this.sketch, this.parameters || {}, id, x, y);
-			if (!sizes) return;
+			const sizes: Record<string, number> = {};
+			for (const pointId of joinedPointIds(this.sketch, id)) {
+				const next = draggedSizes(this.sketch, this.parameters || {}, pointId, x, y);
+				if (next) Object.assign(sizes, next);
+			}
+			if (!Object.keys(sizes).length) return;
 			this.preview = layoutSketch(this.sketch, { ...(this.parameters || {}), ...sizes });
 			this.draw();
 			return;

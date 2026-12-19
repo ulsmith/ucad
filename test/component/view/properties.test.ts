@@ -33,6 +33,9 @@ test('properties show the selected solid, a thread, and a hinge', async () => {
 		panel.selected = id;
 		await paint();
 	}
+	panel.selected = 'sketch-1';
+	await paint();
+	expect(panel.shadowRoot?.textContent).toMatch(/Constraints/);
 	panel.selected = 'sketch-1:line-1';
 	await paint();
 	expect(panel.shadowRoot?.textContent).toMatch(/Line|line/);
