@@ -314,7 +314,7 @@ function creases(mesh: { positions: number[]; indices: number[] }, direction: Ve
 		const normals = edge.normals;
 		const facing = normals.map((normal) => dot(normal, direction));
 		const boundary = normals.length < 2;
-		const silhouette = facing.some((value) => value > 0.05) && facing.some((value) => value < -0.05);
+		const silhouette = facing.some((value) => value >= 0) && facing.some((value) => value < 0);
 		const crease = normals.length >= 2 && dot(normals[0], normals[1]) < 0.55;
 		if (!boundary && !silhouette && !crease) continue;
 		lines.push({ a: project(...edge.a), b: project(...edge.b) });
