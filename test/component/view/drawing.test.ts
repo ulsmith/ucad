@@ -59,3 +59,13 @@ test('a front silhouette stays drawn when one face is edge-on', async () => {
 	expect(upright).toBe(true);
 	drawing.remove();
 });
+
+test('the drawing modal uses the page theme colours', async () => {
+	const drawing = await shown('cad-drawing');
+	const style = drawing.shadowRoot?.querySelector('style')?.textContent || '';
+	expect(style).toContain('background: var(--cad-panel)');
+	expect(style).toContain('color: var(--cad-text)');
+	expect(style).toContain('background: var(--cad-inset)');
+	expect(style).not.toContain('#fbfaf7');
+	drawing.remove();
+});
