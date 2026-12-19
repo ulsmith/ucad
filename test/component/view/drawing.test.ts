@@ -38,3 +38,24 @@ test('the drawing view shows a face and saves the sheet', async () => {
 	expect(closed).toEqual([1]);
 	drawing.remove();
 });
+
+test('a front silhouette stays drawn when one face is edge-on', async () => {
+	const drawing = await shown('cad-drawing');
+	const drawn = sample();
+	const mesh = {
+		positions: [-10, 0, 0, -10, 0, 10, -10, 4, 0, -6, 4, 0],
+		indices: [0, 1, 2, 0, 3, 1],
+		groups: [],
+	};
+	drawn.bodies = (drawn.bodies || []).map((body) => ({ ...body, mesh }));
+	drawing.document = drawn;
+	await paint();
+	const path = drawing.shadowRoot?.querySelector('svg.sheet path')?.getAttribute('d') || '';
+	const upright = path.split('M ').some((segment) => {
+		const match = segment.trim().match(/^([\d.]+) ([\d.]+) L ([\d.]+) ([\d.]+)/);
+		if (!match) return false;
+		return Math.abs(Number(match[1]) - Number(match[3])) < 0.2 && Math.abs(Number(match[2]) - Number(match[4])) > 20;
+	});
+	expect(upright).toBe(true);
+	drawing.remove();
+});
