@@ -6,6 +6,8 @@
 
 - sketch - when doing something like a line its start x end x end x start y end y... in that order, thats wrong needs to be start x start y end x end y so we group by point not by cordinate
 
+- sketch when moving a point thats shared with another line or sketch item, if you click and move the point only one of them moves, so there seems to be no constraint. Now tracks other sketch items.
+
 # 0.0.8
 
 Tools > Drawing - In dark mode this is showing as light mode would, check it has dark mode available for drawing modal
