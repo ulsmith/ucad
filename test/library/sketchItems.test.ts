@@ -59,6 +59,8 @@ const sizes = {
 
 test('a reference names the sketch and the item', () => {
 	expect(itemFields('nope')).toEqual([]);
+	expect(itemFields('line').map((field) => field[0])).toEqual(['x1', 'y1', 'x2', 'y2']);
+	expect(itemFields('arc').map((field) => field[0])).toEqual(['x1', 'y1', 'x2', 'y2', 'bulge', 'bias']);
 	expect(itemFields('curve', 0)).toHaveLength(4);
 	expect(itemKey('sketch-1', 'line-1', 'x1')).toBe('sketch-1.line-1.x1');
 	expect(itemRef('sketch-1', 'line-1')).toBe('sketch-1:line-1');
