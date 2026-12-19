@@ -444,6 +444,21 @@ test('the part tree reorders a row and can shift it onto another body', async ()
 	}
 });
 
+test('the part tree reorders a sketch item among the other shapes', async () => {
+	const tree = await shown();
+	try {
+		const orders: Seat[] = [];
+		tree.addEventListener('order', (event) => orders.push((event as CustomEvent).detail));
+		gesture(tree, 'sketch-1:line-1', [yOf('sketch-1:combo-1', 'after')], 'up');
+		expect(orders.at(-1)).toMatchObject({ feature: 'sketch-1:line-1', before: '' });
+		const held = orders.length;
+		gesture(tree, 'sketch-1:circle-1', [yOf('sketch-1:line-1', 'before')], 'up');
+		expect(orders).toHaveLength(held);
+	} finally {
+		restore();
+	}
+});
+
 test('dragging a nested solid onto another merge shifts it there', async () => {
 	const tree = await openPanel('cad-tree') as Tree;
 	try {

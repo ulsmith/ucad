@@ -91,6 +91,7 @@ export const SketchEditSchema = z.object({
 	remove: z.object({ item: z.string() }).optional(),
 	combine: z.object({ kind: z.enum(['merge', 'diff', 'intersect']), target: z.string(), tools: z.array(z.string()).min(1).max(16) }).optional(),
 	turn: z.object({ item: z.string(), angle: z.number() }).optional(),
+	order: z.object({ item: z.string(), before: z.string() }).optional(),
 	sketch: z.string().optional(),
 	constraint: z.discriminatedUnion('type', [
 		z.object({ type: z.literal('horizontal'), line: z.string() }),

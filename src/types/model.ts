@@ -102,6 +102,7 @@ export type SketchEdit = {
 	remove?: { item: string };
 	combine?: { kind: SketchComboKind; target: string; tools: string[] };
 	turn?: { item: string; angle: number };
+	order?: { item: string; before: string };
 	sketch?: string;
 };
 

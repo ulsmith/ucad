@@ -79,7 +79,7 @@ class CadTree extends CustomHTMLElement {
 					color: var(--cad-text);
 					user-select: none;
 				}
-				li[data-kind="feature"], li[data-kind="body"], li[data-kind="instance"] { cursor: pointer; }
+				li[data-kind="feature"], li[data-kind="body"], li[data-kind="instance"], li[data-kind="item"] { cursor: pointer; }
 				:host(.held), :host(.held) li { cursor: move; }
 				li.ghost { opacity: 0.45; background: var(--cad-wash); box-shadow: inset 0 0 0 1px var(--cad-accent); }
 				li:hover { background: var(--cad-tree-hover); }
@@ -269,7 +269,7 @@ class CadTree extends CustomHTMLElement {
 	/** A press becomes a reorder once the pointer actually moves. The row under the finger is the ghost. */
 	press(event: PointerEvent, row: Row) {
 		if (event.button !== 0) return;
-		if (row.kind !== 'feature' && row.kind !== 'body' && row.kind !== 'instance') return;
+		if (row.kind !== 'feature' && row.kind !== 'body' && row.kind !== 'instance' && row.kind !== 'item') return;
 		if (((this.instances || []) as Instance[]).some((item) => row.id.startsWith(`${item.id}:`))) return;
 		const target = event.target as HTMLElement | null;
 		if (target?.closest('button, input')) return;
@@ -790,6 +790,18 @@ function rootOf(parentOf: Map<string, string>, body: Body, id: string): string {
 
 /** Where a dragged row lands. Same body reorders. A body reorders among bodies. Null means the list would not change. */
 function orderMove(features: Feature[], bodies: Body[], dragId: string, row: Row, place: 'before' | 'after'): { feature: string; before: string; ids: string[] } | null {
+	const dragged = parseItemRef(dragId);
+	if (dragged) {
+		if (row.kind !== 'item') return null;
+		const target = parseItemRef(row.id);
+		if (!target || target.sketch !== dragged.sketch) return null;
+		const sketch = features.find((feature) => feature.id === dragged.sketch);
+		if (!sketch) return null;
+		const nested = nestedItems(sketch);
+		if (nested.has(dragged.item) || nested.has(target.item)) return null;
+		const ids = (sketch.items || []).filter((item) => !nested.has(item.id)).map((item) => itemRef(sketch.id, item.id));
+		return placed(ids, dragId, row.id, place);
+	}
 	if (row.kind !== 'feature' && row.kind !== 'body') return null;
 	if (bodies.some((body) => body.id === dragId)) {
 		const target = bodies.find((body) => body.id === row.id) || bodies.find((body) => body.features.includes(row.id));

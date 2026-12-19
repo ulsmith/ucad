@@ -226,6 +226,24 @@ export function combineItems(sketch: SketchFeature, kind: SketchComboKind, targe
 	return combo;
 }
 
+/** Moves a top-level sketch item before another, or to the end when `before` is empty. */
+export function orderItem(sketch: SketchFeature, itemId: string, before: string): void {
+	const items = sketch.items || [];
+	const nested = new Set(items.flatMap((item) => (isCombo(item) ? [item.target, ...item.tools] : [])));
+	if (!items.some((item) => item.id === itemId)) throw new RebuildError('Sketch item not found');
+	if (nested.has(itemId)) throw new RebuildError('A shape inside a merge, diff or intersect stays with that shape');
+
+	if (before === itemId) return;
+	if (before && (!items.some((item) => item.id === before) || nested.has(before))) throw new RebuildError('Drop onto another shape in this sketch');
+	const moving = items.find((item) => item.id === itemId);
+	if (!moving) throw new RebuildError('Sketch item not found');
+	const rest = items.filter((item) => item.id !== itemId);
+	const index = before ? rest.findIndex((item) => item.id === before) : rest.length;
+	if (index < 0) throw new RebuildError('Drop onto another shape in this sketch');
+	rest.splice(index, 0, moving);
+	sketch.items = rest;
+}
+
 export function turnItem(document: CadDocument, sketch: SketchFeature, itemId: string, angle: number): void {
 	const item = (sketch.items || []).find((entry) => entry.id === itemId);
 	if (!item) throw new RebuildError(`Unknown sketch item ${itemId}`);
