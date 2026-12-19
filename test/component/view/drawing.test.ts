@@ -38,3 +38,17 @@ test('the drawing view shows a face and saves the sheet', async () => {
 	expect(closed).toEqual([1]);
 	drawing.remove();
 });
+
+test('a long part name is shortened in the title block', async () => {
+	const drawing = await shown('cad-drawing');
+	const drawn = sample();
+	drawn.name = 'VeryLongPartNameThatShouldOverflowTheTitleBlockBox';
+	const solid = drawn.bodies?.[0];
+	if (solid) solid.mesh = { positions: [0, 0, 0, 10, 0, 0, 0, 10, 0], indices: [0, 1, 2], groups: [] };
+	drawing.document = drawn;
+	await paint();
+	const labels = [...(drawing.shadowRoot?.querySelectorAll('svg.sheet text') || [])].map((node) => node.textContent || '');
+	expect(labels.some((label) => label.endsWith('...') && label.length < drawn.name.length)).toBe(true);
+	expect(labels).not.toContain(drawn.name);
+	drawing.remove();
+});

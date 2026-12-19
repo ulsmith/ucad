@@ -245,13 +245,22 @@ function arrow(x: number, y: number, dx: number, dy: number) {
 	return `${x.toFixed(1)},${y.toFixed(1)} ${(bx + px * half).toFixed(1)},${(by + py * half).toFixed(1)} ${(bx - px * half).toFixed(1)},${(by - py * half).toFixed(1)}`;
 }
 
+/** Shortens a title-block value so it stays inside the box, ending with .... */
+function fitTitle(name: string, width: number) {
+	const max = Math.max(4, Math.floor(width / 9));
+	if (name.length <= max) return name;
+
+	return `${name.slice(0, max - 3).trimEnd()}...`;
+}
+
+/** Draws the title block, with the part name kept inside its cell. */
 function titleBlock(part: string, view: string) {
 	const x = SHEET_W - FRAME - TITLE_W;
 	const y = SHEET_H - FRAME - TITLE_H;
 	const row = TITLE_H / 4;
 	const label = 112;
 	const rows = [
-		['Part', part],
+		['Part', fitTitle(part, TITLE_W - label - 24)],
 		['View', view.toUpperCase()],
 		['Units', 'mm, not to scale'],
 	];
