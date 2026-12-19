@@ -6,3 +6,4 @@ data/cad-data-documents/documents/
 .env.local
 .cursor/
 dist/
+TODO.md
