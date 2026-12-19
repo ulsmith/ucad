@@ -3852,7 +3852,7 @@ class CadWorkspace extends CustomHTMLElement {
 			const before = beforeRef && beforeRef.sketch === moving.sketch ? beforeRef.item : '';
 			const found = findItem(document, detail.feature);
 			this.error = '';
-			await this.sendArrange({ type: 'sketch', edit: { sketch: moving.sketch, order: { item: moving.item, before } } });
+			await this.commit({ sketch: { sketch: moving.sketch, order: { item: moving.item, before } } });
 			if (this.error) return;
 			this.status = `Moved ${found ? itemName(found.item) : detail.feature}.`;
 			return;
