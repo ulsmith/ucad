@@ -119,7 +119,7 @@ if (typeof Element !== 'undefined') {
 	};
 }
 
-const env = { VITE_PORT: '5191', VITE_API_URL: '', VITE_APP_VERSION: '0.0.7' };
+const env = { VITE_PORT: '5191', VITE_API_URL: '', VITE_APP_VERSION: '0.0.8' };
 (globalThis as typeof globalThis & { __cadEnv: typeof env }).__cadEnv = env;
 
 const fontBytes = readFileSync(path.join(process.cwd(), 'src/assets/fonts/LiberationSans-Regular.ttf'));
