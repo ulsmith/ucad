@@ -3001,7 +3001,7 @@ class CadWorkspace extends CustomHTMLElement {
 		const disk = this.computerKind === 'disk' && !!this.computerRoot;
 		const home = disk ? this.computerRoot : 'Documents';
 		const documents = String(this.computerDocuments || '');
-		const storageHelp = 'Save and Open on this computer start in this folder. From the file window you can move up to a parent folder, or open a folder inside it. The path along the top shows where you are. Cloud account is used when you are signed in and choose Cloud account.';
+		const storageHelp = 'Save and Open use the system file window, which opens in the last folder you used. When the browser can keep a folder, this setting is the one uCad lists and writes. A browser that cannot keep it leaves Save and Open on that last folder. Cloud account is used when you are signed in and choose Cloud account.';
 		const driveHome = knownDriveHome() || (driveConfigured() ? { id: 'root', name: 'My Drive' } : null);
 		const driveHelp = 'Save and Open on Google Drive start in this folder. uCad can see the parts and folders it created there. Choose another folder to change where new files go.';
 		return html`

@@ -446,6 +446,9 @@ test('the workspace opens on this computer, makes a part, and shows about', asyn
 	page.onAction({ detail: { action: 'settings' } });
 	await new Promise((resolve) => setTimeout(resolve, 20));
 	expect(page.panelSheet).toBe('settings');
+	const homeHelp = page.shadowRoot?.querySelector('.dialog.settings cad-help') as HTMLElement & { text: string };
+	expect(homeHelp.text).toMatch(/last folder you used/);
+	expect(homeHelp.text).toMatch(/cannot keep it/);
 	page.onAction({ detail: { action: 'appearance' } });
 	await new Promise((resolve) => setTimeout(resolve, 20));
 	expect(page.panelSheet).toBe('appearance');

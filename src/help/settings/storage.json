@@ -7,10 +7,11 @@
     {
       "title": "Home folder",
       "figure": "mark.svg",
-      "rule": "Settings, Storage sets the folder Save and Open start in. The path along the top of the file window shows where you are.",
+      "rule": "Save and Open use the system file window, which opens in the last folder you used. When the browser can keep a folder, Settings, Storage is the folder uCad lists and writes.",
       "steps": [
         { "text": "Change folder picks a different folder on this computer." },
-        { "text": "Use Documents puts it back in Documents." }
+        { "text": "Use Documents puts it back in Documents." },
+        { "text": "A browser that cannot keep the chosen folder leaves Save and Open on the last folder." }
       ]
     },
     {
