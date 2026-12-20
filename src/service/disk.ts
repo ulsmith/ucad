@@ -277,7 +277,13 @@ export async function scanComputer(folder = ''): Promise<ComputerListing | null>
 		let kind: DiskFile['kind'] = 'part';
 		try {
 			type Stored = { kind?: string; features?: unknown; instances?: unknown };
-			const parsed = JSON.parse(await file.text()) as Stored & { cad?: number; document?: Stored };
+			const text = await file.text();
+			if (!text.trim()) {
+				diskSizes.set(path, file.size);
+				files.push({ id: path, name: stem(name), folder: here, updated: new Date(file.lastModified).toISOString(), kind, file: '', bytes: file.size });
+				continue;
+			}
+			const parsed = JSON.parse(text) as Stored & { cad?: number; document?: Stored };
 			const document: Stored = parsed.document || parsed;
 			const cad = parsed.cad === 1 || Array.isArray(document.features) || Array.isArray(document.instances);
 			if (!cad) continue;
@@ -315,9 +321,21 @@ export async function writeDiskText(folder: string, filename: string, text: stri
 	const dir = await directoryAt(root, place, true);
 	const name = cadFileName(filename);
 	const handle = await dir.getFileHandle(name, { create: true });
-	const writable = await handle.createWritable();
-	await writable.write(text);
-	await writable.close();
+	const writable = await handle.createWritable({ keepExistingData: true });
+	try {
+		if (!text) throw new Error('Nothing to save.');
+
+		await writable.write(text);
+		await writable.truncate(new TextEncoder().encode(text).length);
+		await writable.close();
+	} catch (error) {
+		try {
+			await writable.abort();
+		} catch {
+			/* The browser may already have closed the stream. */
+		}
+		throw error;
+	}
 	const path = diskChild(place, name);
 	diskSizes.set(path, new TextEncoder().encode(text).length);
 	return path;

@@ -2,10 +2,11 @@ import { forgetHandle, handleFor, rememberHandle } from '@/service/desk';
 
 type Picked = { file: File; handle?: FileSystemFileHandle };
 
-/** The system file window, when this browser has it. Otherwise the caller uses its own file input. */
+/** The system file window, when this browser has it. Otherwise the caller uses its own file input. Electron hosts such as Cursor's browser refuse to read the file this window returns, so they use the input. */
 export async function pickCadFile(): Promise<Picked | 'cancel' | null> {
 	const picker = (window as unknown as { showOpenFilePicker?: (options: unknown) => Promise<FileSystemFileHandle[]> }).showOpenFilePicker;
-	if (!picker) return null;
+
+	if (!picker || navigator.userAgent.includes('Electron/')) return null;
 	try {
 		const [handle] = await picker({
 			multiple: false,
@@ -28,8 +29,31 @@ type PermissionedFile = FileSystemFileHandle & {
 };
 
 const heldWriters = new Map<string, FileSystemWritableFileStream>();
+const keepFile = { keepExistingData: true };
 
+/** Write the whole file, and leave the previous bytes if the write does not finish. */
+async function commitWrite(writable: FileSystemWritableFileStream, text: string): Promise<void> {
+	try {
+		if (!text) throw new Error('Nothing to save.');
+
+		await writable.write(text);
+		await writable.truncate(new TextEncoder().encode(text).length);
+		await writable.close();
+	} catch (error) {
+		try {
+			await writable.abort();
+		} catch {
+			/* The browser may already have closed the stream. */
+		}
+		throw error;
+	}
+}
+
+/** The browser's save window. Electron hosts such as Cursor's browser empty the chosen file and then refuse to write it, so Save and Export download there. */
 function savePicker(): ((options: unknown) => Promise<FileSystemFileHandle>) | undefined {
+
+	if (navigator.userAgent.includes('Electron/')) return undefined;
+
 	return (window as unknown as { showSaveFilePicker?: (options: unknown) => Promise<FileSystemFileHandle> }).showSaveFilePicker;
 }
 
@@ -78,7 +102,7 @@ export function beginDiskSave(id: string, suggested: string, fresh: boolean): Pr
 			const ask = state === 'prompt';
 			if (state !== 'denied' && (!ask || gesture())) {
 				try {
-					heldWriters.set(id, await existing.createWritable());
+					heldWriters.set(id, await existing.createWritable(keepFile));
 					return 'same';
 				} catch (error) {
 					heldWriters.delete(id);
@@ -120,7 +144,7 @@ export async function beginPartWrites(ids: string[]): Promise<Map<string, FileSy
 			const state = await writePermission(handle);
 			if (state === 'denied' || (state === 'prompt' && !gesture())) continue;
 			try {
-				open.set(id, await handle.createWritable());
+				open.set(id, await handle.createWritable(keepFile));
 			} catch (error) {
 				const name = (error as { name?: string }).name;
 				if (name === 'AbortError' || name === 'NotAllowedError' || activationError(error)) continue;
@@ -142,7 +166,11 @@ export async function beginPartWrites(ids: string[]): Promise<Map<string, FileSy
 
 /** Write the bytes from a choice `beginDiskSave` already made. */
 export async function finishDiskSave(id: string, filename: string, text: string, choice: SaveChoice): Promise<'written' | 'download' | 'cancel'> {
-	if (choice === 'cancel') return 'cancel';
+	if (choice === 'cancel') {
+		if (id) await abortHeldWrite(id);
+
+		return 'cancel';
+	}
 	if (choice === 'download') {
 		downloadText(filename, text);
 		return 'download';
@@ -150,13 +178,12 @@ export async function finishDiskSave(id: string, filename: string, text: string,
 	const held = choice === 'same' && id ? heldWriters.get(id) : undefined;
 	if (choice === 'same' && id) heldWriters.delete(id);
 	const handle = choice === 'same' ? await handleFor(id) : choice;
-	const writable = held ?? (handle ? await handle.createWritable() : null);
+	const writable = held ?? (handle ? await handle.createWritable(keepFile) : null);
 	if (!writable) {
 		downloadText(filename, text);
 		return 'download';
 	}
-	await writable.write(text);
-	await writable.close();
+	await commitWrite(writable, text);
 	if (id && handle) await rememberHandle(id, handle);
 	return 'written';
 }
@@ -244,9 +271,7 @@ export async function writeKnownFile(id: string, text: string): Promise<'written
 	if (!existing) return 'missing';
 
 	try {
-		const writable = await existing.createWritable();
-		await writable.write(text);
-		await writable.close();
+		await commitWrite(await existing.createWritable(keepFile), text);
 		return 'written';
 	} catch (error) {
 		if (activationError(error)) return 'blocked';

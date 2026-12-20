@@ -60,9 +60,10 @@ test('save opens a file while the click is active and skips a part the browser w
 		createWritable: () => Promise<{ write: (data: string) => Promise<void>; close: () => Promise<void>; abort: () => Promise<void> }>;
 	};
 	asking.queryPermission = async () => 'prompt';
-	asking.createWritable = async () => {
+	asking.createWritable = async (options?: { keepExistingData?: boolean }) => {
 		opens += 1;
-		return { write: async () => undefined, close: async () => undefined, abort: async () => undefined };
+		expect(options?.keepExistingData).toBe(true);
+		return { write: async () => undefined, truncate: async () => undefined, close: async () => undefined, abort: async () => undefined };
 	};
 	await rememberHandle('plate-1', plate);
 	expect(await beginDiskSave('plate-1', 'plate.cad.json', false)).toBe('same');
@@ -85,9 +86,10 @@ test('save opens a file while the click is active and skips a part the browser w
 		createWritable: () => Promise<{ write: (data: string) => Promise<void>; close: () => Promise<void>; abort: () => Promise<void> }>;
 	};
 	ready.queryPermission = async () => 'granted';
-	ready.createWritable = async () => {
+	ready.createWritable = async (options?: { keepExistingData?: boolean }) => {
 		allowedOpens += 1;
-		return { write: async () => undefined, close: async () => undefined, abort: async () => undefined };
+		expect(options?.keepExistingData).toBe(true);
+		return { write: async () => undefined, truncate: async () => undefined, close: async () => undefined, abort: async () => undefined };
 	};
 	await rememberHandle('plate-3', allowed);
 	const opened = await beginPartWrites(['plate-3', 'plate-2']);
@@ -112,4 +114,27 @@ test('save opens a file while the click is active and skips a part the browser w
 	} finally {
 		Reflect.deleteProperty(navigator, 'userActivation');
 	}
+});
+
+test('an Electron browser opens with the file input and saves and exports as downloads, without the file windows first', async () => {
+	const view = window as unknown as { showOpenFilePicker?: unknown; showSaveFilePicker?: unknown };
+	let windows = 0;
+	const cancelled = async () => {
+		windows += 1;
+		throw Object.assign(new Error('abort'), { name: 'AbortError' });
+	};
+	view.showOpenFilePicker = cancelled;
+	view.showSaveFilePicker = cancelled;
+	Object.defineProperty(navigator, 'userAgent', { configurable: true, value: 'Mozilla/5.0 (X11; Linux x86_64) Cursor/3.34.14 Chrome/150.0.0.0 Electron/43.8.9 Safari/537.36' });
+	try {
+		expect(await pickCadFile()).toBeNull();
+		expect(await beginDiskSave('', 'part.cad.json', true)).toBe('download');
+		expect(await beginExport('', 'hook.stl', { description: 'STL', mime: 'model/stl', extension: '.stl' })).toBe('download');
+		expect(windows).toBe(0);
+	} finally {
+		Reflect.deleteProperty(navigator, 'userAgent');
+	}
+	expect(await pickCadFile()).toBe('cancel');
+	expect(await beginDiskSave('', 'part.cad.json', true)).toBe('cancel');
+	expect(windows).toBe(2);
 });

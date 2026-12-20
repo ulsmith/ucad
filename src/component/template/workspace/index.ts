@@ -1,10 +1,10 @@
 import CustomHTMLElement from 'custom-web-component';
 import { html } from 'lit-html';
 import { API, api, apiBuffer, apiEvents, apiNetwork, apiText } from '@/service/Api';
-import { cachedUser, clearAccount, dropSyncedHistory, listParts, noteNetwork, readPart, rememberUser, removePart, salvageAccount, savePart, summaries } from '@/service/desk';
+import { cachedUser, clearAccount, dropSyncedHistory, handleFor, listParts, noteNetwork, readPart, rememberHandle, rememberUser, removePart, salvageAccount, savePart, summaries } from '@/service/desk';
 import { cadFileName, canPickComputerDirectory, chooseComputerDirectory, computerPickFailure, diskChild, diskFolderOf, diskPathFor, documentForDiskPath, forgetDiskPath, knownDiskBytes, makeDiskFolder, moveDiskEntry, readDiskBytes, readDiskText, rememberDiskPath, removeDisk, removeDiskFolder, renameDiskEntry, requestCachedPermission, requestComputerPermission, scanComputer, useDocumentsDirectory, writeDiskText } from '@/service/disk';
 import { beginDriveAccess, documentForDriveFile, driveConfigured, driveFileFor, driveFolderFor, driveFolderName, driveFolderParent, ensureDriveHome, ensureDriveScripts, forgetDriveFile, knownDriveHome, makeDriveFolder, moveDriveEntry, pickDriveFile, pickDriveFolder, readDriveText, rememberDriveFile, removeDrive, removeDriveFolder, renameDriveEntry, scanDrive, writeDriveBytes, writeDriveText } from '@/service/drive';
-import { beginDiskSave, beginExport, dropExport, finishDiskSave, finishExport, pickCadFile, writeKnownFile, type ExportChoice, type ExportKind } from '@/service/files';
+import { abortHeldWrite, beginDiskSave, beginExport, dropExport, finishDiskSave, finishExport, pickCadFile, writeKnownFile, type ExportChoice, type ExportKind } from '@/service/files';
 import { loadDiskPart, localCall } from '@/service/localApi';
 import { apiConfigured, cloud, forgetHome, guestPerson, isDirty, isGuest, knownHome, markDirty, markSaved, networkError, onConnectivity, rememberHome, setMode, setOnline } from '@/service/mode';
 import { unpackMeshes } from '@/kernel/meshPack';
@@ -840,29 +840,42 @@ class CadWorkspace extends CustomHTMLElement {
 	}
 
 	async loadComputerPart(id: string): Promise<CadDocument | null> {
+		const path = diskPathFor(id);
+		if (path) {
+			const opened = await this.openDisk(path);
+			return opened?.id === id ? opened : null;
+		}
+		const handle = await handleFor(id);
+		if (handle?.kind === 'file') {
+			const text = await (await handle.getFile()).text();
+
+			if (!text.trim()) throw new Error('That file is empty.');
+
+			const created = await loadDiskPart(cadFileJson(text));
+			rememberHome(created.id, 'computer');
+			await rememberHandle(created.id, handle);
+			return created.id === id ? created : null;
+		}
 		try {
 			const opened = await this.loadPart(id) as CadDocument;
-			if (opened?.id === id) return opened;
+			return opened?.id === id ? opened : null;
 		} catch {
-			/* The copy on this computer can be missing when the file is still linked. */
+			return null;
 		}
-		const path = diskPathFor(id);
-		if (!path) return null;
-		const opened = await this.openDisk(path);
-		return opened?.id === id ? opened : null;
 	}
 
 	async loadDrivePart(id: string): Promise<CadDocument | null> {
+		const file = driveFileFor(id);
+		if (file) {
+			const opened = await this.openDrive(file);
+			return opened?.id === id ? opened : null;
+		}
 		try {
 			const opened = await this.loadPart(id) as CadDocument;
-			if (opened?.id === id) return opened;
+			return opened?.id === id ? opened : null;
 		} catch {
-			/* The copy on this computer can be missing when the Drive file is still linked. */
+			return null;
 		}
-		const file = driveFileFor(id);
-		if (!file) return null;
-		const opened = await this.openDrive(file);
-		return opened?.id === id ? opened : null;
 	}
 
 	async refreshDocuments() {
@@ -5779,7 +5792,11 @@ class CadWorkspace extends CustomHTMLElement {
 	}
 
 	async openDisk(path: string) {
-		const created = await loadDiskPart(JSON.parse(await readDiskText(path)));
+		const text = await readDiskText(path);
+
+		if (!text.trim()) throw new Error('That file is empty.');
+
+		const created = await loadDiskPart(cadFileJson(text));
 		rememberHome(created.id, 'computer');
 		rememberDiskPath(created.id, path);
 		return created;
@@ -6320,7 +6337,10 @@ class CadWorkspace extends CustomHTMLElement {
 		const pendingDrive = home === 'drive' ? beginDriveAccess() : null;
 		const pending = home === 'computer' ? beginDiskSave(id, cadFileName(this.document.name), false) : null;
 		await this.flushWork();
-		if (this.document?.id !== id) return;
+		if (this.document?.id !== id) {
+			await abortHeldWrite(id);
+			return;
+		}
 		try {
 			if (home === 'account') {
 				await this.keepAccount(this.document.name);
@@ -6356,6 +6376,7 @@ class CadWorkspace extends CustomHTMLElement {
 			this.noteSaved(id);
 			this.status = result === 'download' ? `Downloaded ${cadFileName(this.document?.name || name)}.` : `Saved ${cadFileName(this.document?.name || name)}.`;
 		} catch (error) {
+			await abortHeldWrite(id);
 			this.error = (error as Error).message;
 		}
 	}
@@ -6481,6 +6502,7 @@ class CadWorkspace extends CustomHTMLElement {
 			this.noteSaved(sourceId);
 			this.status = result === 'download' ? `Downloaded ${cadFileName(savedAs || name)}.` : `Saved ${cadFileName(savedAs || name)}.`;
 		} catch (error) {
+			await abortHeldWrite(sourceId);
 			this.error = (error as Error).message;
 		}
 	}
@@ -6792,7 +6814,11 @@ class CadWorkspace extends CustomHTMLElement {
 			return;
 		}
 		try {
-			const parsed = JSON.parse(await file.text());
+			const text = await file.text();
+
+			if (!text.trim()) throw new Error('That file is empty.');
+
+			const parsed = cadFileJson(text);
 			const name = typeof parsed?.name === 'string' ? parsed.name : parsed?.document?.name;
 			const created = await localCall('/documents', { method: 'POST', body: { name, file: parsed } }, 'guest');
 			rememberHome(created.id, 'computer');
@@ -8517,6 +8543,15 @@ function posedDocument(document: CadDocument, featureId: string, x: number, y: n
 		...Object.fromEntries(turned.map((axis) => [`${featureId}.${axis}`, roundMeasure(pose[axis])])),
 	};
 	return { ...document, features, parameters };
+}
+
+/** Read a .cad.json body. An empty or broken file is not a part. */
+function cadFileJson(text: string): { name?: string; document?: { name?: string } } {
+	try {
+		return JSON.parse(text);
+	} catch {
+		throw new Error('That file is not a Cad part.');
+	}
 }
 
 function openTabsKey(userId: string) {

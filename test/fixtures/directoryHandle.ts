@@ -41,9 +41,16 @@ export function file(node: FileRec, parent: Map<string, DirRec | FileRec>): File
 		kind: 'file',
 		name: node.name,
 		getFile: async () => ({ text: async () => node.text, size: node.text.length, lastModified: node.lastModified }) as File,
-		createWritable: async () => {
-			let text = node.text;
-			return { write: async (data: string) => { text = String(data); }, close: async () => { node.text = text; } };
+		createWritable: async (options?: { keepExistingData?: boolean }) => {
+			const previous = node.text;
+			let text = options?.keepExistingData ? node.text : '';
+			if (!options?.keepExistingData) node.text = '';
+			return {
+				write: async (data: string) => { text = String(data); },
+				truncate: async (size: number) => { text = text.slice(0, size); },
+				close: async () => { node.text = text; node.lastModified = Date.now(); },
+				abort: async () => { node.text = previous; },
+			};
 		},
 		move: async (dest: string | (FileSystemDirectoryHandle & { kids: DirRec['kids'] }), name?: string) => {
 			parent.delete(node.name);

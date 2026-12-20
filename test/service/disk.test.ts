@@ -39,8 +39,17 @@ test('a chosen folder can be listed, written, renamed, and removed', async () =>
 	expect(knownDiskBytes(written)).toBeGreaterThan(0);
 	expect(await readDiskBytes(written)).toBeGreaterThan(0);
 	expect(await readDiskText(written)).toMatch(/features/);
+	const shorter = await writeDiskText('jobs', 'Hook', JSON.stringify({ cad: 1, features: [] }));
+	expect(await readDiskText(shorter)).toBe(JSON.stringify({ cad: 1, features: [] }));
+	await expect(writeDiskText('jobs', 'Hook', '')).rejects.toThrow(/Nothing to save/);
+	expect(await readDiskText(shorter)).toBe(JSON.stringify({ cad: 1, features: [] }));
 	const listing = await scanComputer('jobs');
 	expect(listing?.files.map((item) => item.name)).toEqual(['Hook']);
+	await writeDiskText('jobs', 'Blank', JSON.stringify({ cad: 1, features: [] }));
+	const jobs = await (await computerDirectory())!.getDirectoryHandle('jobs');
+	const empty = await jobs.getFileHandle('Empty.cad.json', { create: true });
+	expect((await empty.getFile()).size).toBe(0);
+	expect((await scanComputer('jobs'))?.files.map((item) => item.name).sort()).toEqual(['Blank', 'Empty', 'Hook']);
 	expect(listing?.access).toBe('ready');
 	const folder = await makeDiskFolder('jobs', 'Archive');
 	expect(folder).toBe('jobs/Archive');

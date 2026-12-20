@@ -5,6 +5,8 @@ import { setGeometryTransport } from '@/kernel/Geometry';
 import { rebuild } from '@/kernel/Plate';
 import { editSketch } from '@/kernel/Sketch';
 import { readPart, savePart } from '@/service/desk';
+import { forgetComputerDirectory, rememberComputerDirectory, rememberDiskPath, writeDiskText } from '@/service/disk';
+import { directory } from '../../../fixtures/directoryHandle.ts';
 import type { CadDocument, SketchFeature } from '@/types/model';
 
 const mesh = { positions: [0, 0, 0, 10, 0, 0, 0, 10, 0], indices: [0, 1, 2], groups: [] as { id?: string }[] };
@@ -102,6 +104,7 @@ type Page = HTMLElement & {
 	resizePanel: (event: PointerEvent, id: string) => void;
 	resetPanelHeight: (id: string) => void;
 	readComputerFile: (file: File) => Promise<void>;
+	loadComputerPart: (id: string) => Promise<Cad | null>;
 	download: (kind: string) => Promise<void>;
 	exportClicked: (kind: string, scope: string, id: string) => Promise<void>;
 	viewFeatures: () => Feature[];
@@ -728,4 +731,35 @@ test('the welcome shows on startup and stays hidden when asked', async () => {
 	expect(hidden.shadowRoot?.querySelector('.dialog.welcome')).toBeNull();
 	hidden.remove();
 	localStorage.removeItem('cad-welcome');
+});
+
+test('an empty cad file stays closed', async () => {
+	const page = await guestPage();
+	try {
+		await page.readComputerFile({ name: 'Hook.cad.json', text: async () => '' } as File);
+		expect(page.error).toMatch(/empty/);
+	} finally {
+		page.remove();
+	}
+});
+
+test('a fresh open reads the linked cad file', async () => {
+	const page = await guestPage();
+	try {
+		const root = directory({ kind: 'directory', name: 'Home', kids: new Map() });
+		await rememberComputerDirectory(root);
+		const part = await seedCube(page);
+		await writeDiskText('', part.name, JSON.stringify({ cad: 1, name: 'FromFile', document: { ...part, name: 'FromFile' } }));
+		rememberDiskPath(part.id, `${part.name}.cad.json`);
+		const stored = await readPart('guest', part.id);
+		if (!stored?.document) throw new Error('The part was not stored.');
+		stored.name = 'FromDesk';
+		stored.document = { ...stored.document, name: 'FromDesk' };
+		await savePart(stored);
+		const opened = await page.loadComputerPart(part.id);
+		expect(opened?.name).toBe('FromFile');
+	} finally {
+		await forgetComputerDirectory();
+		page.remove();
+	}
 });
