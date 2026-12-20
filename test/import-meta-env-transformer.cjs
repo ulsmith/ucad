@@ -5,6 +5,9 @@ const testEnv = {
 	VITE_PORT: '5191',
 	VITE_API_URL: '',
 	VITE_APP_VERSION: '0.0.4',
+	VITE_GOOGLE_CLIENT_ID: '',
+	VITE_GOOGLE_API_KEY: '',
+	VITE_GOOGLE_APP_ID: '',
 };
 
 const version = 1;

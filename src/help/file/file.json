@@ -34,7 +34,7 @@
     {
       "title": "Open",
       "figure": "mark.svg",
-      "rule": "File, Open shows the parts on this computer. The home folder is set in Settings, Storage.",
+      "rule": "File, Open picks a part on this computer. File, Open from Google Drive shows the parts uCad saved there. The home folder is set in Settings, Storage.",
       "steps": []
     },
     {
@@ -46,7 +46,7 @@
     {
       "title": "Save as",
       "figure": "mark.svg",
-      "rule": "File, Save As stores a copy under a new name. The shortcut is Ctrl+Shift+S.",
+      "rule": "File, Save As stores a copy on this computer under a new name. The shortcut is Ctrl+Shift+S. File, Save to Google Drive stores a copy there.",
       "steps": []
     },
     {

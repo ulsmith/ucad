@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<meta name="theme-color" content="#17191d" />
+		<meta name="description" content="uCad privacy policy. Parts and settings stay on this computer. uCad does not use cookies and does not run a uCad account server." />
+		<title>Privacy policy · uCad</title>
+		<script>
+			try {
+				if (localStorage.getItem('cad-theme') === 'light') document.documentElement.dataset.theme = 'light';
+			} catch (error) {
+				/* Storage can be blocked. The page stays dark. */
+			}
+		</script>
+		<link rel="icon" href="/icon.svg" />
+		<style>
+			:root {
+				color-scheme: dark;
+				--page: #17191d;
+				--panel: #1c1f24;
+				--text: #e7ebf0;
+				--muted: #9aa3ad;
+				--line: #2c3138;
+				--accent: #e0a15a;
+			}
+			:root[data-theme='light'] {
+				color-scheme: light;
+				--page: #f3f0ea;
+				--panel: #fbfaf7;
+				--text: #1d1a16;
+				--muted: #6d655c;
+				--line: #e4dcd0;
+				--accent: #9a5414;
+			}
+			html, body { margin: 0; background: var(--page); color: var(--text); font: 16px/1.5 "Segoe UI", sans-serif; }
+			main { box-sizing: border-box; width: min(720px, calc(100% - 32px)); margin: 32px auto 48px; padding: 24px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; }
+			h1 { margin: 0 0 8px; font-size: 28px; line-height: 1.2; }
+			h2 { margin: 28px 0 8px; font-size: 18px; }
+			p, li { color: var(--text); }
+			.muted { color: var(--muted); }
+			a { color: var(--accent); }
+			a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+			ul { padding-left: 1.2em; }
+			nav { display: flex; flex-wrap: wrap; gap: 16px; margin-bottom: 20px; }
+			nav a { display: inline-flex; align-items: center; min-height: 24px; }
+		</style>
+	</head>
+	<body>
+		<main>
+			<nav>
+				<a href="/">uCad</a>
+				<a href="/terms">Terms of service</a>
+			</nav>
+			<h1>Privacy policy</h1>
+			<p class="muted">Last updated 20 December 2026</p>
+			<p>uCad is a CAD app that runs in your browser. This site does not offer a uCad account, and uCad does not send your parts to an Ulsmith server.</p>
+
+			<h2>What stays on this computer</h2>
+			<p>Your parts and settings stay in this browser, on this computer.</p>
+			<ul>
+				<li>Browser storage holds settings such as theme, layout, toolbar, welcome, recent files, and folder choices.</li>
+				<li>The browser also keeps copies of parts you have open, so uCad can restore them.</li>
+				<li>If you pick a folder on this computer, the browser can remember that folder.</li>
+			</ul>
+			<p>uCad does not use cookies.</p>
+			<p>You can remove this data by clearing site data for this site in your browser.</p>
+
+			<h2>Google Drive</h2>
+			<p>If you choose Open from Google Drive or Save to Google Drive, uCad asks Google for permission to use files that you open with uCad or that uCad creates. That permission is <code>drive.file</code>. uCad uses it only to open, save, list, and export those files in your Drive.</p>
+			<p>Those files stay in your Google account. Ulsmith does not receive them.</p>
+			<p>While Drive is connected, the browser keeps a short-lived Google access token for that visit. Closing the tab ends it.</p>
+			<p>Google’s privacy policy applies to your Google account and to the Google sign-in and Drive screens. uCad’s use of information received from Google APIs follows the <a href="https://developers.google.com/terms/api-services-user-data-policy">Google API Services User Data Policy</a>, including the Limited Use requirements.</p>
+
+			<h2>What this site does not do</h2>
+			<ul>
+				<li>uCad does not sell personal data.</li>
+				<li>uCad does not use your parts or Google Drive files for advertising.</li>
+				<li>uCad does not read your other Drive files.</li>
+			</ul>
+
+			<h2>Contact</h2>
+			<p>Questions about this policy: <a href="mailto:info@ulsmith.net">info@ulsmith.net</a></p>
+		</main>
+	</body>
+</html>

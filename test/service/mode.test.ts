@@ -36,6 +36,8 @@ test('a part remembers whether it lives on this computer', () => {
 	expect(knownHome('part-1')).toBe('account');
 	localStorage.setItem('cad-homes', '{');
 	expect(knownHome('part-1')).toBe('account');
+	rememberHome('part-1', 'drive');
+	expect(knownHome('part-1')).toBe('drive');
 	forgetHome('part-1');
 	expect(knownHome('part-1')).toBeNull();
 	expect(knownHome('missing')).toBeNull();

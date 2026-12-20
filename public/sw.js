@@ -1,5 +1,5 @@
-const CACHE = 'cad-shell-v4';
-const SHELL = ['/', '/index.html', '/manifest.webmanifest', '/icon.svg', '/geometry-worker.js'];
+const CACHE = 'cad-shell-v6';
+const SHELL = ['/', '/index.html', '/privacy', '/privacy/', '/privacy/index.html', '/terms', '/terms/', '/terms/index.html', '/manifest.webmanifest', '/icon.svg', '/geometry-worker.js'];
 
 self.addEventListener('install', (event) => {
 	event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(SHELL).catch(() => undefined)));
@@ -27,6 +27,12 @@ self.addEventListener('fetch', (event) => {
 				}
 				return response;
 			})
-			.catch(() => caches.match(event.request).then((cached) => cached || (event.request.mode === 'navigate' ? caches.match('/index.html') : undefined))),
+			.catch(() => caches.match(event.request).then((cached) => {
+				if (cached) return cached;
+				if (event.request.mode !== 'navigate') return undefined;
+				if (url.pathname === '/privacy' || url.pathname === '/privacy/' || url.pathname === '/privacy/index.html') return caches.match('/privacy/index.html');
+				if (url.pathname === '/terms' || url.pathname === '/terms/' || url.pathname === '/terms/index.html') return caches.match('/terms/index.html');
+				return caches.match('/index.html');
+			})),
 	);
 });

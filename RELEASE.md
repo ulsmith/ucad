@@ -1,5 +1,7 @@
-# Next
+# 0.0.10
 
+- Privacy Policy and Terms of Service
+- Save, open, and export parts on Google Drive
 - Add a pyramid solid where you can specify the amount of sides
 - Allow tube, cylinder, sphere and cone to have an oval cross section by specifying two radii (4 for a tube). Default to matched radii, with a checkbox to toggle oval and then a second radius input (or two for a tube).
 

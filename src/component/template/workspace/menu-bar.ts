@@ -107,6 +107,7 @@ class CadMenuBar extends CustomHTMLElement {
 		this.guest = false;
 		this.offline = false;
 		this.cloudReady = false;
+		this.driveReady = false;
 		this.assembly = false;
 		this.openPart = false;
 		this.menuFit = -1;
@@ -115,7 +116,7 @@ class CadMenuBar extends CustomHTMLElement {
 	}
 
 	static get observedProperties() {
-		return ['menu', 'recent', 'email', 'measuring', 'sketching', 'shown', 'guest', 'offline', 'cloudReady', 'assembly', 'openPart'];
+		return ['menu', 'recent', 'email', 'measuring', 'sketching', 'shown', 'guest', 'offline', 'cloudReady', 'driveReady', 'assembly', 'openPart'];
 	}
 
 	static template(this: CadMenuBar) {
@@ -263,8 +264,10 @@ class CadMenuBar extends CustomHTMLElement {
 					</span>
 				</cad-submenu>
 				<button type="button" @click=${() => this.act({ action: 'open-account' })}>Open</button>
+				${this.driveReady ? html`<button type="button" @click=${() => this.act({ action: 'open-drive' })}>Open from Google Drive</button>` : ''}
 				<button type="button" @click=${() => this.act({ action: 'save' })}>Save<span class="hint">(Ctrl+S)</span></button>
 				<button type="button" @click=${() => this.act({ action: 'save-as' })}>Save As<span class="hint">(Ctrl+Shift+S)</span></button>
+				${this.driveReady ? html`<button type="button" ?disabled=${!this.openPart && !this.assembly} @click=${() => this.act({ action: 'save-drive' })}>Save to Google Drive</button>` : ''}
 				<cad-submenu .label=${'Export'}>
 					<button type="button" @click=${() => this.act({ action: 'export', kind: 'stl' })}>STL</button>
 					<button type="button" @click=${() => this.act({ action: 'export', kind: 'step' })}>STEP</button>
@@ -272,6 +275,7 @@ class CadMenuBar extends CustomHTMLElement {
 			</cad-menu>` },
 			{ id: 'settings', view: html`<cad-menu data-slot="settings" class=${this.menu === 'settings' ? 'open' : ''} .label=${'Settings'} .open=${this.menu === 'settings'} @toggle=${() => this.toggle('settings')}>
 				<button type="button" @click=${() => this.act({ action: 'appearance' })}>Appearance</button>
+				<button type="button" @click=${() => this.act({ action: 'settings' })}>Storage</button>
 			</cad-menu>` },
 			{ id: 'edit', view: html`<cad-menu data-slot="edit" class=${this.menu === 'edit' ? 'open' : ''} .label=${'Edit'} .open=${this.menu === 'edit'} @toggle=${() => this.toggle('edit')}>
 				<button type="button" @click=${() => this.act({ action: 'undo' })}>Undo<span class="hint">(Ctrl+Z)</span></button>
@@ -548,6 +552,7 @@ function trashGlyph() {
 function placeGlyph(place?: string) {
 	if (place === 'cloud') return svg`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/></svg>`;
 	if (place === 'disk') return svg`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/><path d="M22 12H2"/><path d="M6 16h.01"/><path d="M10 16h.01"/></svg>`;
+	if (place === 'drive') return svg`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 4h8l5 8-5 8H8L3 12z"/><path d="M8 4 12 12 8 20"/><path d="M16 4 12 12l4 8"/></svg>`;
 	return svg`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M9 15h6"/><path d="M12 12v6"/></svg>`;
 }
 

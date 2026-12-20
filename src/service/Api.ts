@@ -8,7 +8,8 @@ function documentId(path: string): string {
 function computerDesk(path: string): DeskName | null {
 	const id = documentId(path);
 	if (!id) return null;
-	return knownHome(id) === 'computer' ? 'guest' : null;
+	const home = knownHome(id);
+	return home === 'computer' || home === 'drive' ? 'guest' : null;
 }
 
 export const API = String(import.meta.env.VITE_API_URL || '').trim();

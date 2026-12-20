@@ -6,7 +6,7 @@ let mode: DeskName = 'guest';
 let online = typeof navigator === 'undefined' ? true : navigator.onLine;
 let listener: ((online: boolean) => void) | null = null;
 
-export type FileHome = 'computer' | 'account';
+export type FileHome = 'computer' | 'account' | 'drive';
 
 const HOMES = 'cad-homes';
 let homes: Map<string, FileHome> | null = null;
@@ -18,7 +18,7 @@ function homeMap(): Map<string, FileHome> {
 		const parsed = JSON.parse(localStorage.getItem(HOMES) || '{}') as Record<string, unknown>;
 		if (parsed && typeof parsed === 'object') {
 			for (const [id, home] of Object.entries(parsed)) {
-				if (id && (home === 'computer' || home === 'account')) homes.set(id, home);
+				if (id && (home === 'computer' || home === 'account' || home === 'drive')) homes.set(id, home);
 			}
 		}
 	} catch {

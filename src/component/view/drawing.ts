@@ -2,7 +2,9 @@ import CustomHTMLElement from 'custom-web-component';
 import { html, svg } from 'lit-html';
 import { formatMeasure } from '@/kernel/measure';
 import { applyPoint, composePlacements } from '@/kernel/placementMath';
+import { beginDriveAccess, driveFolderFor, writeDriveBytes } from '@/service/drive';
 import { beginExport, finishExport } from '@/service/files';
+import { knownHome } from '@/service/mode';
 import { CadDocument } from '@/types/document';
 import { drawingOf, marksFromSvg, sheetDwg, sheetDxf, sheetPdf } from './sheetExport';
 import '../common/help';
@@ -123,7 +125,8 @@ class CadDrawing extends CustomHTMLElement {
 			dwg: { description: 'DWG', mime: 'image/vnd.dwg', extension: '.dwg' },
 		}[kind];
 		const id = String((this.document as CadDocument | null)?.id || '');
-		const pending = beginExport(id, `${base}${spec.extension}`, spec);
+		const drivePending = knownHome(id) === 'drive' ? beginDriveAccess() : null;
+		const pending = drivePending ? null : beginExport(id, `${base}${spec.extension}`, spec);
 		let data: BlobPart;
 		if (kind === 'svg') {
 			const clone = sheet.cloneNode(true) as SVGElement;
@@ -137,7 +140,13 @@ class CadDrawing extends CustomHTMLElement {
 			else if (kind === 'dxf') data = sheetDxf(drawing);
 			else data = new Uint8Array(sheetDwg(drawing));
 		}
-		await finishExport(`${base}${spec.extension}`, data, spec.mime, await pending);
+		if (drivePending) {
+			const access = await drivePending;
+			if (access === 'cancel') return;
+			await writeDriveBytes(driveFolderFor(id), `${base}${spec.extension}`, data, spec.mime);
+			return;
+		}
+		if (pending) await finishExport(`${base}${spec.extension}`, data, spec.mime, await pending);
 	}
 
 	close() {

@@ -12,6 +12,14 @@
         { "text": "Change folder picks a different folder on this computer." },
         { "text": "Use Documents puts it back in Documents." }
       ]
+    },
+    {
+      "title": "Google Drive folder",
+      "figure": "mark.svg",
+      "rule": "Save and Open on Google Drive start in My Drive until another folder is chosen. uCad can see the parts and folders it created there.",
+      "steps": [
+        { "text": "Change folder picks a different folder in My Drive." }
+      ]
     }
   ]
 }

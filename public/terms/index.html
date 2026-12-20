@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<meta name="theme-color" content="#17191d" />
+		<meta name="description" content="uCad terms of service. uCad is a CAD app that runs in your browser. Your parts stay on this computer." />
+		<title>Terms of service · uCad</title>
+		<script>
+			try {
+				if (localStorage.getItem('cad-theme') === 'light') document.documentElement.dataset.theme = 'light';
+			} catch (error) {
+				/* Storage can be blocked. The page stays dark. */
+			}
+		</script>
+		<link rel="icon" href="/icon.svg" />
+		<style>
+			:root {
+				color-scheme: dark;
+				--page: #17191d;
+				--panel: #1c1f24;
+				--text: #e7ebf0;
+				--muted: #9aa3ad;
+				--line: #2c3138;
+				--accent: #e0a15a;
+			}
+			:root[data-theme='light'] {
+				color-scheme: light;
+				--page: #f3f0ea;
+				--panel: #fbfaf7;
+				--text: #1d1a16;
+				--muted: #6d655c;
+				--line: #e4dcd0;
+				--accent: #9a5414;
+			}
+			html, body { margin: 0; background: var(--page); color: var(--text); font: 16px/1.5 "Segoe UI", sans-serif; }
+			main { box-sizing: border-box; width: min(720px, calc(100% - 32px)); margin: 32px auto 48px; padding: 24px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; }
+			h1 { margin: 0 0 8px; font-size: 28px; line-height: 1.2; }
+			h2 { margin: 28px 0 8px; font-size: 18px; }
+			p, li { color: var(--text); }
+			.muted { color: var(--muted); }
+			a { color: var(--accent); }
+			a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+			ul { padding-left: 1.2em; }
+			nav { display: flex; flex-wrap: wrap; gap: 16px; margin-bottom: 20px; }
+			nav a { display: inline-flex; align-items: center; min-height: 24px; }
+		</style>
+	</head>
+	<body>
+		<main>
+			<nav>
+				<a href="/">uCad</a>
+				<a href="/privacy">Privacy policy</a>
+			</nav>
+			<h1>Terms of service</h1>
+			<p class="muted">Last updated 20 December 2026</p>
+			<p>These terms cover your use of uCad, a CAD app that runs in your browser. By using uCad, you agree to them.</p>
+
+			<h2>The app</h2>
+			<p>uCad lets you sketch, build solids, and look at them in the 3D view. It is alpha software. Features can change, and the app can fail.</p>
+			<p>uCad runs on this computer. Your parts stay in this browser, in a folder you choose, or in your Google Drive if you use that option. This site does not offer a uCad account.</p>
+
+			<h2>Your files</h2>
+			<p>You keep ownership of the parts and files you create or open. You are responsible for keeping copies of work you care about.</p>
+
+			<h2>Google Drive</h2>
+			<p>If you connect Google Drive, uCad uses that access only to open, save, list, and export files you choose or that uCad creates. Google’s terms apply to your Google account and to Drive.</p>
+
+			<h2>Acceptable use</h2>
+			<p>Use uCad only in a lawful way. Do not try to break the site, interfere with other people’s use, or use uCad to harm others.</p>
+
+			<h2>No warranty</h2>
+			<p>uCad is provided as is. Ulsmith is not responsible for your use of this software, for the parts or files you make with it, or for any result of that use. The app may fail, and you use it at your own risk.</p>
+
+			<h2>Limitation of liability</h2>
+			<p>To the extent the law allows, Ulsmith is not liable for lost files, lost work, or other damages that come from using uCad.</p>
+
+			<h2>Changes</h2>
+			<p>These terms can change. The date at the top shows when they were last updated. Continued use of uCad after a change means you accept the updated terms.</p>
+
+			<h2>Contact</h2>
+			<p>Questions about these terms: <a href="mailto:info@ulsmith.net">info@ulsmith.net</a></p>
+		</main>
+	</body>
+</html>

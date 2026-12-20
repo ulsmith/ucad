@@ -3,6 +3,7 @@ import { html } from 'lit-html';
 import { API, api, apiBuffer, apiEvents, apiNetwork, apiText } from '@/service/Api';
 import { cachedUser, clearAccount, dropSyncedHistory, listParts, noteNetwork, readPart, rememberUser, removePart, salvageAccount, savePart, summaries } from '@/service/desk';
 import { cadFileName, canPickComputerDirectory, chooseComputerDirectory, computerPickFailure, diskChild, diskFolderOf, diskPathFor, documentForDiskPath, forgetDiskPath, knownDiskBytes, makeDiskFolder, moveDiskEntry, readDiskBytes, readDiskText, rememberDiskPath, removeDisk, removeDiskFolder, renameDiskEntry, requestCachedPermission, requestComputerPermission, scanComputer, useDocumentsDirectory, writeDiskText } from '@/service/disk';
+import { beginDriveAccess, documentForDriveFile, driveConfigured, driveFileFor, driveFolderFor, driveFolderName, driveFolderParent, ensureDriveHome, ensureDriveScripts, forgetDriveFile, knownDriveHome, makeDriveFolder, moveDriveEntry, pickDriveFile, pickDriveFolder, readDriveText, rememberDriveFile, removeDrive, removeDriveFolder, renameDriveEntry, scanDrive, writeDriveBytes, writeDriveText } from '@/service/drive';
 import { beginDiskSave, beginExport, dropExport, finishDiskSave, finishExport, pickCadFile, writeKnownFile, type ExportChoice, type ExportKind } from '@/service/files';
 import { loadDiskPart, localCall } from '@/service/localApi';
 import { apiConfigured, cloud, forgetHome, guestPerson, isDirty, isGuest, knownHome, markDirty, markSaved, networkError, onConnectivity, rememberHome, setMode, setOnline } from '@/service/mode';
@@ -180,6 +181,11 @@ class CadWorkspace extends CustomHTMLElement {
 		this.computerAccess = 'loading';
 		this.pickingFolder = false;
 		this.computerScan = 0;
+		this.driveFiles = [];
+		this.driveFolders = [];
+		this.driveRoot = '';
+		this.driveAccess = 'signed-out';
+		this.pickingDrive = false;
 		this.planeAsk = false;
 		this.closeAsk = '';
 		this.live = '';
@@ -274,7 +280,7 @@ class CadWorkspace extends CustomHTMLElement {
 	}
 
 	static get observedProperties() {
-		return ['document', 'documents', 'tabs', 'user', 'consent', 'error', 'status', 'tool', 'selection', 'face', 'faceStart', 'faceTriangle', 'revision', 'menu', 'selected', 'picked', 'clip', 'editId', 'moveId', 'placer', 'revealed', 'concealed', 'folded', 'ghosts', 'shownParts', 'partials', 'sketchId', 'sketching', 'drafts', 'measuring', 'measurePoints', 'measureText', 'sectionAt', 'sectionMin', 'sectionMax', 'sectionAxis', 'recent', 'chooser', 'fileAsk', 'panelSheet', 'inserting', 'naming', 'library', 'shelf', 'libraryPick', 'libraryFolder', 'libraryParent', 'libraryOpen', 'libraryMenu', 'libraryDraft', 'libraryMode', 'filePlace', 'fileIntent', 'computerFiles', 'computerFolders', 'computerRoot', 'computerKind', 'computerAccess', 'pickingFolder', 'planeAsk', 'closeAsk', 'live', 'constraint', 'leftPanels', 'rightPanels', 'hiddenPanels', 'leftWidth', 'rightWidth', 'panelHeights', 'toolOrder', 'toolUsage', 'toolFrequent', 'commsOpen', 'log', 'edgePick', 'edgeFeature', 'edgeMarks', 'light', 'parallel', 'drawing', 'people', 'partOwner', 'company', 'signing', 'offline', 'conflict', 'guideId', 'guidePage', 'guideStep', 'tour', 'working', 'workingLabel', 'narrow', 'drawer', 'compoundPick', 'compoundAnchor', 'welcome', 'welcomeStay'];
+		return ['document', 'documents', 'tabs', 'user', 'consent', 'error', 'status', 'tool', 'selection', 'face', 'faceStart', 'faceTriangle', 'revision', 'menu', 'selected', 'picked', 'clip', 'editId', 'moveId', 'placer', 'revealed', 'concealed', 'folded', 'ghosts', 'shownParts', 'partials', 'sketchId', 'sketching', 'drafts', 'measuring', 'measurePoints', 'measureText', 'sectionAt', 'sectionMin', 'sectionMax', 'sectionAxis', 'recent', 'chooser', 'fileAsk', 'panelSheet', 'inserting', 'naming', 'library', 'shelf', 'libraryPick', 'libraryFolder', 'libraryParent', 'libraryOpen', 'libraryMenu', 'libraryDraft', 'libraryMode', 'filePlace', 'fileIntent', 'computerFiles', 'computerFolders', 'computerRoot', 'computerKind', 'computerAccess', 'pickingFolder', 'driveFiles', 'driveFolders', 'driveRoot', 'driveAccess', 'pickingDrive', 'planeAsk', 'closeAsk', 'live', 'constraint', 'leftPanels', 'rightPanels', 'hiddenPanels', 'leftWidth', 'rightWidth', 'panelHeights', 'toolOrder', 'toolUsage', 'toolFrequent', 'commsOpen', 'log', 'edgePick', 'edgeFeature', 'edgeMarks', 'light', 'parallel', 'drawing', 'people', 'partOwner', 'company', 'signing', 'offline', 'conflict', 'guideId', 'guidePage', 'guideStep', 'tour', 'working', 'workingLabel', 'narrow', 'drawer', 'compoundPick', 'compoundAnchor', 'welcome', 'welcomeStay'];
 	}
 
 	static template(this: CadWorkspace) {
@@ -395,6 +401,9 @@ class CadWorkspace extends CustomHTMLElement {
 				.dialog.about dl { display: grid; grid-template-columns: auto 1fr; gap: 6px 16px; margin: 0; font-size: 13px; }
 				.dialog.about dt { color: var(--cad-muted); }
 				.dialog.about dd { margin: 0; }
+				.dialog.about a, .dialog.welcome a { color: var(--cad-accent); }
+				.dialog.about a { display: inline-flex; align-items: center; min-height: 24px; }
+				.dialog.about a:focus-visible, .dialog.welcome a:focus-visible { outline: 2px solid var(--cad-accent); outline-offset: 2px; }
 				.dialog.welcome { box-sizing: border-box; width: min(520px, calc(100% - 32px)); max-height: min(70vh, 560px); overflow: hidden; gap: 12px; }
 				.dialog.welcome header { font-size: 18px; }
 				.dialog.welcome .copy { overflow: auto; display: grid; gap: 8px; min-height: 0; }
@@ -411,7 +420,14 @@ class CadWorkspace extends CustomHTMLElement {
 				.dialog .setting .value { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
 				.dialog .setting .value small { color: var(--cad-muted); font-weight: 400; }
 				.dialog p.problem { margin: 0; color: var(--cad-error); }
+				.dialog .busy-mark { flex: none; width: 14px; height: 14px; border: 2px solid color-mix(in srgb, var(--cad-accent) 35%, var(--cad-border)); border-top-color: var(--cad-accent); border-radius: 50%; animation: cad-drive-spin 0.7s linear infinite; }
+				@keyframes cad-drive-spin { to { transform: rotate(360deg); } }
+				@media (prefers-reduced-motion: reduce) {
+					.dialog .busy-mark { animation: none; }
+				}
 				.browser-bar strong { font-size: 16px; }
+				.browser-title { display: flex; align-items: center; gap: 10px; min-width: 0; }
+				.browser-title .busy { display: flex; align-items: center; gap: 8px; min-width: 0; color: var(--cad-muted); font-size: 13px; font-weight: 400; }
 				.browser-tools { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
 				.dialog .save-row { display: flex; gap: 8px; align-items: center; justify-content: flex-end; }
 				.dialog .save-row input, .dialog .save-row button { box-sizing: border-box; height: 38px; }
@@ -444,7 +460,7 @@ class CadWorkspace extends CustomHTMLElement {
 				p.confirm button { background: var(--cad-hover); color: var(--cad-text); border: 1px solid var(--cad-border); border-radius: 4px; padding: 4px 8px; font: inherit; cursor: pointer; }
 				p.confirm button.quiet { background: transparent; }
 			</style>
-			<cad-menu-bar .menu=${this.menu} .recent=${this.recentEntries()} .email=${this.user?.email || ''} .guest=${!!this.user?.guest} .offline=${!!this.offline} .cloudReady=${apiConfigured()} .measuring=${this.measuring} .sketching=${!!this.sketching} .assembly=${this.isAssembly()} .openPart=${!!document && !this.isAssembly()} .shown=${this.panelsShown()} @menu=${(event: CustomEvent) => this.onMenu(event)} @action=${(event: CustomEvent) => this.onAction(event)}></cad-menu-bar>
+			<cad-menu-bar .menu=${this.menu} .recent=${this.recentEntries()} .email=${this.user?.email || ''} .guest=${!!this.user?.guest} .offline=${!!this.offline} .cloudReady=${apiConfigured()} .driveReady=${driveConfigured()} .measuring=${this.measuring} .sketching=${!!this.sketching} .assembly=${this.isAssembly()} .openPart=${!!document && !this.isAssembly()} .shown=${this.panelsShown()} @menu=${(event: CustomEvent) => this.onMenu(event)} @action=${(event: CustomEvent) => this.onAction(event)}></cad-menu-bar>
 			${this.conflict ? html`<div class="conflict"><p>This part changed on the account while you were away. Your copy is still on this computer.</p><button type="button" @click=${() => this.keepConflictedCopy()}>Save my copy</button><button type="button" @click=${() => this.loadAccountCopy()}>Load the account copy</button></div>` : ''}
 			<cad-document-tabs .tabs=${this.documentTabs()} .active=${document?.id || ''} @pick=${(event: CustomEvent) => this.openTab(event.detail.id)} @close=${(event: CustomEvent) => this.closeTab(event.detail.id)} @title=${(event: CustomEvent) => this.renameFile(event.detail.name, event.detail.id)} @order=${(event: CustomEvent) => this.orderTabs(event.detail.ids || [])}></cad-document-tabs>
 			<input class="computer" type="file" accept="application/json,.json,.cad.json,.stl,.step,.stp,model/stl" @change=${(event) => this.loadComputer(event)} />
@@ -713,6 +729,7 @@ class CadWorkspace extends CustomHTMLElement {
 	}
 
 	async openWorkspace() {
+		if (driveConfigured()) void ensureDriveScripts().catch(() => undefined);
 		void this.refreshComputer().catch(() => undefined);
 		await this.refreshDocuments();
 		const saved = readOpenTabs(this.user?.id || 'guest');
@@ -791,6 +808,7 @@ class CadWorkspace extends CustomHTMLElement {
 		if (!home) return null;
 		try {
 			if (home === 'computer') return await this.loadComputerPart(id);
+			if (home === 'drive') return await this.loadDrivePart(id);
 			const opened = await this.loadPart(id) as CadDocument;
 			return opened?.id === id ? opened : null;
 		} catch {
@@ -799,12 +817,16 @@ class CadWorkspace extends CustomHTMLElement {
 	}
 
 	/** The place already chosen for this part. Signing in does not move a disk part to the account. */
-	async ensureHome(id: string): Promise<'computer' | 'account' | null> {
+	async ensureHome(id: string): Promise<'computer' | 'account' | 'drive' | null> {
 		const marked = knownHome(id);
 		if (marked) return marked;
 		if (diskPathFor(id)) {
 			rememberHome(id, 'computer');
 			return 'computer';
+		}
+		if (driveFileFor(id)) {
+			rememberHome(id, 'drive');
+			return 'drive';
 		}
 		if ((await readPart('guest', id))?.document) {
 			rememberHome(id, 'computer');
@@ -827,6 +849,19 @@ class CadWorkspace extends CustomHTMLElement {
 		const path = diskPathFor(id);
 		if (!path) return null;
 		const opened = await this.openDisk(path);
+		return opened?.id === id ? opened : null;
+	}
+
+	async loadDrivePart(id: string): Promise<CadDocument | null> {
+		try {
+			const opened = await this.loadPart(id) as CadDocument;
+			if (opened?.id === id) return opened;
+		} catch {
+			/* The copy on this computer can be missing when the Drive file is still linked. */
+		}
+		const file = driveFileFor(id);
+		if (!file) return null;
+		const opened = await this.openDrive(file);
 		return opened?.id === id ? opened : null;
 	}
 
@@ -896,6 +931,12 @@ class CadWorkspace extends CustomHTMLElement {
 					this.adopt(opened);
 					return;
 				}
+				if (home === 'drive') {
+					const opened = await this.loadDrivePart(id);
+					if (!opened) throw new Error('That part could not be opened.');
+					this.adopt(opened);
+					return;
+				}
 				if (home !== 'account') throw new Error('That part could not be opened.');
 				this.adopt(await this.loadPart(id));
 			} catch (error) {
@@ -939,11 +980,15 @@ class CadWorkspace extends CustomHTMLElement {
 	}
 
 	/** Cloud or disk, from the part's own home. Signing in or out does not change it. */
-	tabMark(id: string): { place: 'cloud' | 'disk'; where: string; dirty: boolean } {
+	tabMark(id: string): { place: 'cloud' | 'disk' | 'drive'; where: string; dirty: boolean } {
 		const dirty = !!id && isDirty(id);
 		const home = knownHome(id);
 		const path = diskPathFor(id);
 		if (home === 'account') return { place: 'cloud', where: 'Cloud account', dirty };
+		if (home === 'drive' || driveFileFor(id)) {
+			if (!home && driveFileFor(id)) rememberHome(id, 'drive');
+			return { place: 'drive', where: this.driveWhere(driveFolderFor(id)), dirty };
+		}
 		if (home === 'computer' || path) {
 			if (!home && path) rememberHome(id, 'computer');
 			return { place: 'disk', where: path ? this.computerWhere(diskFolderOf(path)) : (this.computerRoot || 'This computer'), dirty };
@@ -1180,7 +1225,7 @@ class CadWorkspace extends CustomHTMLElement {
 			return;
 		}
 		this.importInsert = true;
-		if (this.user?.guest) {
+		if (this.user?.guest && !driveConfigured()) {
 			void this.pickComputer();
 			return;
 		}
@@ -1191,15 +1236,15 @@ class CadWorkspace extends CustomHTMLElement {
 		const document = this.document as CadDocument | null;
 		if (!document || !this.isAssembly(document)) return;
 		const assemblyHome = knownHome(document.id) || (this.user?.guest ? 'computer' : 'account');
-		const sourceHome = this.filePlace === 'account' && !this.user?.guest ? 'account' : 'computer';
+		const sourceHome = this.filePlace === 'account' && !this.user?.guest ? 'account' : this.filePlace === 'drive' ? 'drive' : 'computer';
 		if (assemblyHome !== sourceHome) {
-			this.error = assemblyHome === 'account' ? 'Copy this part to your account before inserting it.' : 'Copy this part to this computer before inserting it.';
+			this.error = assemblyHome === 'account' ? 'Copy this part to your account before inserting it.' : assemblyHome === 'drive' ? 'Copy this part to Google Drive before inserting it.' : 'Copy this part to this computer before inserting it.';
 			return;
 		}
 		this.chooser = false;
 		this.inserting = false;
 		try {
-			const source = this.diskFile(sourceId) ? (await this.openDisk(sourceId)).id : sourceId;
+			const source = this.driveFile(sourceId) ? (await this.openDrive(sourceId)).id : this.diskFile(sourceId) ? (await this.openDisk(sourceId)).id : sourceId;
 			const next = await api('/document/' + document.id + '/insert', { method: 'POST', body: { source, version: document.version } });
 			this.takeServer(document.id, next);
 			const instance = (next.instances || []).slice(-1)[0];
@@ -1289,9 +1334,15 @@ class CadWorkspace extends CustomHTMLElement {
 				const folder = listed?.folder || '';
 				if (folder) await this.fileApi('/document/' + created.id + '/folder', { method: 'POST', body: { folder } });
 			}
+			if (home === 'drive') {
+				const folder = driveFolderFor(assembly.id);
+				const text = await this.localPartText(created.id, created.name);
+				const file = await writeDriveText(folder, created.name, text);
+				rememberDriveFile(created.id, file, folder);
+			}
 			await this.refreshDocuments();
 			const before = (this.document?.instances || []).length;
-			this.filePlace = home === 'account' && !this.user?.guest ? 'account' : 'computer';
+			this.filePlace = home === 'account' && !this.user?.guest ? 'account' : home === 'drive' ? 'drive' : 'computer';
 			await this.insertPart(created.id);
 			if ((this.document?.instances || []).length > before) this.status = `Added ${fileName}. Open it in its own tab to model it.`;
 		} catch (error) {
@@ -1390,6 +1441,12 @@ class CadWorkspace extends CustomHTMLElement {
 			const part = await localCall('/document/' + sourceId + '?mesh=0', {}, 'guest');
 			const name = String(part?.name || 'Part');
 			const text = JSON.stringify({ cad: 1, name, document: { ...part, name } }, null, 2);
+			if (knownHome(sourceId) === 'drive' || driveFileFor(sourceId)) {
+				const file = driveFileFor(sourceId);
+				if (!file) return;
+				await writeDriveText(driveFolderFor(sourceId), name, text, file);
+				return;
+			}
 			if (await writeKnownFile(sourceId, text)) return;
 			let path = diskPathFor(sourceId);
 			if (!path || this.computerAccess !== 'ready') return;
@@ -1415,7 +1472,7 @@ class CadWorkspace extends CustomHTMLElement {
 	}
 
 	/** Recent rows with the modified time, and the file size when this computer has the file. */
-	recentEntries(): { id: string; name: string; detail: string; place: 'cloud' | 'disk'; where: string; disabled: boolean }[] {
+	recentEntries(): { id: string; name: string; detail: string; place: 'cloud' | 'disk' | 'drive'; where: string; disabled: boolean }[] {
 		const meta = new Map<string, { updated?: string; bytes?: number }>();
 		const note = (id: string, updated?: string, bytes?: number) => {
 			if (!id) return;
@@ -1463,8 +1520,12 @@ class CadWorkspace extends CustomHTMLElement {
 		else if (detail.action === 'open') void this.openTab(detail.id);
 		else if (detail.action === 'forget-recent') this.recent = forgetRecent(detail.id);
 		else if (detail.action === 'open-account' || detail.action === 'open-computer') this.beginOpen();
+		else if (detail.action === 'open-drive') void this.showDriveFiles('open');
 		else if (detail.action === 'save') void this.saveFile();
 		else if (detail.action === 'save-as' || detail.action === 'save-computer') this.beginSaveAs();
+		else if (detail.action === 'save-drive') {
+			if (this.document) void this.showDriveFiles('save-as');
+		}
 		else if (detail.action === 'configurations') this.panelSheet = 'configurations';
 		else if (detail.action === 'settings') this.openSettings();
 		else if (detail.action === 'appearance') this.openAppearance();
@@ -2816,6 +2877,7 @@ class CadWorkspace extends CustomHTMLElement {
 						<dt>Stage</dt><dd>Alpha</dd>
 						<dt>Version</dt><dd>${import.meta.env.VITE_APP_VERSION || ''}</dd>
 					</dl>
+					<p><a href="/privacy">Privacy policy</a> · <a href="/terms">Terms of service</a></p>
 					<div class="actions"><button type="button" @click=${close}>Close</button></div>
 				</div>
 			</div>`;
@@ -2834,6 +2896,7 @@ class CadWorkspace extends CustomHTMLElement {
 						<p>File, New, Part starts an empty part. Sketch draws on a face. Extrude and the other solid commands build from that sketch. The toolbar under the menus has the same commands. Drag in the view to turn the model. The Orientation cube looks straight at a face, and Properties shows the sizes of what you select.</p>
 						<h2>Where help lives</h2>
 						<p>View, Help opens the Help panel. It walks through each command, and you can search it. A question mark beside a control explains that control. The line along the bottom says what Cad just did, and How when a command needs a closer look.</p>
+						<p>Read the <a href="/privacy">privacy policy</a> and <a href="/terms">terms of service</a>.</p>
 					</div>
 					<label class="keep">
 						<input type="checkbox" .checked=${!!this.welcomeStay} @change=${(event: Event) => this.keepWelcome((event.target as HTMLInputElement).checked)} />
@@ -2926,6 +2989,8 @@ class CadWorkspace extends CustomHTMLElement {
 		const home = disk ? this.computerRoot : 'Documents';
 		const documents = String(this.computerDocuments || '');
 		const storageHelp = 'Save and Open on this computer start in this folder. From the file window you can move up to a parent folder, or open a folder inside it. The path along the top shows where you are. Cloud account is used when you are signed in and choose Cloud account.';
+		const driveHome = knownDriveHome() || (driveConfigured() ? { id: 'root', name: 'My Drive' } : null);
+		const driveHelp = 'Save and Open on Google Drive start in this folder. uCad can see the parts and folders it created there. Choose another folder to change where new files go.';
 		return html`
 			<div class="sheet front" @click=${(event: Event) => { if (event.target === event.currentTarget) close(); }}>
 				<div class="dialog settings" role="dialog" aria-label="Storage settings">
@@ -2943,6 +3008,16 @@ class CadWorkspace extends CustomHTMLElement {
 						${disk && this.computerAccess === 'denied' ? html`<p>${home} is closed to Cad. Choose it again.</p>` : ''}
 						${!disk ? html`<p>This computer's folders are available when Cad is open on that computer.</p>` : ''}
 					</section>
+					${driveConfigured() ? html`
+					<section>
+						<h3>Google Drive folder<cad-help .subject=${'Google Drive folder'} .text=${driveHelp}></cad-help></h3>
+						<div class="setting">
+							<span class="value">${driveHome?.name || 'No folder chosen'} <small>Google Drive</small></span>
+							<div class="actions">
+								<button type="button" ?disabled=${!!this.pickingDrive} @click=${() => { void this.chooseDriveFolder(); }}>${this.pickingDrive ? 'Waiting for Google Drive…' : 'Change folder'}</button>
+							</div>
+						</div>
+					</section>` : ''}
 					${this.error ? html`<p class="problem" role="alert">${this.error}</p>` : ''}
 					<div class="actions"><button type="button" @click=${close}>Close</button></div>
 				</div>
@@ -5308,9 +5383,10 @@ class CadWorkspace extends CustomHTMLElement {
 		return libraryFolders(source || []);
 	}
 
-	partHome(id: string): 'computer' | 'account' {
+	partHome(id: string): 'computer' | 'account' | 'drive' {
 		const marked = knownHome(id);
 		if (marked) return marked;
+		if (driveFileFor(id) || (this.driveFiles || []).some((part: { id: string }) => part.id === id)) return 'drive';
 		if ((this.computerFiles || []).some((part: { id: string }) => part.id === id)) return 'computer';
 		return 'account';
 	}
@@ -5320,6 +5396,7 @@ class CadWorkspace extends CustomHTMLElement {
 		const title = ask === 'save-as' ? 'Save as' : ask === 'insert' ? 'Insert part' : 'Open';
 		const local = ask === 'save-as' ? 'Save on this computer' : 'Local file';
 		const cloud = ask === 'save-as' ? 'Save to cloud account' : 'Cloud file';
+		const drive = ask === 'save-as' ? 'Save to Google Drive' : 'Google Drive';
 		const close = () => {
 			this.fileAsk = '';
 			this.inserting = false;
@@ -5332,7 +5409,8 @@ class CadWorkspace extends CustomHTMLElement {
 					<p>${ask === 'save-as' ? 'Choose where the copy goes.' : 'Choose where to open the file from.'}</p>
 					<div class="choices">
 						<button type="button" @click=${() => this.chooseFileSource('local')}>${local}</button>
-						${apiConfigured() ? html`<button type="button" @click=${() => this.chooseFileSource('cloud')}>${cloud}</button>` : ''}
+						${driveConfigured() ? html`<button type="button" @click=${() => this.chooseFileSource('drive')}>${drive}</button>` : ''}
+						${apiConfigured() && !this.user?.guest ? html`<button type="button" @click=${() => this.chooseFileSource('cloud')}>${cloud}</button>` : ''}
 					</div>
 					<div class="actions"><button type="button" @click=${close}>Close</button></div>
 				</div>
@@ -5355,26 +5433,33 @@ class CadWorkspace extends CustomHTMLElement {
 		const title = this.inserting ? 'Insert part' : saving ? 'Save as' : 'Open';
 		const folderSelected = directories.some((folder) => folder.id === this.libraryPick);
 		const crumbs = this.browserCrumbs();
-		const canMakeFolder = !this.user?.guest && cloud();
+		const canMakeFolder = this.filePlace === 'drive' || (!this.user?.guest && cloud());
 		const actionLabel = folderSelected || !saving ? 'Open' : 'Save';
-		const actionDisabled = folderSelected ? false : saving ? !!this.user?.guest : !picked;
+		const driveBusy = this.filePlace === 'drive' && !!this.working;
+		const actionDisabled = driveBusy || (folderSelected ? false : saving ? (this.filePlace !== 'drive' && !!this.user?.guest) : !picked);
 		return html`
 			<div class="sheet" @click=${(event: Event) => { if (event.target === event.currentTarget) { this.chooser = false; this.inserting = false; } }}>
 				<div class="dialog library" role="dialog" aria-label=${title} @click=${(event: Event) => event.stopPropagation()} @contextmenu=${(event: MouseEvent) => { event.preventDefault(); if ((event.target as HTMLElement).closest?.('.files')) return; this.openLibraryMenu(event, 'place', ''); }}>
 					<div class="browser-bar">
-						<strong>${title}</strong>
+						<div class="browser-title">
+							<strong>${title}</strong>
+							${driveBusy ? html`<span class="busy" role="status"><span class="busy-mark" aria-hidden="true"></span>${this.workingLabel || 'Working…'}</span>` : ''}
+						</div>
 						<div class="browser-tools">
-							${canMakeFolder ? html`<button class="quiet" type="button" @click=${() => { this.libraryFolder = ''; this.startLibrary('folder'); }}>New folder</button>` : ''}
+							${canMakeFolder ? html`<button class="quiet" type="button" ?disabled=${driveBusy} @click=${() => { this.libraryFolder = ''; this.startLibrary('folder'); }}>New folder</button>` : ''}
+							${this.filePlace === 'drive' && !saving ? html`<button class="quiet" type="button" @click=${() => { void this.pickDriveOpen(); }}>Choose file</button>` : ''}
 						</div>
 					</div>
 					<div class="location">
 						<button class="up" type="button" ?disabled=${!shelf} @click=${() => this.upDirectory()}>Up</button>
-						<div class="crumbs" @pointerenter=${(event: PointerEvent) => showTip(event.currentTarget as HTMLElement, 'Cloud account')} @pointerleave=${() => hideTip()}>
+						<div class="crumbs" @pointerenter=${(event: PointerEvent) => showTip(event.currentTarget as HTMLElement, this.filePlace === 'drive' ? (this.driveRoot || 'Google Drive') : this.filePlace === 'computer' ? (this.computerRoot || 'This computer') : 'Cloud account')} @pointerleave=${() => hideTip()}>
 							${crumbs.map((crumb, index) => html`${index ? html`<span class="sep">›</span>` : ''}<button type="button" class=${crumb.id === shelf ? 'on' : ''} @click=${() => this.browseLibrary(crumb.id)}>${crumb.name}</button>`)}
 						</div>
 					</div>
 					${this.error ? html`<p class="problem" role="alert">${this.error}</p>` : ''}
-					${mode === 'delete' && picked ? html`<p class="confirm">Delete ${picked.name}? This removes it from your account. <button type="button" @click=${() => { void this.deleteLibrary(); }}>Delete</button><button class="quiet" type="button" @click=${() => { this.libraryMode = ''; }}>Cancel</button></p>` : ''}
+					${mode === 'delete' && picked ? html`<p class="confirm">Delete ${picked.name}? This removes it from ${this.filePlace === 'drive' ? 'Google Drive' : this.filePlace === 'computer' ? 'this computer' : 'your account'}. <button type="button" @click=${() => { void this.deleteLibrary(); }}>Delete</button><button class="quiet" type="button" @click=${() => { this.libraryMode = ''; }}>Cancel</button></p>` : ''}
+					${this.filePlace === 'drive' && this.driveAccess !== 'ready' ? html`<p class="confirm">Sign in to Google Drive to see this folder. <button type="button" @click=${() => { void this.allowDrive(); }}>Sign in</button></p>` : ''}
+					${this.filePlace === 'drive' && saving ? html`<p class="confirm">Saving in ${this.driveRoot || 'My Drive'}. <button type="button" ?disabled=${driveBusy} @click=${() => { void this.chooseDriveFolder(); }}>Choose folder</button></p>` : ''}
 					${mode === 'delete-folder' && folderTarget ? html`<p class="confirm">Delete ${folderTarget.name}? Parts in it go back to the folder above.${nested ? ' Folders inside it move up.' : ''} <button type="button" @click=${() => { void this.deleteShelf(); }}>Delete folder</button><button class="quiet" type="button" @click=${() => { this.libraryMode = ''; }}>Cancel</button></p>` : ''}
 					${mode === 'replace' ? html`<p class="confirm">${cadFileName(String(this.saveAsName || ''))} is already in this folder. Replace it? <button type="button" @click=${() => { this.libraryMode = ''; void this.saveHere(true); }}>Replace</button><button class="quiet" type="button" @click=${() => { this.libraryMode = ''; }}>Cancel</button></p>` : ''}
 					<div class="browser cloud">
@@ -5409,18 +5494,31 @@ class CadWorkspace extends CustomHTMLElement {
 
 	browserFolders(): { id: string; name: string; parent?: string }[] {
 		const shelf = String(this.shelf || '');
-		const source = this.filePlace === 'account' ? (this.user?.guest ? [] : (this.library || [])) : (this.computerFolders || []);
+		const source = this.filePlace === 'account' ? (this.user?.guest ? [] : (this.library || [])) : this.filePlace === 'drive' ? (this.driveFolders || []) : (this.computerFolders || []);
 		return source.filter((folder: { parent?: string }) => (folder.parent || '') === shelf);
 	}
 
 	browserFiles(): { id: string; name: string; folder?: string; updated?: string; kind?: string; shared?: boolean }[] {
 		const shelf = String(this.shelf || '');
-		const source = this.filePlace === 'account' ? (this.user?.guest ? [] : (this.documents || [])) : (this.computerFiles || []);
+		const source = this.filePlace === 'account' ? (this.user?.guest ? [] : (this.documents || [])) : this.filePlace === 'drive' ? (this.driveFiles || []) : (this.computerFiles || []);
 		return source.filter((item: { folder?: string }) => (item.folder || '') === shelf);
 	}
 
 	browserCrumbs(): { id: string; name: string }[] {
 		const shelf = String(this.shelf || '');
+		if (this.filePlace === 'drive') {
+			const chain: { id: string; name: string }[] = [];
+			let cursor = shelf;
+			const seen = new Set<string>();
+			while (cursor && !seen.has(cursor)) {
+				seen.add(cursor);
+				const name = driveFolderName(cursor);
+				if (!name) break;
+				chain.unshift({ id: cursor, name });
+				cursor = driveFolderParent(cursor);
+			}
+			return [{ id: '', name: this.driveRoot || 'Google Drive' }, ...chain];
+		}
 		if (this.filePlace === 'account') {
 			const chain: { id: string; name: string }[] = [];
 			let cursor = shelf;
@@ -5473,6 +5571,8 @@ class CadWorkspace extends CustomHTMLElement {
 	}
 
 	browserActivate() {
+
+		if (this.filePlace === 'drive' && this.working) return;
 		const folder = this.browserFolders().find((item) => item.id === this.libraryPick);
 		if (folder) {
 			this.browseLibrary(folder.id);
@@ -5481,6 +5581,10 @@ class CadWorkspace extends CustomHTMLElement {
 		if (this.fileIntent === 'save' || this.fileIntent === 'save-as') {
 			if (this.filePlace === 'computer' && this.computerAccess === 'prompt') {
 				void this.allowComputerFolder().then(() => { if (this.computerAccess === 'ready') return this.saveHere(); });
+				return;
+			}
+			if (this.filePlace === 'drive' && this.driveAccess !== 'ready') {
+				void this.allowDrive().then(() => { if (this.driveAccess === 'ready') return this.saveHere(); });
 				return;
 			}
 			void this.saveHere();
@@ -5495,6 +5599,11 @@ class CadWorkspace extends CustomHTMLElement {
 			if (!shelf) return;
 			const folder = (this.library || []).find((item: { id: string; parent?: string }) => item.id === shelf);
 			this.browseLibrary(folder?.parent || '');
+			return;
+		}
+		if (this.filePlace === 'drive') {
+			if (!shelf) return;
+			this.browseLibrary(driveFolderParent(shelf));
 			return;
 		}
 		if (this.computerAbsolute) {
@@ -5529,8 +5638,8 @@ class CadWorkspace extends CustomHTMLElement {
 	}
 
 	/** The folder Open and Save return to. An empty value means the default path. */
-	rememberFolder(place: 'computer' | 'account', folder: string) {
-		localStorage.setItem(place === 'account' ? 'cad-account-dir' : 'cad-computer-dir', folder);
+	rememberFolder(place: 'computer' | 'account' | 'drive', folder: string) {
+		localStorage.setItem(place === 'account' ? 'cad-account-dir' : place === 'drive' ? 'cad-drive-dir' : 'cad-computer-dir', folder);
 	}
 
 	browseLibrary(id: string) {
@@ -5539,8 +5648,9 @@ class CadWorkspace extends CustomHTMLElement {
 		this.libraryFolder = '';
 		this.libraryMode = '';
 		this.libraryMenu = null;
-		this.rememberFolder(this.filePlace === 'account' ? 'account' : 'computer', id);
-		if (this.filePlace !== 'account') void this.refreshComputer().catch((error) => { this.error = (error as Error).message; });
+		this.rememberFolder(this.filePlace === 'account' ? 'account' : this.filePlace === 'drive' ? 'drive' : 'computer', id);
+		if (this.filePlace === 'drive') void this.refreshDrive().catch((error) => { this.error = (error as Error).message; });
+		else if (this.filePlace !== 'account') void this.refreshComputer().catch((error) => { this.error = (error as Error).message; });
 	}
 
 	openLibraryMenu(event: MouseEvent, kind: 'part' | 'folder' | 'place', id: string) {
@@ -5563,17 +5673,17 @@ class CadWorkspace extends CustomHTMLElement {
 	libraryMenuItems(): ContextItem[] {
 		const menu = this.libraryMenu as { kind?: string; id?: string } | null;
 		if (!menu) return [];
-		if (menu.kind === 'place') return (this.filePlace === 'account' && !cloud()) || (this.filePlace === 'computer' && this.computerAccess !== 'ready') ? [] : [{ id: 'new-folder', label: 'New folder' }];
+		if (menu.kind === 'place') return (this.filePlace === 'account' && !cloud()) || (this.filePlace === 'computer' && this.computerAccess !== 'ready') || (this.filePlace === 'drive' && this.driveAccess !== 'ready') ? [] : [{ id: 'new-folder', label: 'New folder' }];
 		if (menu.kind === 'folder') return [
 			{ id: 'open-folder', label: 'Open' },
 			{ id: 'new-folder', label: 'New folder' },
 			{ id: 'rename-folder', label: 'Rename' },
 			{ id: 'delete-folder', label: 'Delete' },
 		];
-		const part = (this.filePlace === 'account' && !this.user?.guest ? this.documents : this.computerFiles || []).find((item: { id: string; folder?: string }) => item.id === menu.id);
+		const part = (this.filePlace === 'account' && !this.user?.guest ? this.documents : this.filePlace === 'drive' ? this.driveFiles || [] : this.computerFiles || []).find((item: { id: string; folder?: string }) => item.id === menu.id);
 		const folders = this.browserFolders();
 		const moves: ContextItem[] = [
-			{ id: 'move:none', label: this.filePlace === 'account' ? 'Cloud account' : 'Home', disabled: !part?.folder },
+			{ id: 'move:none', label: this.filePlace === 'account' ? 'Cloud account' : this.filePlace === 'drive' ? 'Google Drive' : 'Home', disabled: !part?.folder },
 			...folders.map((folder) => ({ id: `move:${folder.id}`, label: folder.name, disabled: folder.id === part?.folder })),
 		].filter((item) => !item.disabled);
 		return [
@@ -5619,6 +5729,10 @@ class CadWorkspace extends CustomHTMLElement {
 		return (this.computerFiles || []).some((file: { id: string }) => file.id === id);
 	}
 
+	driveFile(id: string) {
+		return (this.driveFiles || []).some((file: { id: string }) => file.id === id);
+	}
+
 	openLibrary(id: string) {
 		if (this.fileIntent === 'save' || this.fileIntent === 'save-as') {
 			this.libraryPick = id;
@@ -5627,6 +5741,14 @@ class CadWorkspace extends CustomHTMLElement {
 		this.rememberOpened(id);
 		if (this.inserting) {
 			void this.insertPart(id);
+			return;
+		}
+		if (this.driveFile(id) || this.filePlace === 'drive') {
+			this.chooser = false;
+			void this.trackFile('Opening…', async () => {
+				const created = await this.openDrive(id);
+				this.adopt(created);
+			}).catch((error) => { this.error = (error as Error).message; });
 			return;
 		}
 		if (this.diskFile(id)) {
@@ -5648,6 +5770,11 @@ class CadWorkspace extends CustomHTMLElement {
 			this.rememberFolder('account', part?.folder || String(this.shelf || ''));
 			return;
 		}
+		if (this.filePlace === 'drive') {
+			const part = (this.driveFiles || []).find((item: { id: string; folder?: string }) => item.id === id);
+			this.rememberFolder('drive', part?.folder || String(this.shelf || ''));
+			return;
+		}
 		this.rememberFolder('computer', this.diskFile(id) ? diskFolderOf(id) : String(this.shelf || ''));
 	}
 
@@ -5656,6 +5783,66 @@ class CadWorkspace extends CustomHTMLElement {
 		rememberHome(created.id, 'computer');
 		rememberDiskPath(created.id, path);
 		return created;
+	}
+
+	async refreshDrive() {
+		const started = !this.working;
+		if (started) this.markWorking('Loading Google Drive…');
+		try {
+			const home = ensureDriveHome();
+			this.driveRoot = home.name;
+			const listed = await scanDrive(String(this.shelf || ''));
+
+			if (!listed) return;
+			this.driveAccess = listed.access;
+			this.driveFiles = listed.access === 'ready' ? listed.files : [];
+			this.driveFolders = listed.access === 'ready' ? listed.folders : [];
+		} finally {
+			if (started) this.clearWorking();
+		}
+	}
+
+	async openDrive(fileId: string) {
+		const created = await loadDiskPart(JSON.parse(await readDriveText(fileId)));
+		const listed = (this.driveFiles || []).find((item: { id: string; folder?: string }) => item.id === fileId);
+		rememberHome(created.id, 'drive');
+		rememberDriveFile(created.id, fileId, listed?.folder || String(this.shelf || ''));
+		return created;
+	}
+
+	async chooseDriveFolder() {
+		this.error = '';
+		this.pickingDrive = true;
+		try {
+			const access = await beginDriveAccess();
+			if (access === 'cancel') return;
+			const picked = await pickDriveFolder();
+			if (picked === 'cancel') return;
+			localStorage.setItem('cad-drive-dir', '');
+			if (this.filePlace === 'drive') this.shelf = '';
+			await this.refreshDrive();
+		} catch (error) {
+			this.error = (error as Error).message;
+		} finally {
+			this.pickingDrive = false;
+		}
+	}
+
+	async allowDrive() {
+		this.error = '';
+		try {
+			const access = await beginDriveAccess();
+			if (access === 'cancel') return;
+			await this.refreshDrive();
+		} catch (error) {
+			this.error = (error as Error).message;
+		}
+	}
+
+	driveWhere(folder = ''): string {
+		const home = this.driveRoot || knownDriveHome()?.name || 'Google Drive';
+		const name = folder ? driveFolderName(folder) : '';
+		return name ? `${home} / ${name}` : home;
 	}
 
 	async chooseComputerFolder() {
@@ -5698,12 +5885,12 @@ class CadWorkspace extends CustomHTMLElement {
 	startLibrary(mode: string) {
 		this.libraryMenu = null;
 		if (mode === 'rename') {
-			const listed = this.filePlace === 'account' && !this.user?.guest ? this.documents : this.filePlace === 'all' ? [...(this.computerFiles || []), ...(this.documents || [])] : this.computerFiles;
+			const listed = this.filePlace === 'account' && !this.user?.guest ? this.documents : this.filePlace === 'drive' ? this.driveFiles : this.filePlace === 'all' ? [...(this.computerFiles || []), ...(this.documents || [])] : this.computerFiles;
 			const item = (listed || []).find((part: { id: string; name: string }) => part.id === this.libraryPick);
 			if (!item) return;
 			this.libraryDraft = item.name;
 		} else if (mode === 'rename-folder') {
-			const folders = this.filePlace === 'account' && !this.user?.guest ? this.library : this.computerFolders;
+			const folders = this.filePlace === 'account' && !this.user?.guest ? this.library : this.filePlace === 'drive' ? this.driveFolders : this.computerFolders;
 			const folder = (folders || []).find((item: { id: string; name: string }) => item.id === (this.libraryFolder || this.shelf));
 			if (!folder) return;
 			this.libraryFolder = folder.id;
@@ -5716,6 +5903,8 @@ class CadWorkspace extends CustomHTMLElement {
 	}
 
 	async commitLibrary() {
+
+		if (this.filePlace === 'drive' && this.working) return;
 		const name = String(this.libraryDraft || '').trim();
 		const mode = String(this.libraryMode || '');
 		try {
@@ -5726,6 +5915,13 @@ class CadWorkspace extends CustomHTMLElement {
 					await this.refreshComputer();
 					this.libraryFolder = created;
 					this.revealLibrary(created);
+				} else if (this.filePlace === 'drive') {
+					await this.trackFile('Creating folder…', async () => {
+						const created = await makeDriveFolder(parent, name || 'Folder');
+						await this.refreshDrive();
+						this.libraryFolder = created;
+						this.revealLibrary(created);
+					});
 				} else {
 					const created = await this.fileApi('/library', { method: 'POST', body: { name: name || 'Folder', ...(parent ? { parent } : {}) } });
 					await this.refreshOpenPlace();
@@ -5739,6 +5935,10 @@ class CadWorkspace extends CustomHTMLElement {
 					if (this.shelf === id) this.shelf = renamed;
 					this.libraryFolder = renamed;
 					await this.refreshComputer();
+				} else if (this.filePlace === 'drive') {
+					await renameDriveEntry(id, name || 'Folder', false);
+					this.libraryFolder = id;
+					await this.refreshDrive();
 				} else {
 					await this.fileApi('/library/' + id, { method: 'PATCH', body: { name: name || 'Folder' } });
 					await this.refreshOpenPlace();
@@ -5762,6 +5962,10 @@ class CadWorkspace extends CustomHTMLElement {
 	}
 
 	async refreshOpenPlace() {
+		if (this.filePlace === 'drive') {
+			await this.refreshDrive();
+			return;
+		}
 		if (this.filePlace !== 'computer' && !this.user?.guest) await this.refreshDocuments();
 		if (this.filePlace !== 'account') await this.refreshComputer();
 	}
@@ -5791,6 +5995,48 @@ class CadWorkspace extends CustomHTMLElement {
 		const next = place || (intent === 'open' || home !== 'account' ? 'computer' : 'account');
 		this.afterGrant(next === 'computer' ? this.homeFolderGrant() : null);
 		return this.showFiles(intent);
+	}
+
+	async showDriveFiles(intent: 'open' | 'save' | 'save-as') {
+		if (intent !== 'open') this.inserting = false;
+		this.fileIntent = intent;
+		this.naming = false;
+		this.error = '';
+		this.libraryMode = '';
+		this.libraryMenu = null;
+		this.libraryPick = '';
+		this.libraryFolder = '';
+		this.filePlace = 'drive';
+		this.shelf = localStorage.getItem('cad-drive-dir') || '';
+		if ((intent === 'save' || intent === 'save-as') && this.document) this.saveAsName = intent === 'save-as' ? `${this.document.name} copy` : this.document.name;
+		this.chooser = true;
+		try {
+			const access = await beginDriveAccess();
+			if (access === 'cancel') {
+				this.chooser = false;
+				return;
+			}
+			ensureDriveHome();
+			await this.refreshDrive();
+		} catch (error) {
+			this.error = (error as Error).message;
+		}
+	}
+
+	async pickDriveOpen() {
+		try {
+			const access = await beginDriveAccess();
+			if (access === 'cancel') return;
+			const picked = await pickDriveFile();
+			if (picked === 'cancel') return;
+			this.chooser = false;
+			await this.trackFile('Opening…', async () => {
+				const created = await this.openDrive(picked.id);
+				this.adopt(created);
+			});
+		} catch (error) {
+			this.error = (error as Error).message;
+		}
 	}
 
 	async showFiles(intent: 'open' | 'save' | 'save-as') {
@@ -5825,6 +6071,13 @@ class CadWorkspace extends CustomHTMLElement {
 			await this.refreshComputer();
 			return;
 		}
+		if (this.driveFile(id) || this.filePlace === 'drive') {
+			await renameDriveEntry(id, name, true);
+			const linked = documentForDriveFile(id);
+			if (linked) this.renameFile(name, linked, { disk: false });
+			await this.refreshDrive();
+			return;
+		}
 		this.renameFile(name, id, { disk: false });
 		if (this.document?.id !== id && knownHome(id) === 'account') {
 			const current = await this.fileApi('/document/' + id + '?mesh=0');
@@ -5835,10 +6088,24 @@ class CadWorkspace extends CustomHTMLElement {
 
 	async duplicateLibrary() {
 		const id = String(this.libraryPick || '');
-		const listed = this.filePlace === 'account' && !this.user?.guest ? this.documents : this.filePlace === 'all' ? [...(this.computerFiles || []), ...(this.documents || [])] : this.computerFiles;
+		const listed = this.filePlace === 'account' && !this.user?.guest ? this.documents : this.filePlace === 'drive' ? this.driveFiles : this.filePlace === 'all' ? [...(this.computerFiles || []), ...(this.documents || [])] : this.computerFiles;
 		const item = (listed || []).find((part: { id: string; name: string; folder?: string }) => part.id === id);
 		if (!item) return;
 		try {
+			if (this.driveFile(id) || this.filePlace === 'drive') {
+				const parsed = JSON.parse(await readDriveText(id)) as { name?: string; document?: { id?: string; name?: string } };
+				const copyName = `${item.name} copy`;
+				if (parsed.document) {
+					parsed.document.id = crypto.randomUUID();
+					parsed.document.name = copyName;
+				}
+				parsed.name = copyName;
+				const file = await writeDriveText(item.folder || '', copyName, JSON.stringify(parsed, null, 2));
+				await this.refreshDrive();
+				this.libraryPick = file;
+				this.status = `Duplicated ${copyName}`;
+				return;
+			}
 			if (this.diskFile(id)) {
 				const parsed = JSON.parse(await readDiskText(id)) as { name?: string; document?: { id?: string; name?: string } };
 				const copyName = `${item.name} copy`;
@@ -5888,6 +6155,19 @@ class CadWorkspace extends CustomHTMLElement {
 				this.status = 'Deleted the part from this computer';
 				return;
 			}
+			if (this.driveFile(id) || this.filePlace === 'drive') {
+				await removeDrive(id);
+				const linked = documentForDriveFile(id);
+				if (linked) {
+					forgetDriveFile(linked);
+					await this.closeLinked([linked]);
+				}
+				this.libraryMode = '';
+				this.libraryPick = '';
+				await this.refreshDrive();
+				this.status = 'Deleted the part from Google Drive';
+				return;
+			}
 			const computer = this.partHome(id) !== 'account' || !!this.user?.guest;
 			await this.fileApi('/document/' + id, { method: 'DELETE' });
 			forgetHome(id);
@@ -5909,6 +6189,9 @@ class CadWorkspace extends CustomHTMLElement {
 			if (this.filePlace === 'computer') {
 				await this.closeLinked(await removeDiskFolder(id));
 				if (this.shelf === id || String(this.shelf || '').startsWith(`${id}/`)) this.shelf = parent;
+			} else if (this.filePlace === 'drive') {
+				await this.closeLinked(await removeDriveFolder(id));
+				if (this.shelf === id) this.shelf = parent;
 			} else {
 				await this.fileApi('/library/' + id, { method: 'DELETE' });
 				if (this.shelf === id) this.shelf = parent;
@@ -5929,6 +6212,13 @@ class CadWorkspace extends CustomHTMLElement {
 				const moved = await moveDiskEntry(id, folder === 'none' ? '' : folder);
 				this.libraryPick = moved;
 				await this.refreshComputer();
+				return;
+			}
+			if (this.driveFile(id) || this.filePlace === 'drive') {
+				await moveDriveEntry(id, folder === 'none' ? '' : folder);
+				const linked = documentForDriveFile(id);
+				if (linked) rememberDriveFile(linked, id, folder === 'none' ? '' : folder);
+				await this.refreshDrive();
 				return;
 			}
 			await this.fileApi('/document/' + id + '/folder', { method: 'POST', body: { folder: folder === 'none' ? '' : folder } });
@@ -5964,7 +6254,8 @@ class CadWorkspace extends CustomHTMLElement {
 			)).catch(() => undefined);
 		}
 		if (options.disk === false) return;
-		if (knownHome(targetId) === 'computer' || diskPathFor(targetId)) void this.persistDiskName(targetId, label);
+		if (knownHome(targetId) === 'drive' || driveFileFor(targetId)) void this.persistDriveName(targetId, label);
+		else if (knownHome(targetId) === 'computer' || diskPathFor(targetId)) void this.persistDiskName(targetId, label);
 	}
 
 	/** Rename and rewrite the linked .cad.json so the file matches the part title. */
@@ -5994,6 +6285,19 @@ class CadWorkspace extends CustomHTMLElement {
 		}
 	}
 
+	async persistDriveName(id: string, name: string) {
+		try {
+			const file = driveFileFor(id);
+			if (!file) return;
+			const text = await this.localPartText(id, name);
+			await writeDriveText(driveFolderFor(id), name, text, file);
+			await renameDriveEntry(file, name, true);
+			void this.refreshDrive().catch(() => undefined);
+		} catch (error) {
+			this.error = (error as Error).message;
+		}
+	}
+
 	homeFolderGrant(): Promise<unknown> | null {
 		if (this.computerAccess !== 'prompt') return null;
 		return requestCachedPermission();
@@ -6008,17 +6312,28 @@ class CadWorkspace extends CustomHTMLElement {
 	async saveFileNow() {
 		if (!this.document) return;
 		const id = this.document.id;
-		const home = knownHome(id) === 'account' ? 'account' : 'computer';
+		const home = knownHome(id) === 'account' ? 'account' : knownHome(id) === 'drive' ? 'drive' : 'computer';
 		if (home === 'account' && this.user?.guest) {
 			this.error = 'Sign in to save this part.';
 			return;
 		}
+		const pendingDrive = home === 'drive' ? beginDriveAccess() : null;
 		const pending = home === 'computer' ? beginDiskSave(id, cadFileName(this.document.name), false) : null;
 		await this.flushWork();
 		if (this.document?.id !== id) return;
 		try {
 			if (home === 'account') {
 				await this.keepAccount(this.document.name);
+				this.noteSaved(id);
+				return;
+			}
+			if (home === 'drive') {
+				const access = await pendingDrive;
+				if (access === 'cancel') return;
+				await this.keepDrive(this.document.name, driveFolderFor(id));
+				if (this.isAssembly() && this.document?.id === id) {
+					for (const instance of this.document.instances || []) await this.persistPartDisk(instance.source);
+				}
 				this.noteSaved(id);
 				return;
 			}
@@ -6103,13 +6418,20 @@ class CadWorkspace extends CustomHTMLElement {
 		this.fileAsk = 'save-as';
 	}
 
-	chooseFileSource(source: 'local' | 'cloud') {
+	chooseFileSource(source: 'local' | 'cloud' | 'drive') {
 		const ask = String(this.fileAsk || '');
 		this.fileAsk = '';
 		if (source === 'cloud') {
 			if (!apiConfigured()) return;
 			this.inserting = ask === 'insert';
 			void this.showFiles(ask === 'save-as' ? 'save-as' : 'open');
+			return;
+		}
+		if (source === 'drive') {
+			if (!driveConfigured()) return;
+			this.inserting = ask === 'insert';
+			this.importInsert = ask === 'insert';
+			void this.showDriveFiles(ask === 'save-as' ? 'save-as' : 'open');
 			return;
 		}
 		if (ask === 'save-as') {
@@ -6171,7 +6493,7 @@ class CadWorkspace extends CustomHTMLElement {
 			const copy = this.fileIntent === 'save-as';
 			const id = this.document.id;
 			const home = this.partHome(id);
-			const folder = this.filePlace === 'account' ? String(this.shelf || '') : String(this.shelf || (this.computerAbsolute ? '/' : ''));
+			const folder = this.filePlace === 'account' || this.filePlace === 'drive' ? String(this.shelf || '') : String(this.shelf || (this.computerAbsolute ? '/' : ''));
 			if (this.filePlace === 'account') {
 				if (this.user?.guest || !cloud()) {
 					this.error = 'Sign in to save a part to your account.';
@@ -6179,6 +6501,22 @@ class CadWorkspace extends CustomHTMLElement {
 				}
 				if (copy || home !== 'account') await this.saveCopyToAccount(name);
 				else await this.keepAccount(name, folder);
+			} else if (this.filePlace === 'drive') {
+				ensureDriveHome();
+				if (this.driveAccess !== 'ready') {
+					this.error = 'Sign in to Google Drive first.';
+					return;
+				}
+				const own = !copy && home === 'drive' && (this.driveFiles || []).some((file: { id: string; name: string }) => file.id === driveFileFor(id) && file.name === name);
+				if (!replace && !own && (this.driveFiles || []).some((file: { name: string }) => file.name === name)) {
+					this.saveAsName = name;
+					this.libraryMode = 'replace';
+					return;
+				}
+				await this.trackFile('Saving to Google Drive…', async () => {
+					if (copy || home !== 'drive') await this.saveCopyToDrive(name);
+					else await this.keepDrive(name, folder);
+				});
 			} else if (this.computerAccess !== 'ready') {
 				this.error = this.computerAccess === 'prompt' ? `Allow Cad to open ${this.computerRoot}.` : 'This computer\'s folders are available when Cad is open on that computer.';
 				return;
@@ -6194,7 +6532,7 @@ class CadWorkspace extends CustomHTMLElement {
 				else await this.keepComputer(name, folder);
 			}
 			if (!copy) this.noteSaved(id);
-			this.rememberFolder(this.filePlace === 'account' ? 'account' : 'computer', folder);
+			this.rememberFolder(this.filePlace === 'account' ? 'account' : this.filePlace === 'drive' ? 'drive' : 'computer', folder);
 			this.chooser = false;
 		} catch (error) {
 			this.error = (error as Error).message;
@@ -6232,6 +6570,19 @@ class CadWorkspace extends CustomHTMLElement {
 		this.status = `Saved ${name}.cad.json in ${this.computerWhere(parent)}.`;
 	}
 
+	async keepDrive(name: string, folder: string) {
+		if (!this.document) return;
+		const id = this.document.id;
+		if (name !== this.document.name) this.renameFile(name, id, { disk: false });
+		const part = await this.fileDocument(id);
+		const text = JSON.stringify({ cad: 1, name, document: { ...part, name } }, null, 2);
+		const file = await writeDriveText(folder, name, text, driveFileFor(id));
+		rememberDriveFile(id, file, folder);
+		rememberHome(id, 'drive');
+		await this.refreshDrive();
+		this.status = `Saved ${name}.cad.json in ${this.driveWhere(folder)}.`;
+	}
+
 	async keepAccount(name: string, folder?: string) {
 		if (!this.document) return;
 		const id = this.document.id;
@@ -6262,6 +6613,23 @@ class CadWorkspace extends CustomHTMLElement {
 		await this.refreshComputer();
 		this.adopt(created);
 		this.status = `Saved ${name}.cad.json in ${this.computerWhere(folder)}.`;
+	}
+
+	async saveCopyToDrive(name: string) {
+		if (!this.document) return;
+		const id = this.document.id;
+		const source = await this.fileDocument(id);
+		const created = await localCall('/documents', { method: 'POST', body: { name, file: { cad: 1, name, document: { ...source, name } } } }, 'guest');
+		const folder = String(this.shelf || '');
+		const text = this.keepsFileMeshes(id)
+			? JSON.stringify({ cad: 1, name, document: { ...created, name } }, null, 2)
+			: await this.localPartText(created.id, name);
+		const file = await writeDriveText(folder, name, text);
+		rememberDriveFile(created.id, file, folder);
+		rememberHome(created.id, 'drive');
+		await this.refreshDrive();
+		this.adopt(created);
+		this.status = `Saved ${name}.cad.json in ${this.driveWhere(folder)}.`;
 	}
 
 	async saveCopyToAccount(name: string) {
@@ -7258,7 +7626,7 @@ class CadWorkspace extends CustomHTMLElement {
 
 	watchLive() {
 		const id = this.document?.id || '';
-		if (!id || !API || !cloud() || knownHome(id) === 'computer') {
+		if (!id || !API || !cloud() || knownHome(id) === 'computer' || knownHome(id) === 'drive') {
 			this.stopLive();
 			return;
 		}
@@ -7638,6 +8006,7 @@ class CadWorkspace extends CustomHTMLElement {
 		if (!part) return;
 		const format = kind === 'step' ? 'step' : 'stl';
 		const spec = exportSpec(format);
+		const drivePending = knownHome(part.id) === 'drive' ? beginDriveAccess() : null;
 		let pending: Promise<ExportChoice> | null = null;
 		let sent = false;
 		try {
@@ -7656,8 +8025,13 @@ class CadWorkspace extends CustomHTMLElement {
 						this.status = 'That has no solid to export.';
 						return;
 					}
-					pending = beginExport(instance.source || '', filename, spec, part.id);
-					await this.deliverExport(filename, meshToStl(name, mesh), spec.mime, pending);
+					if (drivePending) await this.deliverDriveExport(filename, meshToStl(name, mesh), spec.mime, drivePending);
+					else {
+						pending = beginExport(instance.source || '', filename, spec, part.id);
+						await this.deliverExport(filename, meshToStl(name, mesh), spec.mime, pending);
+					}
+				} else if (drivePending) {
+					await this.deliverDriveExport(filename, await this.documentText(instance.source, 'step'), spec.mime, drivePending);
 				} else {
 					pending = beginExport(instance.source || '', filename, spec, part.id);
 					await this.deliverExport(filename, await this.documentText(instance.source, 'step'), spec.mime, pending);
@@ -7668,25 +8042,27 @@ class CadWorkspace extends CustomHTMLElement {
 			const name = this.stlName(scope, id);
 			const source = this.ownerOf(id)?.instance.source || '';
 			const filename = `${name}.${format}`;
-			pending = beginExport(source, filename, spec, part.id);
+			if (!drivePending) pending = beginExport(source, filename, spec, part.id);
 			if (format === 'stl') {
 				const mesh = await this.meshForStl(scope, id);
 				if (!mesh?.indices?.length) {
-					await this.cancelExport(pending);
+					if (pending) await this.cancelExport(pending);
 					pending = null;
 					this.status = 'That has no solid to export.';
 					return;
 				}
-				await this.deliverExport(filename, meshToStl(name, mesh), spec.mime, pending);
+				if (drivePending) await this.deliverDriveExport(filename, meshToStl(name, mesh), spec.mime, drivePending);
+				else if (pending) await this.deliverExport(filename, meshToStl(name, mesh), spec.mime, pending);
 			} else {
 				const step = await this.stepFor(id);
 				if (!step) {
-					await this.cancelExport(pending);
+					if (pending) await this.cancelExport(pending);
 					pending = null;
 					this.status = 'That has no solid to export.';
 					return;
 				}
-				await this.deliverExport(filename, step, spec.mime, pending);
+				if (drivePending) await this.deliverDriveExport(filename, step, spec.mime, drivePending);
+				else if (pending) await this.deliverExport(filename, step, spec.mime, pending);
 			}
 			sent = true;
 		} catch (error) {
@@ -7696,9 +8072,9 @@ class CadWorkspace extends CustomHTMLElement {
 	}
 
 	async documentText(id: string, kind: string): Promise<string> {
-		if (!cloud() || !API || knownHome(id) === 'computer') {
+		if (!cloud() || !API || knownHome(id) === 'computer' || knownHome(id) === 'drive') {
 			const { localText } = await import('@/service/localApi');
-			return localText(id, kind, this.user?.guest || knownHome(id) === 'computer' ? 'guest' : 'account');
+			return localText(id, kind, this.user?.guest || knownHome(id) === 'computer' || knownHome(id) === 'drive' ? 'guest' : 'account');
 		}
 		return apiText('/document/' + id + '/' + kind);
 	}
@@ -7804,6 +8180,15 @@ class CadWorkspace extends CustomHTMLElement {
 		this.status = saved === 'download' ? `Downloaded ${filename}.` : `Exported ${filename}.`;
 	}
 
+	async deliverDriveExport(filename: string, data: BlobPart, mime: string, pending: Promise<string | 'cancel'>) {
+		const access = await pending;
+		if (access === 'cancel') return;
+		const folder = driveFolderFor(this.document?.id || '');
+		await writeDriveBytes(folder, filename, data, mime);
+		this.error = '';
+		this.status = `Exported ${filename} to ${this.driveWhere(folder)}.`;
+	}
+
 	async cancelExport(pending: Promise<ExportChoice>) {
 		await dropExport(await pending);
 	}
@@ -7812,6 +8197,16 @@ class CadWorkspace extends CustomHTMLElement {
 		if (!this.document) return;
 		const spec = exportSpec(kind);
 		const filename = `${this.document.name || 'Part'}${spec.extension}`;
+		if (knownHome(this.document.id) === 'drive') {
+			const pending = beginDriveAccess();
+			try {
+				const text = await this.documentText(this.document.id, kind);
+				await this.deliverDriveExport(filename, text, spec.mime, pending);
+			} catch (error) {
+				this.error = (error as Error).message;
+			}
+			return;
+		}
 		const pending = beginExport(this.document.id, filename, spec);
 		try {
 			const text = await this.documentText(this.document.id, kind);

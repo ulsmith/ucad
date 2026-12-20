@@ -24,6 +24,7 @@ test('the menu bar sends file, sketch, and view actions', async () => {
 	bar.menu = 'file';
 	bar.recent = [{ id: 'recent-1', name: 'Bracket', detail: 'On this computer', place: 'disk', where: 'jobs/bracket.cad.json' }];
 	bar.cloudReady = true;
+	bar.driveReady = true;
 	bar.guest = true;
 	bar.assembly = false;
 	bar.openPart = true;
@@ -37,13 +38,19 @@ test('the menu bar sends file, sketch, and view actions', async () => {
 	const file = root.querySelector('cad-menu') as HTMLElement;
 	(file.querySelector('button') as HTMLButtonElement).click();
 	(file.shadowRoot?.querySelector('button.bar') as HTMLButtonElement).click();
+	[...(file.querySelectorAll('button') as NodeListOf<HTMLButtonElement>)].find((button) => button.textContent === 'Open from Google Drive')?.click();
+	[...(file.querySelectorAll('button') as NodeListOf<HTMLButtonElement>)].find((button) => button.textContent === 'Save to Google Drive')?.click();
 	const recent = [...file.querySelectorAll('button.drop')] as HTMLButtonElement[];
 	recent[0]?.click();
+	bar.menu = 'settings';
+	await new Promise((resolve) => setTimeout(resolve, 20));
+	const settings = [...root.querySelectorAll('cad-menu')].find((menu) => (menu as HTMLElement & { label?: string }).label === 'Settings') as HTMLElement;
+	[...(settings.querySelectorAll('button') as NodeListOf<HTMLButtonElement>)].find((button) => button.textContent === 'Storage')?.click();
 	bar.menu = 'view';
 	await new Promise((resolve) => setTimeout(resolve, 20));
 	const view = [...root.querySelectorAll('cad-menu')].find((menu) => (menu as HTMLElement & { label?: string }).label === 'View') as HTMLElement;
 	(view.querySelector('button.toggle') as HTMLButtonElement).click();
-	expect(actions.map((action) => action.action)).toEqual(expect.arrayContaining(['about', 'signin', 'new', 'forget-recent', 'panels']));
+	expect(actions.map((action) => action.action)).toEqual(expect.arrayContaining(['about', 'signin', 'new', 'forget-recent', 'panels', 'settings', 'open-drive', 'save-drive']));
 	expect(menus).toContain('file');
 	bar.remove();
 });

@@ -10,6 +10,27 @@ const pkg = JSON.parse(readFileSync(path.join(root, 'package.json'), 'utf8'));
 
 const litHtml = path.resolve(root, 'node_modules/lit-html/lit-html.js');
 
+/** Serves the static privacy and terms pages, which the CAD app would otherwise take. */
+function staticPages() {
+	const rewrite = (req, _res, next) => {
+		const path = req.url?.split('?')[0];
+		if (path === '/privacy' || path === '/privacy/' || path === '/terms' || path === '/terms/') {
+			const query = req.url?.includes('?') ? req.url.slice(req.url.indexOf('?')) : '';
+			req.url = (path.startsWith('/terms') ? '/terms/index.html' : '/privacy/index.html') + query;
+		}
+		next();
+	};
+	return {
+		name: 'static-pages',
+		configureServer(server) {
+			server.middlewares.use(rewrite);
+		},
+		configurePreviewServer(server) {
+			server.middlewares.use(rewrite);
+		},
+	};
+}
+
 function replicadOcBinding() {
 	// esbuild minify turns replicad's OC.library object into a write-only binding and an
 	// always-throwing getOC. Solids then fail with "oppencascade has not been loaded".
@@ -73,6 +94,7 @@ export default defineConfig(({ mode }) => {
 			'import.meta.env.VITE_APP_VERSION': JSON.stringify(appVersion),
 		},
 		plugins: [
+			staticPages(),
 			{
 				name: 'cwc-lit-html',
 				resolveId(source) {
