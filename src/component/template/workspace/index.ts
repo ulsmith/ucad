@@ -7105,16 +7105,19 @@ class CadWorkspace extends CustomHTMLElement {
 		const settled = this.document.parameters;
 		const number = (axisName: 'x' | 'y' | 'z' | 'rx' | 'ry' | 'rz') => Number(settled[`${sentId}.${axisName}`]) || 0;
 		this.pendingPose = {
-			featureId: sentId,
-			x: number('x'),
-			y: number('y'),
-			z: number('z'),
-			rx: number('rx'),
-			ry: number('ry'),
-			rz: number('rz'),
-			px: pivot?.x,
-			py: pivot?.y,
-			pz: pivot?.z,
+			...(this.pendingPose || {}),
+			[sentId]: {
+				featureId: sentId,
+				x: number('x'),
+				y: number('y'),
+				z: number('z'),
+				rx: number('rx'),
+				ry: number('ry'),
+				rz: number('rz'),
+				px: pivot?.x,
+				py: pivot?.y,
+				pz: pivot?.z,
+			},
 		};
 		if (!this.moveId && this.placer?.id === featureId) this.placer = { ...this.placer, spin: { rx: number('rx'), ry: number('ry'), rz: number('rz') } };
 		this.touchPart();
@@ -7168,29 +7171,38 @@ class CadWorkspace extends CustomHTMLElement {
 		}).catch(() => undefined);
 	}
 
-	/** Draws the solid at the pose the ghost has been showing. */
+	/** Draws each solid at the pose the ghost has been showing. */
 	async flushPose() {
 		clearTimeout(this.poseTimer);
 		this.poseTimer = 0;
-		const pending = this.pendingPose as { featureId: string; x: number; y: number; z: number; rx: number; ry: number; rz: number; px?: number; py?: number; pz?: number } | null;
+		const pending = this.pendingPose as Record<string, { featureId: string; x: number; y: number; z: number; rx: number; ry: number; rz: number; px?: number; py?: number; pz?: number }> | null;
 		if (!pending || !this.document) return;
 		this.pendingPose = null;
-		const feature = this.document.features.find((item) => item.id === pending.featureId);
-		const turning = pending.rx || pending.ry || pending.rz;
-		const pivot = Number.isFinite(pending.px) && Number.isFinite(pending.py) && Number.isFinite(pending.pz)
-			? { x: pending.px as number, y: pending.py as number, z: pending.pz as number }
-			: turning ? this.turnPivot(pending.featureId) : null;
-		const name = feature?.name || pending.featureId;
-		this.status = `Drawing ${name}.`;
+		const poses = Object.values(pending);
+
+		if (!poses.length) return;
+		const last = poses[poses.length - 1];
+		const feature = this.document.features.find((item) => item.id === last.featureId);
+		const name = feature?.name || last.featureId;
+		this.status = poses.length === 1 ? `Drawing ${name}.` : `Drawing ${poses.length} parts.`;
 		try {
-			await this.sendOffset(pending.featureId, pending.x, pending.y, pending.z, { rx: pending.rx, ry: pending.ry, rz: pending.rz }, pivot, false);
+			for (const pose of poses) {
+				const turning = pose.rx || pose.ry || pose.rz;
+				const pivot = Number.isFinite(pose.px) && Number.isFinite(pose.py) && Number.isFinite(pose.pz)
+					? { x: pose.px as number, y: pose.py as number, z: pose.pz as number }
+					: turning ? this.turnPivot(pose.featureId) : null;
+				await this.sendOffset(pose.featureId, pose.x, pose.y, pose.z, { rx: pose.rx, ry: pose.ry, rz: pose.rz }, pivot, false);
+			}
 		} finally {
 			const replaced = this.pendingPose || this.moveId;
-			const failed = this.error || this.poseGhost !== pending.featureId;
+			const ghostHeld = poses.length === 1
+				? this.poseGhost !== last.featureId
+				: !!this.poseGhost && !poses.some((pose) => pose.featureId === this.poseGhost);
+			const failed = this.error || ghostHeld;
 			if (!replaced && !failed) {
 				this.poseGhost = '';
-				if (this.placer?.id === pending.featureId) this.placer = null;
-				this.status = `${name} is drawn.`;
+				if (this.placer && poses.some((pose) => this.placer.id === pose.featureId)) this.placer = null;
+				this.status = poses.length === 1 ? `${name} is drawn.` : `${poses.length} parts are drawn.`;
 			}
 		}
 	}
@@ -7558,17 +7570,17 @@ class CadWorkspace extends CustomHTMLElement {
 			next = { ...next, bodies, instances };
 		}
 		const offsets = this.pendingOffset ? Object.values(this.pendingOffset) as { featureId: string; x: number; y: number; z: number; rx?: number; ry?: number; rz?: number; px?: number; py?: number; pz?: number }[] : [];
-		const waiting = this.pendingPose as { featureId: string; x: number; y: number; z: number; rx?: number; ry?: number; rz?: number; px?: number; py?: number; pz?: number } | null;
-		if (offsets.length || waiting) {
+		const waiting = this.pendingPose ? Object.values(this.pendingPose) as { featureId: string; x: number; y: number; z: number; rx?: number; ry?: number; rz?: number; px?: number; py?: number; pz?: number }[] : [];
+		if (offsets.length || waiting.length) {
 			const meshes = new Map<string, MeshData | null | undefined>((this.document.bodies || []).map((body) => [body.id, body.mesh]));
 			for (const pose of offsets) {
 				const pivot = Number.isFinite(pose.px) && Number.isFinite(pose.py) && Number.isFinite(pose.pz) ? { x: pose.px as number, y: pose.py as number, z: pose.pz as number } : null;
 				next = posedDocument(next, pose.featureId, pose.x, pose.y, pose.z, { rx: pose.rx, ry: pose.ry, rz: pose.rz }, pivot);
 			}
-			if (waiting) {
-				const group = isGroupFeature(next.features.find((item) => item.id === waiting.featureId));
-				const pivot = group && Number.isFinite(waiting.px) && Number.isFinite(waiting.py) && Number.isFinite(waiting.pz) ? { x: waiting.px as number, y: waiting.py as number, z: waiting.pz as number } : null;
-				next = posedDocument(next, waiting.featureId, waiting.x, waiting.y, waiting.z, { rx: waiting.rx, ry: waiting.ry, rz: waiting.rz }, pivot);
+			for (const pose of waiting) {
+				const group = isGroupFeature(next.features.find((item) => item.id === pose.featureId));
+				const pivot = group && Number.isFinite(pose.px) && Number.isFinite(pose.py) && Number.isFinite(pose.pz) ? { x: pose.px as number, y: pose.py as number, z: pose.pz as number } : null;
+				next = posedDocument(next, pose.featureId, pose.x, pose.y, pose.z, { rx: pose.rx, ry: pose.ry, rz: pose.rz }, pivot);
 			}
 			next = {
 				...next,

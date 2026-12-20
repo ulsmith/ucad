@@ -119,6 +119,8 @@ type Page = HTMLElement & {
 	combine: (command: string) => void;
 	compoundPick: string;
 	queueParameter: (name: string, number: number) => void;
+	applyShared: (names: string[], value: string, label?: string, count?: number) => void;
+	flushWork: () => Promise<void>;
 	endMode: () => void;
 	finishSketch: () => void;
 	beginSketch: (id: string) => void;
@@ -173,6 +175,34 @@ async function seedCube(page: Page) {
 	await savePart(stored);
 	page.adopt(document);
 	await until(() => page.document?.features?.some((feature) => feature.type === 'cube'));
+	return page.document as Cad;
+}
+
+/** Two cylinders in one body, so each has its own pose. */
+async function seedSharedCylinders(page: Page) {
+	const before = page.document?.id || '';
+	page.onAction({ detail: { action: 'new' } });
+	await until(() => {
+		const id = page.document?.id || '';
+		return id && id !== before && page.document?.features;
+	});
+	const id = page.document?.id || '';
+	let document = applyCommand(page.document as never, { command: 'cylinder' } as never) as Cad;
+	const bodyId = document.bodies?.[0]?.id || '';
+	document = applyCommand(document as never, { command: 'cylinder', into: bodyId } as never) as Cad;
+	document = {
+		...document,
+		mesh,
+		bodies: (document.bodies || []).map((body) => ({ ...body, mesh, placement: body.placement || { x: 0, y: 0, z: 0, rx: 0, ry: 0, rz: 0 } })),
+	};
+	const stored = await readPart('guest', id);
+	if (!stored) throw new Error('The new part was not stored.');
+	stored.document = document;
+	stored.version = document.version || 1;
+	stored.name = document.name;
+	await savePart(stored);
+	page.adopt(document);
+	await until(() => (page.document?.features || []).filter((feature) => feature.type === 'cylinder').length === 2);
 	return page.document as Cad;
 }
 
@@ -310,6 +340,29 @@ test('a cube part can be copied, renamed, measured, and saved', async () => {
 		expect(page.error || page.status).toBeTruthy();
 	} finally {
 		HTMLAnchorElement.prototype.click = click;
+		page.remove();
+	}
+});
+
+test('a shared height and Z edit both selected solids in one body', async () => {
+	const page = await guestPage();
+	try {
+		const part = await seedSharedCylinders(page);
+		const cylinders = part.features.filter((feature) => feature.type === 'cylinder').map((feature) => feature.id);
+		expect(cylinders).toHaveLength(2);
+		page.selected = cylinders[0];
+		page.picked = cylinders;
+		page.applyShared(cylinders.map((id) => `${id}.height`), '14', 'Height', 2);
+		await page.flushWork();
+		await page.editChain;
+		expect(page.document?.parameters?.[`${cylinders[0]}.height`]).toBe(14);
+		expect(page.document?.parameters?.[`${cylinders[1]}.height`]).toBe(14);
+		page.applyShared(cylinders.map((id) => `pose:${id}:z`), '8', 'Z', 2);
+		await page.flushWork();
+		await page.editChain;
+		expect(page.document?.parameters?.[`${cylinders[0]}.z`]).toBe(8);
+		expect(page.document?.parameters?.[`${cylinders[1]}.z`]).toBe(8);
+	} finally {
 		page.remove();
 	}
 });
