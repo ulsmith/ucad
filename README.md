@@ -39,3 +39,13 @@ npm run test:coverage # the same tests, with a coverage report
 npm run build     # production build into dist/
 npm run preview   # serve that build
 ```
+
+## Google Drive
+
+uCad can save and open parts on Google Drive. To do this, you need to create a Google Cloud project and enable the Drive API. You also need to create a OAuth client ID and secret.
+
+1. Go to the [Google Cloud Console](https://console.cloud.google.com/) and create a new project.
+2. Enable the Drive API for your project.
+3. Create a OAuth client ID and secret.
+4. Copy the client ID and secret to the `.env` file.
+5. Run the app.
