@@ -84,6 +84,23 @@ test('two edges that only share a corner can both be rounded', () => {
 	expect(feature && 'edges' in feature && feature.edges).toHaveLength(2);
 });
 
+test('a round on a nested cut accepts another edge named after the solid it was cut from', () => {
+	let document = applyCommand(part(), { command: 'cube' });
+	const bodyId = document.bodies[0].id;
+	document = applyCommand(document, { command: 'cube', into: bodyId });
+	document = applyCommand(document, { command: 'diff', target: 'cube-1', tool: 'cube-2' });
+	document = applyCommand(document, { command: 'cylinder', into: bodyId });
+	document = applyCommand(document, { command: 'diff', target: 'diff-1', tool: 'cylinder-1' });
+	const fillet = pickEdge(document, { kind: 'fillet', body: bodyId, target: 'cube-1', at: [0, 0, 20], along: [1, 0, 0], amount: 1 });
+	const round = document.features.find((item) => item.id === fillet);
+	expect(round && 'edge' in round && round.edge).toBe('diff-2.edge');
+	pickEdge(document, { kind: 'fillet', body: bodyId, feature: fillet, target: 'cube-1', at: [0, 0, 20], along: [0, 1, 0] });
+	expect(round && 'edges' in round && round.edges).toHaveLength(2);
+	document = applyCommand(document, { command: 'cube' });
+	const other = document.features.filter((item) => item.type === 'cube').at(-1);
+	expect(() => pickEdge(document, { kind: 'fillet', body: document.bodies[0].id, feature: fillet, target: other?.id, at: [10, 0, 20], along: [0, 1, 0] })).toThrow(/one part/);
+});
+
 /** A new empty part. */
 function bracket() {
 	return createBlank('part-1', 'Bracket');

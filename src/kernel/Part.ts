@@ -491,16 +491,31 @@ function addTrim(document: CadDocument, op: EdgeOp): Trim {
 	return feature;
 }
 
-/** The one solid a round or chamfer may trim: the part under the cursor, or the merge, diff, or intersect that part belongs to. */
+/** The one solid a round or chamfer may trim: the part under the cursor, or the outermost merge, diff, or intersect that now holds it. */
 function trimSubject(document: CadDocument, asked?: string): Feature | undefined {
 	if (!asked) return undefined;
+
 	const feature = document.features.find((item) => item.id === asked);
+
 	if (!feature || feature.type === 'fillet' || feature.type === 'chamfer' || feature.type === 'sketch') return undefined;
-	if (isCompound(feature)) return feature;
-	const compound = compoundAncestor(document, feature.id);
-	if (compound) return compound;
-	if (roundable(feature)) return feature;
-	return undefined;
+
+	let subject: Feature | undefined;
+	if (isCompound(feature)) subject = feature;
+	else {
+		const compound = compoundAncestor(document, feature.id);
+		if (compound) subject = compound;
+		else {
+			if (roundable(feature)) return feature;
+
+			return undefined;
+		}
+	}
+	let outer = compoundAncestor(document, subject.id);
+	while (outer) {
+		subject = outer;
+		outer = compoundAncestor(document, subject.id);
+	}
+	return subject;
 }
 
 /** Takes one edge off a round or chamfer. The feature goes with its last edge. */
