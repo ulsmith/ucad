@@ -8,7 +8,9 @@
     "pipe",
     "washer",
     "bush",
-    "hollow"
+    "hollow",
+    "oval",
+    "ellipse"
   ],
   "refusals": [
     "A tube needs a thinner wall"
@@ -17,11 +19,11 @@
     {
       "title": "Tube",
       "figure": "solid.svg",
-      "rule": "A tube is a cylinder with a hole through it. Inner is the hole radius.",
+      "rule": "A tube is a cylinder with a hole through it. Inner is the hole radius. Oval lets you set a Y radius for the outside and the hole.",
       "steps": [
         {
           "tool": "tube",
-          "text": "Tube. Set the outer radius, the inner radius, and the height."
+          "text": "Tube. Set the outer radius, the inner radius, and the height. Tick Oval for an elliptical tube."
         }
       ]
     }

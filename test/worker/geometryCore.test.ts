@@ -97,6 +97,16 @@ test('the geometry worker extrudes, shells, and fuses', async () => {
 		expect(built.bodies[0].indices.length).toBeGreaterThan(0);
 	}
 
+	for (const shape of ['cylinder', 'sphere', 'cone', 'tube']) {
+		const built = await handleGeometry({
+			type: 'build',
+			part: 'part-oval',
+			body: shape,
+			recipe: { steps: [primitive(shape, shape, { oval: 1, radiusY: 5, innerY: shape === 'tube' || shape === 'cone' ? 3 : 0 })] },
+		});
+		expect(built.bodies[0].indices.length).toBeGreaterThan(0);
+	}
+
 	const apart = await handleGeometry({
 		type: 'build',
 		part: 'part-4',

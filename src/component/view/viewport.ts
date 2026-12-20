@@ -4326,17 +4326,20 @@ function primitiveBox(feature, parameters) {
 	}
 	if (feature.type === 'cone') {
 		const radius = Math.max(number(feature.radius, 12), number(feature.inner, 0));
+		const radiusY = parameters[`${feature.id}.oval`] ? Math.max(Number(parameters[`${feature.id}.radiusY`]) || radius, Number(parameters[`${feature.id}.innerY`]) || number(feature.inner, 0)) : radius;
 		const height = number(feature.height, 20);
-		return place([-radius, -radius, 0], [radius, radius, height]);
+		return place([-radius, -radiusY, 0], [radius, radiusY, height]);
 	}
 	if (feature.type === 'cylinder' || feature.type === 'tube' || feature.type === 'thread') {
 		const radius = number(feature.radius, feature.type === 'cylinder' ? 10 : feature.type === 'thread' ? 5 : 12);
+		const radiusY = feature.type !== 'thread' && parameters[`${feature.id}.oval`] ? Number(parameters[`${feature.id}.radiusY`]) || radius : radius;
 		const height = number(feature.height, 20);
-		return place([-radius, -radius, 0], [radius, radius, height]);
+		return place([-radius, -radiusY, 0], [radius, radiusY, height]);
 	}
 	if (feature.type === 'sphere') {
 		const radius = number(feature.radius, 12);
-		return place([-radius, -radius, 0], [radius, radius, radius * 2]);
+		const radiusY = parameters[`${feature.id}.oval`] ? Number(parameters[`${feature.id}.radiusY`]) || radius : radius;
+		return place([-radius, -radiusY, 0], [radius, radiusY, radius * 2]);
 	}
 	if (feature.type === 'torus') {
 		const radius = number(feature.radius, 16);

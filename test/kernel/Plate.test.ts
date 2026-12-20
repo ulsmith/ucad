@@ -56,6 +56,19 @@ test('a cube can be pulled, planned, sliced, and written as STL', async () => {
 	expect(instanceLacksMesh({ id: 'i', source: 'part-1', name: 'Block', version: 1, placement: built.document.bodies[0].placement, bodies: [], features: built.document.features })).toBe(true);
 });
 
+test('an oval cylinder keeps a second radius in the recipe', () => {
+	const document = applyCommand(createBlank('part-1', 'Block'), { command: 'cylinder' });
+	document.parameters['cylinder-1.oval'] = 1;
+	document.parameters['cylinder-1.radiusY'] = 6;
+	const step = solidPlan(document).bodies[0].recipe.steps[0];
+	expect(step).toMatchObject({ shape: 'cylinder', oval: 1, radiusY: 6 });
+	document.parameters['cylinder-1.oval'] = 0;
+	expect(solidPlan(document).bodies[0].recipe.steps[0]).not.toHaveProperty('oval');
+	document.parameters['cylinder-1.oval'] = 1;
+	document.parameters['cylinder-1.radiusY'] = 0;
+	expect(solidPlan(document).bodies[0].recipe.steps[0]).toMatchObject({ oval: 1, radiusY: document.parameters['cylinder-1.radius'] });
+});
+
 test('two sketches on parallel planes have no loft span', () => {
 	const plate = createPlate('plate-1', 'Plate');
 	const bottom = plate.features[0] as SketchFeature;

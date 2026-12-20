@@ -8,17 +8,19 @@
     "rod",
     "pin",
     "dowel",
-    "round"
+    "round",
+    "oval",
+    "ellipse"
   ],
   "pages": [
     {
       "title": "Cylinder",
       "figure": "solid.svg",
-      "rule": "A cylinder is a round bar. Radius and height are in Properties.",
+      "rule": "A cylinder is a round bar. Radius and height are in Properties. Oval lets you set a second radius.",
       "steps": [
         {
           "tool": "cylinder",
-          "text": "Cylinder. Set the radius and the height."
+          "text": "Cylinder. Set the radius and the height. Tick Oval for an elliptical bar."
         }
       ]
     }

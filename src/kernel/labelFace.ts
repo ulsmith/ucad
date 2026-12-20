@@ -156,7 +156,7 @@ function matchPrimitive(sample, item) {
 	if (item.shape === 'cube') return cubeFace(sample, item, x, y, z);
 	if (item.shape === 'cylinder' || item.shape === 'tube') return roundFace(sample, item, x, y, z);
 	if (item.shape === 'cone') return coneFace(sample, item, x, y, z);
-	if (item.shape === 'sphere') return radialBody(item, x, y, z - (item.radius ?? 12), item.radius ?? 12);
+	if (item.shape === 'sphere') return radialBody(item, x, y, z - (item.radius ?? 12));
 	if (item.shape === 'torus') return ringBody(item, x, y, z);
 	if (item.shape === 'prism' || item.shape === 'pyramid') return prismFace(sample, item, x, y, z);
 	if (item.shape === 'thread') return threadFace(sample, item, x, y, z);
@@ -207,14 +207,17 @@ function cubeFace(sample, item, x, y, z) {
 
 function roundFace(sample, item, x, y, z) {
 	const radius = item.radius ?? 10;
+	const radiusY = item.oval ? (item.radiusY ?? radius) : radius;
 	const height = item.height ?? 20;
-	const radial = Math.hypot(x, y);
+	const radial = ellipseReach(x, y, radius, radiusY);
 	if (z < -0.6 || z > height + 0.6 || radial > radius + 1.2) return '';
 	if (sample.type === 'PLANE' && Math.abs(sample.nz) >= 0.82) {
 		if (Math.abs(z - height) < 0.5) return `${item.name}.end`;
 		if (z < 0.6) return `${item.name}.start`;
 	}
-	if (item.shape === 'tube' && Math.abs(radial - (item.inner ?? 8)) + 0.35 < Math.abs(radial - radius)) return `${item.name}.inner`;
+	const inner = item.inner ?? 8;
+	const innerY = item.oval ? (item.innerY ?? inner) : inner;
+	if (item.shape === 'tube' && Math.abs(ellipseReach(x, y, inner, innerY) - inner) + 0.35 < Math.abs(radial - radius)) return `${item.name}.inner`;
 	return `${item.name}.wall`;
 }
 
@@ -222,10 +225,13 @@ function coneFace(sample, item, x, y, z) {
 	const height = item.height ?? 20;
 	const bottom = item.radius ?? 12;
 	const top = item.inner ?? 0;
+	const bottomY = item.oval ? (item.radiusY ?? bottom) : bottom;
+	const topY = item.oval ? (item.innerY ?? top) : top;
 	if (z < -0.6 || z > height + 0.8) return '';
 	const along = height > 0 ? Math.min(1, Math.max(0, z / height)) : 0;
 	const radius = bottom + (top - bottom) * along;
-	if (Math.hypot(x, y) > Math.max(radius, 0) + 2) return '';
+	const radiusY = bottomY + (topY - bottomY) * along;
+	if (ellipseReach(x, y, Math.max(radius, 0.4), Math.max(radiusY, 0.4)) > Math.max(radius, 0) + 2) return '';
 	if (sample.type === 'PLANE' && Math.abs(sample.nz) >= 0.7) {
 		if (z < 0.7) return `${item.name}.start`;
 		if (z > height - 1.2) return `${item.name}.end`;
@@ -233,8 +239,18 @@ function coneFace(sample, item, x, y, z) {
 	return `${item.name}.wall`;
 }
 
-function radialBody(item, x, y, z, radius) {
-	return Math.abs(Math.hypot(x, y, z) - radius) > 1.6 ? '' : `${item.name}.body`;
+function radialBody(item, x, y, z) {
+	const radius = item.radius ?? 12;
+	const radiusY = item.oval ? (item.radiusY ?? radius) : radius;
+	const reach = Math.hypot(x / radius, y / radiusY, z / radius);
+	return Math.abs(reach - 1) * Math.min(radius, radiusY) > 1.6 ? '' : `${item.name}.body`;
+}
+
+/** Distance from the axis, scaled so an ellipse reads like its X radius. */
+function ellipseReach(x, y, radiusX, radiusY) {
+	const rx = radiusX || 1;
+	const ry = radiusY || rx;
+	return Math.hypot(x, y * rx / ry);
 }
 
 function ringBody(item, x, y, z) {

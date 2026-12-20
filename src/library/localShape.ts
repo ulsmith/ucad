@@ -267,7 +267,7 @@ export function duplicateShape(document: CadDocument, featureId: string, folder 
 		created[field] = key;
 		preview.document.parameters[key] = origin.parameters[from];
 	}
-	for (const suffix of ['form', 'hand', 'starts', 'px', 'py', 'pz', 'anchored', 'centered']) {
+	for (const suffix of ['form', 'hand', 'starts', 'px', 'py', 'pz', 'anchored', 'centered', 'oval', 'radiusY', 'innerY']) {
 		const value = origin.parameters[`${source.id}.${suffix}`];
 		if (value !== undefined) preview.document.parameters[`${created.id}.${suffix}`] = value;
 	}
@@ -603,6 +603,11 @@ function primitiveStep(document: CadDocument, feature: Feature, mode: string): R
 		height: number(feature.height),
 		radius: number(feature.radius),
 		inner: feature.type === 'cone' ? Number(document.parameters[feature.inner || `${feature.id}.inner`] ?? 0) : number(feature.inner),
+		...(Number(document.parameters[`${feature.id}.oval`]) > 0 ? {
+			oval: 1,
+			radiusY: Number(document.parameters[`${feature.id}.radiusY`] ?? document.parameters[feature.radius || ''] ?? 0) || undefined,
+			innerY: feature.type === 'cone' || feature.type === 'tube' ? Number(document.parameters[`${feature.id}.innerY`] ?? document.parameters[feature.inner || `${feature.id}.inner`] ?? 0) : undefined,
+		} : {}),
 		sides: number(feature.sides),
 		pitch: number(feature.pitch),
 		form: Number(document.parameters[`${feature.id}.form`]) || 0,
@@ -816,6 +821,6 @@ export function bodiesForParameters(document: CadDocument, names: string[]): str
 				if (!match || match[1] !== feature.id) return false;
 				return feature.type === 'sketch';
 			})) return true;
-			return [feature.width, feature.depth, feature.height, feature.radius, feature.inner, feature.sides, feature.x, feature.y, feature.z, feature.rx, feature.ry, feature.rz].some((key) => key && wanted.has(key));
+			return [feature.width, feature.depth, feature.height, feature.radius, feature.inner, feature.sides, feature.x, feature.y, feature.z, feature.rx, feature.ry, feature.rz, `${feature.id}.oval`, `${feature.id}.radiusY`, `${feature.id}.innerY`].some((key) => key && wanted.has(key));
 		})).map((body) => body.id);
 }

@@ -146,7 +146,7 @@ function parameterReads(feature: Feature): string[] {
 	if (feature.type === 'sweep') return [...(feature.radius ? [feature.radius] : []), ...poseNames(feature)];
 	if (feature.type === 'pattern') return [feature.spacing];
 	if (feature.type === 'diff' || feature.type === 'intersect') return poseNames(feature);
-	if (isPrimitive(feature)) return [feature.width, feature.depth, feature.height, feature.radius, feature.inner, feature.sides, feature.x, feature.y, feature.z, feature.rx, feature.ry, feature.rz].filter((name): name is string => !!name);
+	if (isPrimitive(feature)) return [feature.width, feature.depth, feature.height, feature.radius, feature.inner, feature.sides, feature.x, feature.y, feature.z, feature.rx, feature.ry, feature.rz, `${feature.id}.oval`, `${feature.id}.radiusY`, `${feature.id}.innerY`].filter((name): name is string => !!name);
 	return [];
 }
 

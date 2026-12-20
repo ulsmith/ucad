@@ -860,11 +860,15 @@ function compile(document: CadDocument, parameters: Parameters, source?: CadDocu
 			const height = feature.height ? measureParam(parameters, feature.height) : undefined;
 			const radius = feature.type === 'cone' ? coneSize(parameters, feature.radius, 12, 'Bottom radius') : feature.radius ? measureParam(parameters, feature.radius) : undefined;
 			const inner = feature.type === 'cone' ? coneSize(parameters, feature.inner, 0, 'Top radius') : feature.inner ? measureParam(parameters, feature.inner) : undefined;
-			if (feature.type === 'cone' && Math.max(radius ?? 0, inner ?? 0) < 0.4) throw new RebuildError('A cone needs a radius of at least 0.4 mm');
+			const oval = (feature.type === 'cylinder' || feature.type === 'sphere' || feature.type === 'cone' || feature.type === 'tube') && Number(parameters[`${feature.id}.oval`]) > 0;
+			const radiusY = !oval ? undefined : feature.type === 'cone' ? coneSize(parameters, `${feature.id}.radiusY`, radius ?? 12, 'Bottom radius Y') : positiveOr(parameters, `${feature.id}.radiusY`, radius);
+			const innerY = !oval || (feature.type !== 'cone' && feature.type !== 'tube') ? undefined : feature.type === 'cone' ? coneSize(parameters, `${feature.id}.innerY`, inner ?? 0, 'Top radius Y') : positiveOr(parameters, `${feature.id}.innerY`, inner);
+			if (feature.type === 'cone' && Math.max(radius ?? 0, inner ?? 0, radiusY ?? 0, innerY ?? 0) < 0.4) throw new RebuildError('A cone needs a radius of at least 0.4 mm');
 			if (feature.type === 'pyramid' && (radius ?? 0) < 0.4) throw new RebuildError('A pyramid needs a radius of at least 0.4 mm');
 			const sides = feature.sides ? Math.round(Number(parameters[feature.sides])) : undefined;
 			if (sides !== undefined && !(sides >= 3 && sides <= 64)) throw new RebuildError(feature.type === 'pyramid' ? 'A pyramid needs 3 to 64 sides' : 'A prism needs 3 to 64 sides');
 			if (feature.type === 'tube' && inner !== undefined && radius !== undefined && inner >= radius) throw new RebuildError('A tube needs a thinner wall');
+			if (feature.type === 'tube' && oval && innerY !== undefined && radiusY !== undefined && innerY >= radiusY) throw new RebuildError('A tube needs a thinner wall');
 			if (feature.type === 'torus' && inner !== undefined && radius !== undefined && inner >= radius) throw new RebuildError('A torus tube has to be smaller than the ring');
 			const pitch = feature.pitch ? measureParam(parameters, feature.pitch) : undefined;
 			const starts = feature.type === 'thread' ? threadCount(parameters[`${feature.id}.starts`]) : undefined;
@@ -880,6 +884,7 @@ function compile(document: CadDocument, parameters: Parameters, source?: CadDocu
 				height,
 				radius,
 				inner,
+				...(oval ? { oval: 1, radiusY, ...(innerY !== undefined ? { innerY } : {}) } : {}),
 				...(pitch !== undefined ? { pitch } : {}),
 				...(feature.type === 'thread' ? { form: Number(parameters[`${feature.id}.form`]) || 0, hand: Number(parameters[`${feature.id}.hand`]) < 0 ? -1 : 1, starts } : {}),
 				...(sides !== undefined ? { sides } : {}),
@@ -1374,6 +1379,16 @@ function checkThread(radius: number | undefined, height: number | undefined, pit
 		if (!(height !== undefined && height >= pitch * 2)) throw new RebuildError('A thread has to be at least two pitches long');
 	} else if (!(height !== undefined && height >= pitch * (count + 1))) throw new RebuildError('A multi-start thread needs a longer screw');
 	if (!(depth !== undefined && depth >= 0.08 && depth <= radius * 0.45)) throw new RebuildError('Cut depth has to stay under half the radius');
+}
+
+/** A stored Y radius, or the matching X radius when it is missing or not positive. */
+function positiveOr(parameters: Parameters, key: string, fallback: number | undefined): number | undefined {
+
+	const value = Number(parameters[key]);
+
+	if (parameters[key] === undefined || !Number.isFinite(value) || value <= 0) return fallback;
+
+	return value;
 }
 
 function coneSize(parameters: Parameters, key: string | undefined, fallback: number, label: string): number {

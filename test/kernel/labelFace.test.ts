@@ -47,6 +47,8 @@ test('primitive faces name the end, the wall, and the body', () => {
 	expect(labelFace({ type: 'PLANE', x: 12, y: 0, z: 8, nx: 1, ny: 0, nz: 0 }, catalog({ primitives: [{ shape: 'prism', name: 'prism-1', radius: 12, height: 20 }] }))).toBe('prism-1.side');
 	expect(labelFace({ type: 'PLANE', x: 6, y: 0, z: 8, nx: 1, ny: 0, nz: 0.4 }, catalog({ primitives: [{ shape: 'pyramid', name: 'pyramid-1', radius: 12, height: 20 }] }))).toBe('pyramid-1.side');
 	expect(labelFace({ type: 'CURVED', x: 5, y: 0, z: 8, nx: 1, ny: 0, nz: 0 }, catalog({ primitives: [{ shape: 'thread', name: 'thread-1', radius: 5, height: 20 }] }))).toBe('thread-1.wall');
+	expect(labelFace({ type: 'CURVED', x: 0, y: 6, z: 8, nx: 0, ny: 1, nz: 0 }, catalog({ primitives: [{ shape: 'cylinder', name: 'cylinder-1', radius: 10, radiusY: 6, oval: 1, height: 20 }] }))).toBe('cylinder-1.wall');
+	expect(labelFace({ type: 'CURVED', x: 0, y: 8, z: 12, nx: 0, ny: 1, nz: 0 }, catalog({ primitives: [{ shape: 'sphere', name: 'sphere-1', radius: 12, radiusY: 8, oval: 1 }] }))).toBe('sphere-1.body');
 });
 
 test('extrudes, cuts, and lofts name the face that contains the sample', () => {

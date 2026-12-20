@@ -1,4 +1,4 @@
-import { draw, drawCircle, sketchCircle, sketchHelix, makeBox, makeCylinder, makeSphere, makeVertex, measureDistanceBetween, cast, measureVolume, Plane, FaceFinder, importSTEP, importSTL } from 'replicad';
+import { draw, drawCircle, drawEllipse, sketchCircle, sketchHelix, makeBox, makeCylinder, makeSphere, makeVertex, measureDistanceBetween, cast, measureVolume, Plane, FaceFinder, importSTEP, importSTL } from 'replicad';
 import type { PlaneName, Point, Point2D, Sketch } from 'replicad';
 import { labelFace, loftBounds, planarIslands, sampleGroup } from '@/kernel/labelFace';
 import { placementMatrix } from '@/kernel/placementMath';
@@ -619,11 +619,11 @@ function makePrimitive(step) {
 		const height = step.height ?? 20;
 		return makeBox([0, 0, 0], [width, depth, height]);
 	}
-	if (step.shape === 'cylinder') return makeCylinder(step.radius ?? 10, step.height ?? 20, [0, 0, 0], [0, 0, 1]);
+	if (step.shape === 'cylinder') return makeRoundBar(step.radius ?? 10, ovalReach(step, step.radius ?? 10), step.height ?? 20);
 	// A sphere that sits exactly on the bed shares that face with a box. Open CASCADE then builds an invalid fuse.
-	if (step.shape === 'sphere') return makeSphere(step.radius ?? 12).translateZ((step.radius ?? 12) + 0.01);
-	if (step.shape === 'cone') return loftCircles(coneRing(step.radius, 12), coneRing(step.inner, 0), step.height ?? 20);
-	if (step.shape === 'tube') return cutBore(makeCylinder(step.radius ?? 12, step.height ?? 20, [0, 0, 0], [0, 0, 1]), step.inner ?? 8, step.height ?? 20);
+	if (step.shape === 'sphere') return makeRoundBall(step.radius ?? 12, ovalReach(step, step.radius ?? 12));
+	if (step.shape === 'cone') return loftCone(coneRing(step.radius, 12), coneRing(ovalReach(step, step.radius ?? 12), 12), coneRing(step.inner, 0), coneRing(step.oval ? (step.innerY ?? step.inner) : step.inner, 0), step.height ?? 20);
+	if (step.shape === 'tube') return cutOvalBore(makeRoundBar(step.radius ?? 12, ovalReach(step, step.radius ?? 12), step.height ?? 20), step.inner ?? 8, step.oval ? (step.innerY ?? step.inner ?? 8) : (step.inner ?? 8), step.height ?? 20);
 	if (step.shape === 'torus') return revolveRing(step.radius ?? 16, step.inner ?? 5);
 	if (step.shape === 'prism') return polygonPrism(step.radius ?? 12, step.sides ?? 6, step.height ?? 20);
 	if (step.shape === 'pyramid') return polygonPyramid(step.radius ?? 12, step.sides ?? 4, step.height ?? 20);
@@ -1110,12 +1110,62 @@ function coneRing(value, fallback) {
 	return chosen >= 0.4 ? chosen : 0.4;
 }
 
+/** The Y radius when Oval is on, otherwise the same as X. */
+function ovalReach(step, fallback) {
+	if (!step.oval) return fallback;
+	const size = Number(step.radiusY);
+	return Number.isFinite(size) && size > 0 ? size : fallback;
+}
+
+/** A circle, or an ellipse when the two radii differ. */
+function roundSketch(radiusX, radiusY) {
+	return Math.abs(radiusX - radiusY) < 1e-6 ? drawCircle(radiusX) : drawEllipse(radiusX, radiusY);
+}
+
+/** Cylinder, or an elliptical bar when the Y radius differs. */
+function makeRoundBar(radiusX, radiusY, height) {
+	if (Math.abs(radiusX - radiusY) < 1e-6) return makeCylinder(radiusX, height, [0, 0, 0], [0, 0, 1]);
+	return roundSketch(radiusX, radiusY).sketchOnPlane('XY').extrude(height);
+}
+
+/** Sphere, or an ellipsoid whose height follows the X radius. */
+function makeRoundBall(radiusX, radiusY) {
+	if (Math.abs(radiusX - radiusY) < 1e-6) return makeSphere(radiusX).translateZ(radiusX + 0.01);
+	return ellipsoid(radiusX, radiusY, radiusX);
+}
+
+/** Loft elliptical sections from pole to pole. The poles stay 0.05 mm so the loft can close. */
+function ellipsoid(radiusX, radiusY, radiusZ) {
+	const lift = 0.01;
+	const rings = [];
+	const count = 24;
+	for (let index = 0; index <= count; index++) {
+		const z = lift + (2 * radiusZ * index) / count;
+		const fromMid = z - lift - radiusZ;
+		const scale = Math.sqrt(Math.max(0, 1 - (fromMid / radiusZ) ** 2));
+		rings.push(asSketch(roundSketch(Math.max(0.05, radiusX * scale), Math.max(0.05, radiusY * scale)).sketchOnPlane('XY', z)));
+	}
+	return rings[0].loftWith(rings.slice(1));
+}
+
 function loftCircles(bottom, top, height) {
 	return asSketch(drawCircle(bottom).sketchOnPlane('XY', 0)).loftWith([asSketch(drawCircle(top).sketchOnPlane('XY', height))]);
 }
 
+/** Cone from two circles, or from two ellipses when either end is oval. */
+function loftCone(bottomX, bottomY, topX, topY, height) {
+	if (Math.abs(bottomX - bottomY) < 1e-6 && Math.abs(topX - topY) < 1e-6) return loftCircles(bottomX, topX, height);
+	return asSketch(roundSketch(bottomX, bottomY).sketchOnPlane('XY', 0)).loftWith([asSketch(roundSketch(topX, topY).sketchOnPlane('XY', height))]);
+}
+
 function cutBore(wall, inner, height) {
 	return wall.cut(makeCylinder(inner, height + 2, [0, 0, -1], [0, 0, 1]));
+}
+
+/** Cut a round or elliptical hole through a tube. */
+function cutOvalBore(wall, innerX, innerY, height) {
+	if (Math.abs(innerX - innerY) < 1e-6) return cutBore(wall, innerX, height);
+	return wall.cut(roundSketch(innerX, innerY).sketchOnPlane('XY', -1).extrude(height + 2));
 }
 
 function revolveRing(major, tube) {

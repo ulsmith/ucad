@@ -34,6 +34,9 @@ export type SolidStep =
 			height?: number;
 			radius?: number;
 			inner?: number;
+			radiusY?: number;
+			innerY?: number;
+			oval?: number;
 			sides?: number;
 			pitch?: number;
 			form?: number;

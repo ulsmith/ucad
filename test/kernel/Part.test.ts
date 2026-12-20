@@ -99,6 +99,13 @@ test('a box, a cube, and the other dropped shapes land in the part', () => {
 	const pyramid = applyCommand(bracket(), { command: 'pyramid' });
 	expect(pyramid.parameters['pyramid-1.sides']).toBe(4);
 	expect(pyramid.parameters['pyramid-1.centered']).toBe(1);
+	const cylinder = applyCommand(bracket(), { command: 'cylinder' });
+	expect(cylinder.parameters['cylinder-1.oval']).toBeUndefined();
+	cylinder.parameters['cylinder-1.oval'] = 1;
+	cylinder.parameters['cylinder-1.radiusY'] = 6;
+	const copied = duplicateFeature(cylinder, 'cylinder-1');
+	expect(copied.parameters['cylinder-2.oval']).toBe(1);
+	expect(copied.parameters['cylinder-2.radiusY']).toBe(6);
 	expect(() => applyCommand(bracket(), { command: 'sketch', plane: 'face' })).toThrow(RebuildError);
 	const faced = applyCommand(bracket(), { command: 'sketch', plane: 'xz' });
 	expect(faced.features[0].plane).toBe('xz');

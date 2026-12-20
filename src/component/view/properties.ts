@@ -204,6 +204,7 @@ class CadProperties extends CustomHTMLElement {
 			`}
 			${feature?.type === 'sketch' && fields.length ? html`<h2>Dimensions</h2>` : ''}
 			${feature?.type === 'thread' ? this.threadChoices(feature) : ''}
+			${feature && (feature.type === 'cylinder' || feature.type === 'sphere' || feature.type === 'cone' || feature.type === 'tube') ? this.ovalChoice(feature) : ''}
 			${feature?.type === 'slice' ? this.sliceAxis(feature) : ''}
 			${feature?.type === 'extrude' && feature.extent === 'both' ? html`<p class="note">Both ways from the sketch.</p>` : ''}
 			${feature?.type === 'extrude' && feature.extent === 'face' ? html`<p class="note">Stops on ${feature.until || 'the picked face'}.</p>` : ''}
@@ -679,6 +680,35 @@ class CadProperties extends CustomHTMLElement {
 		this.dispatchEvent(new CustomEvent('parameter', { detail: { name: `${id}.hand`, value: String(hand) }, bubbles: true }));
 	}
 
+	/** Oval cross-section for a round solid. Off keeps the two radii matched. */
+	ovalChoice(feature: Feature) {
+		const document = this.document as CadDocument | null;
+		const on = Number(document?.parameters?.[`${feature.id}.oval`]) > 0;
+		return html`
+			<label class="check">
+				<input type="checkbox" .checked=${on} @change=${(event: Event) => this.chooseOval(feature, (event.target as HTMLInputElement).checked)} />
+				Oval
+			</label>
+		`;
+	}
+
+	/** Turns the oval radii on or off, and seeds the second radius from the first. */
+	chooseOval(feature: Feature, on: boolean) {
+		const document = this.document as CadDocument | null;
+		this.dispatchEvent(new CustomEvent('parameter', { detail: { name: `${feature.id}.oval`, value: on ? '1' : '0' }, bubbles: true }));
+
+		if (!on || !document) return;
+		if (!(Number(document.parameters[`${feature.id}.radiusY`]) > 0)) {
+			this.dispatchEvent(new CustomEvent('parameter', { detail: { name: `${feature.id}.radiusY`, value: String(document.parameters[feature.radius || ''] ?? '') }, bubbles: true }));
+		}
+		if (feature.type === 'tube' && !(Number(document.parameters[`${feature.id}.innerY`]) > 0)) {
+			this.dispatchEvent(new CustomEvent('parameter', { detail: { name: `${feature.id}.innerY`, value: String(document.parameters[feature.inner || ''] ?? '') }, bubbles: true }));
+		}
+		if (feature.type === 'cone' && document.parameters[`${feature.id}.innerY`] === undefined) {
+			this.dispatchEvent(new CustomEvent('parameter', { detail: { name: `${feature.id}.innerY`, value: String(document.parameters[feature.inner || `${feature.id}.inner`] ?? 0) }, bubbles: true }));
+		}
+	}
+
 	sliceAxis(feature: Feature) {
 		const document = this.document as CadDocument | null;
 		const code = String(document?.parameters?.[`${feature.id}.axis`] ?? 2);
@@ -872,9 +902,12 @@ function selectionFields(document: CadDocument | null, feature?: Feature): [stri
 			if (typeof constraint.value === 'string') push(constraint.value, labelFor(constraint.value), constraint.value, constraint.type === 'angle' ? '°' : 'mm');
 		}
 	}
+	const oval = (feature.type === 'cylinder' || feature.type === 'sphere' || feature.type === 'cone' || feature.type === 'tube') && Number(document.parameters[`${feature.id}.oval`]) > 0;
 	for (const [name, label] of shapeLabels(feature.type)) {
 		const key = typeof feature[name] === 'string' ? feature[name] : feature.type === 'cone' && name === 'inner' ? `${feature.id}.inner` : undefined;
 		if (typeof key === 'string') push(name, label, key, name === 'sides' ? '' : 'mm');
+		if (oval && name === 'radius') fields.push(['radiusY', feature.type === 'tube' ? 'Outer radius Y' : feature.type === 'cone' ? 'Radius 1 Y' : 'Radius Y', `${feature.id}.radiusY`, 'mm']);
+		if (oval && name === 'inner' && (feature.type === 'tube' || feature.type === 'cone')) fields.push(['innerY', feature.type === 'tube' ? 'Inner radius Y' : 'Radius 2 Y', `${feature.id}.innerY`, 'mm']);
 	}
 	const pickedEdges = !!feature.edges?.length;
 	if (feature.type === 'fillet' && !pickedEdges) push('radius', feature.edge?.endsWith('.edge') ? 'Round' : 'Radius', feature.radius);
@@ -985,6 +1018,15 @@ function fieldValue(document: CadDocument | null, key: string): string {
 	if (!match) {
 		const value = document.parameters?.[key];
 		if (value === undefined && key.endsWith('.inner') && document.features.find((item) => item.id === key.slice(0, -'.inner'.length))?.type === 'cone') return showNumber(0);
+		if (value === undefined && key.endsWith('.radiusY')) {
+			const owner = document.features.find((item) => item.id === key.slice(0, -'.radiusY'.length));
+			return showNumber(owner?.radius ? document.parameters?.[owner.radius] ?? '' : '');
+		}
+		if (value === undefined && key.endsWith('.innerY')) {
+			const owner = document.features.find((item) => item.id === key.slice(0, -'.innerY'.length));
+			if (owner?.type === 'cone') return showNumber(document.parameters?.[owner.inner || `${owner.id}.inner`] ?? 0);
+			return showNumber(owner?.inner ? document.parameters?.[owner.inner] ?? '' : '');
+		}
 		if (value === undefined && /\.p[xyz]$/.test(key)) return showNumber(0);
 		return showNumber(value ?? '');
 	}

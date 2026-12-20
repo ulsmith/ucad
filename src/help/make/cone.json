@@ -7,7 +7,9 @@
     "cone",
     "taper",
     "funnel",
-    "point"
+    "point",
+    "oval",
+    "ellipse"
   ],
   "refusals": [
     "A cone needs a radius of at least 0.4 mm"
@@ -16,11 +18,11 @@
     {
       "title": "Cone",
       "figure": "solid.svg",
-      "rule": "Set either end to 0 and the cone comes to a point.",
+      "rule": "Set either end to 0 and the cone comes to a point. Oval lets you set a Y radius at each end.",
       "steps": [
         {
           "tool": "cone",
-          "text": "Cone. Bottom radius and top radius are in Properties."
+          "text": "Cone. Bottom radius and top radius are in Properties. Tick Oval for an elliptical cone."
         }
       ]
     }

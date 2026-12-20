@@ -726,7 +726,7 @@ export function duplicateFeature(document: CadDocument, featureId: string, folde
 		created[field] = key;
 		document.parameters[key] = document.parameters[from];
 	}
-	for (const suffix of ['form', 'hand', 'starts', 'px', 'py', 'pz', 'anchored', 'centered']) {
+	for (const suffix of ['form', 'hand', 'starts', 'px', 'py', 'pz', 'anchored', 'centered', 'oval', 'radiusY', 'innerY']) {
 		const value = document.parameters[`${source.id}.${suffix}`];
 		if (value !== undefined) document.parameters[`${created.id}.${suffix}`] = value;
 	}
@@ -954,7 +954,7 @@ function copyShapeValues(target: CadDocument, source: CadDocument, from: Primiti
 		created[field] = key;
 		target.parameters[key] = source.parameters[fromKey];
 	}
-	for (const suffix of ['form', 'hand', 'starts', 'px', 'py', 'pz', 'anchored', 'centered']) {
+	for (const suffix of ['form', 'hand', 'starts', 'px', 'py', 'pz', 'anchored', 'centered', 'oval', 'radiusY', 'innerY']) {
 		const value = source.parameters[`${from.id}.${suffix}`];
 		if (value !== undefined) target.parameters[`${created.id}.${suffix}`] = value;
 	}

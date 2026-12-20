@@ -6,17 +6,20 @@
   "words": [
     "sphere",
     "ball",
-    "round"
+    "round",
+    "oval",
+    "ellipse",
+    "ellipsoid"
   ],
   "pages": [
     {
       "title": "Sphere",
       "figure": "solid.svg",
-      "rule": "A sphere is a ball. The radius is in Properties.",
+      "rule": "A sphere is a ball. The radius is in Properties. Oval lets you set a second radius.",
       "steps": [
         {
           "tool": "sphere",
-          "text": "Sphere. Set the radius."
+          "text": "Sphere. Set the radius. Tick Oval for an ellipsoid."
         }
       ]
     }
