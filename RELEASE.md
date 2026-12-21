@@ -1,3 +1,8 @@
+# NEXT
+
+- fix for pivot distance being doubled when using cones to rotate around a pivot.
+- fix for clearing selection on workspace when clicking on empty space.
+
 # 0.0.10
 
 - Privacy Policy and Terms of Service

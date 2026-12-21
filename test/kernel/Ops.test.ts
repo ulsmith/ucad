@@ -111,6 +111,10 @@ test('a feature edit can be restored, and a shape can be nudged', () => {
 	expect(back.features.some((feature) => feature.type === 'cylinder')).toBe(false);
 	applyOp(document, { type: 'offset', feature: 'cube-1', x: 5, y: 0, z: 0 });
 	expect(document.parameters['cube-1.x']).toBe(5);
+	applyOp(document, { type: 'offset', feature: 'cube-1', x: 5, y: 0, z: 0, rz: -120, px: 0, py: 0, pz: 0 });
+	expect(document.parameters['cube-1.x']).toBeCloseTo(-2.5, 4);
+	expect(document.parameters['cube-1.y']).toBeCloseTo(-4.3301, 4);
+	expect(document.parameters['cube-1.rz']).toBe(-120);
 	applyOp(document, {
 		type: 'configurations',
 		active: 'short',

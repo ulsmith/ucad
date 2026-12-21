@@ -7293,8 +7293,12 @@ class CadWorkspace extends CustomHTMLElement {
 			return;
 		}
 		const read = (key?: string) => (key ? Number(document.parameters[key]) || 0 : 0);
-		const pose = { x: read(feature.x), y: read(feature.y), z: read(feature.z), rx: read(feature.rx), ry: read(feature.ry), rz: read(feature.rz), [axis]: value };
-		const pivot = axis.startsWith('r') ? this.turnPivot(featureId) : null;
+		const held = ((this.pendingPose || {}) as Record<string, { x: number; y: number; z: number; px?: number; py?: number; pz?: number }>)[sentId];
+		const keep = !!held && axis.startsWith('r');
+		const pose = { x: keep ? held.x : read(feature.x), y: keep ? held.y : read(feature.y), z: keep ? held.z : read(feature.z), rx: read(feature.rx), ry: read(feature.ry), rz: read(feature.rz), [axis]: value };
+		const pivot = axis.startsWith('r')
+			? (keep && Number.isFinite(held.px) && Number.isFinite(held.py) && Number.isFinite(held.pz) ? { x: held.px as number, y: held.py as number, z: held.pz as number } : this.turnPivot(featureId))
+			: null;
 		if (this.pendingParameters) {
 			clearTimeout(this.parameterTimer);
 			void this.flushParameters();
@@ -7310,12 +7314,12 @@ class CadWorkspace extends CustomHTMLElement {
 			...(this.pendingPose || {}),
 			[sentId]: {
 				featureId: sentId,
-				x: number('x'),
-				y: number('y'),
-				z: number('z'),
-				rx: number('rx'),
-				ry: number('ry'),
-				rz: number('rz'),
+				x: pose.x,
+				y: pose.y,
+				z: pose.z,
+				rx: pose.rx,
+				ry: pose.ry,
+				rz: pose.rz,
 				px: pivot?.x,
 				py: pivot?.y,
 				pz: pivot?.z,
@@ -7393,7 +7397,11 @@ class CadWorkspace extends CustomHTMLElement {
 				const pivot = Number.isFinite(pose.px) && Number.isFinite(pose.py) && Number.isFinite(pose.pz)
 					? { x: pose.px as number, y: pose.py as number, z: pose.pz as number }
 					: turning ? this.turnPivot(pose.featureId) : null;
-				await this.sendOffset(pose.featureId, pose.x, pose.y, pose.z, { rx: pose.rx, ry: pose.ry, rz: pose.rz }, pivot, false);
+				this.pendingOffset = {
+					...(this.pendingOffset || {}),
+					[pose.featureId]: { featureId: pose.featureId, x: pose.x, y: pose.y, z: pose.z, rx: pose.rx, ry: pose.ry, rz: pose.rz, px: pivot?.x, py: pivot?.y, pz: pivot?.z },
+				};
+				await this.enqueueEdit(() => this.postOffset());
 			}
 		} finally {
 			const replaced = this.pendingPose || this.moveId;
@@ -7780,8 +7788,7 @@ class CadWorkspace extends CustomHTMLElement {
 				next = posedDocument(next, pose.featureId, pose.x, pose.y, pose.z, { rx: pose.rx, ry: pose.ry, rz: pose.rz }, pivot);
 			}
 			for (const pose of waiting) {
-				const group = isGroupFeature(next.features.find((item) => item.id === pose.featureId));
-				const pivot = group && Number.isFinite(pose.px) && Number.isFinite(pose.py) && Number.isFinite(pose.pz) ? { x: pose.px as number, y: pose.py as number, z: pose.pz as number } : null;
+				const pivot = Number.isFinite(pose.px) && Number.isFinite(pose.py) && Number.isFinite(pose.pz) ? { x: pose.px as number, y: pose.py as number, z: pose.pz as number } : null;
 				next = posedDocument(next, pose.featureId, pose.x, pose.y, pose.z, { rx: pose.rx, ry: pose.ry, rz: pose.rz }, pivot);
 			}
 			next = {

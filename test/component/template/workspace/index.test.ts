@@ -125,6 +125,8 @@ type Page = HTMLElement & {
 	compoundPick: string;
 	queueParameter: (name: string, number: number) => void;
 	applyShared: (names: string[], value: string, label?: string, count?: number) => void;
+	changeParameter: (name: string, value: string) => Promise<void>;
+	flushPose: () => Promise<void>;
 	flushWork: () => Promise<void>;
 	endMode: () => void;
 	finishSketch: () => void;
@@ -345,6 +347,53 @@ test('a cube part can be copied, renamed, measured, and saved', async () => {
 		expect(page.error || page.status).toBeTruthy();
 	} finally {
 		HTMLAnchorElement.prototype.click = click;
+		page.remove();
+	}
+});
+
+test('a cone turn around a pivot uses that distance once', async () => {
+	const page = await guestPage();
+	try {
+		const before = page.document?.id || '';
+		page.onAction({ detail: { action: 'new' } });
+		await until(() => {
+			const id = page.document?.id || '';
+			return id && id !== before && page.document?.features;
+		});
+		const id = page.document?.id || '';
+		let document = applyCommand(page.document as never, { command: 'cone' } as never) as Cad;
+		const bodyId = document.bodies?.[0]?.id || '';
+		document = applyCommand(document as never, { command: 'cone', into: bodyId } as never) as Cad;
+		document = {
+			...document,
+			mesh,
+			bodies: (document.bodies || []).map((body) => ({ ...body, mesh, placement: body.placement || { x: 0, y: 0, z: 0, rx: 0, ry: 0, rz: 0 } })),
+		};
+		const stored = await readPart('guest', id);
+		if (!stored) throw new Error('The new part was not stored.');
+		stored.document = document;
+		stored.version = document.version || 1;
+		stored.name = document.name;
+		await savePart(stored);
+		page.adopt(document);
+		await until(() => (page.document?.features || []).filter((feature) => feature.type === 'cone').length === 2);
+		const cone = (page.document?.features || []).find((feature) => feature.type === 'cone');
+		const coneId = cone?.id || '';
+		page.selected = coneId;
+		page.picked = [coneId];
+		await page.changeParameter(`pose:${coneId}:x`, '27');
+		await page.changeParameter(`pose:${coneId}:y`, '10');
+		await page.flushPose();
+		await page.editChain;
+		await page.changeParameter(`pivot:${coneId}:x`, '-5');
+		await page.flushWork();
+		await page.changeParameter(`pose:${coneId}:rz`, '-120');
+		await page.flushPose();
+		await page.editChain;
+		expect(page.document?.parameters?.[`${coneId}.x`]).toBeCloseTo(19.5, 3);
+		expect(page.document?.parameters?.[`${coneId}.y`]).toBeCloseTo(5.6699, 3);
+		expect(page.document?.parameters?.[`${coneId}.rz`]).toBe(-120);
+	} finally {
 		page.remove();
 	}
 });
