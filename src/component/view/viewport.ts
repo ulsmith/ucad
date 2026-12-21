@@ -286,6 +286,7 @@ class CadViewport extends CustomHTMLElement {
 
 	disconnected() {
 		this.disarmTouchHold();
+		this.dropEmptyClear();
 		this.flushView();
 		this.stopTurn();
 		this.stopNudge();
@@ -1510,6 +1511,7 @@ class CadViewport extends CustomHTMLElement {
 
 	pointerDown(event) {
 		releaseFocus();
+		this.dropEmptyClear();
 		if (event.pointerType === 'touch') {
 			this.noteTouch(event);
 			event.preventDefault();
@@ -2079,6 +2081,7 @@ class CadViewport extends CustomHTMLElement {
 		}
 		if (gesture.kind === 'orbit') {
 			if (!this.move) this.style.cursor = this.measuring ? 'crosshair' : '';
+			if (!gesture.moved && !this.move && !this.measuring && !this.edgePick && (this.tool || 'select') === 'select') this.noteEmptyClick();
 			return;
 		}
 		if (gesture.kind === 'shift') {
@@ -3390,6 +3393,32 @@ class CadViewport extends CustomHTMLElement {
 		event.stopPropagation();
 	}
 
+	/** Drops a pending empty-workspace deselect. */
+	dropEmptyClear() {
+		if (this.emptyClearTimer) window.clearTimeout(this.emptyClearTimer);
+		this.emptyClearTimer = 0;
+	}
+
+	/** A still single click on empty space clears the selection. A second click keeps it. */
+	noteEmptyClick() {
+		const now = Date.now();
+
+		if (this.emptyClickAt && now - this.emptyClickAt < 300) {
+			this.emptyClickAt = 0;
+			this.dropEmptyClear();
+
+			return;
+		}
+
+		this.emptyClickAt = now;
+		this.dropEmptyClear();
+		this.emptyClearTimer = window.setTimeout(() => {
+			this.emptyClearTimer = 0;
+			this.emptyClickAt = 0;
+			this.emit({ clearSelection: true });
+		}, 300);
+	}
+
 	/** A second or third finger pans from its centre and zooms from how far apart the fingers are. */
 	noteTouch(event) {
 		if (!this.touches) this.touches = new Map();
@@ -3401,6 +3430,7 @@ class CadViewport extends CustomHTMLElement {
 	}
 
 	pointerCancel(event) {
+		this.dropEmptyClear();
 		this.disarmTouchHold();
 		if (event?.pointerType === 'touch') this.forgetTouch(event.pointerId);
 		if (this.gesture?.kind === 'navigate' && this.touches?.size >= 2) {

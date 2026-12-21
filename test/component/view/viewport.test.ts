@@ -415,6 +415,83 @@ test('the viewport draws a part and answers the pointer', async () => {
 	expect(view.isConnected).toBe(true);
 });
 
+test('a clean empty workspace click clears the selection', async () => {
+	window.requestAnimationFrame = () => 1;
+	window.cancelAnimationFrame = () => undefined;
+	HTMLElement.prototype.setPointerCapture = () => undefined;
+	HTMLElement.prototype.releasePointerCapture = () => undefined;
+	HTMLElement.prototype.hasPointerCapture = () => false;
+	HTMLCanvasElement.prototype.getContext = (() => {
+		const context = new Proxy(
+			{},
+			{
+				get(_target, prop) {
+					if (prop === 'createImageData') return (width: number, height: number) => ({ width, height, data: new Uint8ClampedArray(width * height * 4) });
+					if (prop === 'measureText') return () => ({ width: 12 });
+					return () => undefined;
+				},
+				set() {
+					return true;
+				},
+			},
+		);
+		return context;
+	}) as unknown as typeof HTMLCanvasElement.prototype.getContext;
+
+	const view = await shown();
+	view.tool = 'select';
+	view.mesh = quad('cube-1.end');
+	view.bodies = [{ id: 'body-1', features: ['cube-1'], mesh: quad('cube-1.end'), placement }];
+	view.picked = ['cube-1'];
+	view.draw();
+	const canvas = view.shadowRoot?.querySelector('canvas.gl') as HTMLCanvasElement;
+	const hitFace = (view as unknown as { hitFace: (event: { clientX: number; clientY: number }) => { id?: string } | null }).hitFace;
+	let empty = { x: 8, y: 8 };
+	let solid = { x: 400, y: 300 };
+	for (let y = 8; y < 600; y += 40) {
+		for (let x = 8; x < 800; x += 40) {
+			const hit = hitFace.call(view, { clientX: x, clientY: y });
+			if (!hit && empty.x === 8 && empty.y === 8) empty = { x, y };
+			if (hit?.id && solid.x === 400 && solid.y === 300) solid = { x, y };
+		}
+	}
+	expect(hitFace.call(view, { clientX: empty.x, clientY: empty.y })).toBeFalsy();
+	expect(hitFace.call(view, { clientX: solid.x, clientY: solid.y })?.id).toBeTruthy();
+
+	const clears: boolean[] = [];
+	view.addEventListener('sketch', (event) => {
+		if ((event as CustomEvent).detail?.clearSelection) clears.push(true);
+	});
+
+	/** A still click at one canvas point. */
+	const click = (x: number, y: number) => {
+		canvas.dispatchEvent(pointer('pointerdown', { button: 0, clientX: x, clientY: y }));
+		canvas.dispatchEvent(pointer('pointerup', { button: 0, clientX: x, clientY: y }));
+	};
+
+	click(empty.x, empty.y);
+	await new Promise((resolve) => setTimeout(resolve, 340));
+	expect(clears).toEqual([true]);
+
+	clears.length = 0;
+	click(empty.x, empty.y);
+	click(empty.x, empty.y);
+	await new Promise((resolve) => setTimeout(resolve, 340));
+	expect(clears).toEqual([]);
+
+	click(solid.x, solid.y);
+	await new Promise((resolve) => setTimeout(resolve, 340));
+	expect(clears).toEqual([]);
+
+	canvas.dispatchEvent(pointer('pointerdown', { button: 0, clientX: empty.x, clientY: empty.y }));
+	canvas.dispatchEvent(pointer('pointermove', { buttons: 1, clientX: empty.x + 24, clientY: empty.y + 16 }));
+	canvas.dispatchEvent(pointer('pointerup', { button: 0, clientX: empty.x + 24, clientY: empty.y + 16 }));
+	await new Promise((resolve) => setTimeout(resolve, 340));
+	expect(clears).toEqual([]);
+
+	view.disconnected();
+});
+
 test('an edge counts as picked only on the body that already rounds it', async () => {
 	const { edgeTaken } = await import('@/component/view/viewport');
 	const line = [[0, 0, 0], [10, 0, 0]];
