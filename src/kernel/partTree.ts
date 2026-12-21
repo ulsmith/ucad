@@ -289,8 +289,8 @@ export function viewOf(document, view) {
  * A hovered or selected node drawn as a ghost.
  * A selected node that is already drawn is not ghosted. A visible merge is drawn
  * even though `shown` lists its members, so selecting it adds nothing.
- * Hover still ghosts a member, and a merge, so either can be told apart from the solid on screen.
- * A drawn root that is itself in `shown` is the solid, so hovering it adds nothing.
+ * Hover still ghosts a member, a merge, and a drawn root, so the hovered solid
+ * can be told apart even when another body sits in front of it.
  */
 export function ghostsOf(document, view, focus) {
 	const tree = partTree(document);
@@ -312,7 +312,7 @@ export function ghostsOf(document, view, focus) {
 		if (drawn(id)) continue;
 		add(id);
 	}
-	if (hovered && !(shown.has(hovered) && !tree.parent.has(hovered))) add(hovered);
+	if (hovered) add(hovered);
 	return out;
 }
 

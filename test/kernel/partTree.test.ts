@@ -35,6 +35,14 @@ test('selecting a visible merge does not ghost it, and hovering it does while a 
 	expect(ghostsOf(item.document, view, { hovered: 'merge-1', selected: ['cube-1'] })).toEqual(['merge-1']);
 });
 
+test('hovering a drawn root still ghosts it', () => {
+	const item = treeCases.find((entry) => entry.name === 'open part');
+	const view = { revealed: [], concealed: [] };
+	expect(viewOf(item.document, view).bodies[0].shown).toContain('diff-1');
+	expect(ghostsOf(item.document, view, { selected: ['diff-1'] })).toEqual([]);
+	expect(ghostsOf(item.document, view, { hovered: 'diff-1' })).toEqual(['diff-1']);
+});
+
 test('a member of a hidden merge can be shown on its own', () => {
 	const item = treeCases.find((entry) => entry.name === 'two merges stay two merges');
 	const hidden = { revealed: [], concealed: ['merge-1'] };
