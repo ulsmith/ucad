@@ -22,7 +22,7 @@ const features = [
 	{ id: 'loft-1', type: 'loft', sketches: ['sketch-1'], guide: 'sketch-2', distance: 'loft-1.distance' },
 	{ id: 'hole-1', type: 'hole', face: 'extrude-1.end', profile: 'circle-1' },
 	{ id: 'cut-1', type: 'cut', face: 'extrude-1.end', sketch: 'sketch-1' },
-	{ id: 'fillet-1', type: 'fillet', edge: 'extrude-1.edge', radius: 'fillet-1.radius', edges: [{ amount: 'fillet-1.a' }] },
+	{ id: 'fillet-1', type: 'fillet', edge: 'extrude-1.edge', radius: 'fillet-1.radius', edges: [{ amount: 'fillet-1.a', amount2: 'fillet-1.b' }] },
 	{ id: 'chamfer-1', type: 'chamfer', edge: 'extrude-1.edge', distance: 'chamfer-1.distance', edges: [{ amount: 'chamfer-1.a' }] },
 	{ id: 'shell-1', type: 'shell', face: 'extrude-1.end', wall: 'shell-1.wall' },
 	{ id: 'slice-1', type: 'slice', target: 'extrude-1', start: 'slice-1.start', end: 'slice-1.end' },
@@ -47,6 +47,7 @@ test('an extrude depends on its sketch, and a later solid depends on the one bef
 test('changing a parameter reaches the feature that reads it', () => {
 	const hit = affectedByParameters(features as never, ['extrude-1.distance']);
 	expect(hit.has('extrude-1')).toBe(true);
+	expect(affectedByParameters(features as never, ['fillet-1.b']).has('fillet-1')).toBe(true);
 	expect(affectedFeatures(features as never, []).size).toBe(0);
 	const ordered = featureEdges(features as never, [{ features: ['sketch-1', 'extrude-1', 'cube-1'] }]);
 	expect(ordered).toContainEqual({ from: 'extrude-1', to: 'cube-1' });

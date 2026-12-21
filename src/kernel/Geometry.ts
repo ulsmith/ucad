@@ -3,7 +3,7 @@ import type { Region } from '@/kernel/SketchItems';
 
 export type LoopPoint = { x: number; y: number; sagitta?: number; bias?: number };
 
-export type EdgeStep = { id: string; at: [number, number, number]; along: [number, number, number]; amount: number; key?: string };
+export type EdgeStep = { id: string; at: [number, number, number]; along: [number, number, number]; amount: number; key?: string; mode?: 'uniform' | 'edge' | 'side'; amount2?: number; key2?: string; flip?: boolean };
 
 type StepPose = { x?: number; y?: number; z?: number; rx?: number; ry?: number; rz?: number };
 

@@ -1,6 +1,6 @@
-import { Body, CadDocument, ExtrudeFeature, Feature, Instance, Mesh, MeshGroup, Parameters, PatternFeature, SketchFeature, SketchFrame } from '@/types/model';
+import { Body, CadDocument, EdgePick, ExtrudeFeature, Feature, Instance, Mesh, MeshGroup, Parameters, PatternFeature, SketchFeature, SketchFrame } from '@/types/model';
 import { affectedFeatures, earlierFeatures, isPrimitive } from '@/kernel/Graph';
-import { buildBodies, buildBody, compoundBodies, formatGeometryTimings, fuseBodies, geometryTimings, resetGeometryAsked, SolidRecipe, SolidStep } from '@/kernel/Geometry';
+import { buildBodies, buildBody, compoundBodies, EdgeStep, formatGeometryTimings, fuseBodies, geometryTimings, resetGeometryAsked, SolidRecipe, SolidStep } from '@/kernel/Geometry';
 import { anchorCorners, centerPrisms, coneEnds, crossBodyDiff, ensureBodies, loosenFusedGroups, recordMerges, refreshApartMeshes, refreshFaceLabels, separateLooseSolids, treeModel } from '@/kernel/Migrate';
 import { identityPlacement, placementMatrix } from '@/kernel/placementMath';
 import { carryGroupPoses } from '@/kernel/compoundMove';
@@ -670,7 +670,7 @@ function compile(document: CadDocument, parameters: Parameters, source?: CadDocu
 		if ((feature.type === 'fillet' || feature.type === 'chamfer') && feature.edges?.length) {
 			requireRecipe(feature.edge, knownEdges, 'edge');
 			const owner = feature.edge.split('.')[0];
-			const picks = feature.edges.map((pick) => ({ id: pick.id, at: pick.at, along: pick.along, amount: measureParam(parameters, pick.amount), key: pick.amount }));
+			const picks = feature.edges.map((pick) => trimPick(pick, parameters));
 			if (feature.type === 'fillet') steps.push({ op: 'fillet', name: feature.id, radius: 0, atZ: 0, picks, owner });
 			else steps.push({ op: 'chamfer', name: feature.id, distance: 0, atZ: 0, picks, owner });
 			continue;
@@ -1404,6 +1404,17 @@ function measureParam(parameters: Parameters, name: string): number {
 	return value;
 }
 
+/** One picked edge, with the second size when that edge is not uniform. */
+function trimPick(pick: EdgePick, parameters: Parameters): EdgeStep {
+	const row: EdgeStep = { id: pick.id, at: pick.at, along: pick.along, amount: measureParam(parameters, pick.amount), key: pick.amount };
+	if ((pick.mode !== 'edge' && pick.mode !== 'side') || !pick.amount2) return row;
+	row.mode = pick.mode;
+	row.amount2 = measureParam(parameters, pick.amount2);
+	row.key2 = pick.amount2;
+	if (pick.flip) row.flip = true;
+	return row;
+}
+
 function circleInside(loop: { x: number; y: number }[], circle: { x: number; y: number; radius: number }): boolean {
 	for (let step = 0; step < 24; step++) {
 		const angle = (Math.PI * 2 * step) / 24;
@@ -1452,7 +1463,10 @@ function referencedParameters(document: CadDocument): Set<string> {
 		if (feature.type === 'fillet') names.add(feature.radius);
 		if (feature.type === 'shell') names.add(feature.wall);
 		if (feature.type === 'sweep' && feature.radius) names.add(feature.radius);
-		if (feature.type === 'fillet' || feature.type === 'chamfer') for (const pick of feature.edges || []) names.add(pick.amount);
+		if (feature.type === 'fillet' || feature.type === 'chamfer') for (const pick of feature.edges || []) {
+			names.add(pick.amount);
+			if (pick.amount2) names.add(pick.amount2);
+		}
 		if (feature.type === 'pattern') names.add(feature.spacing);
 	}
 	return names;

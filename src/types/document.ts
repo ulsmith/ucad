@@ -34,7 +34,7 @@ export type Feature = {
 	ry?: string;
 	rz?: string;
 	edge?: string;
-	edges?: { id: string; at: [number, number, number]; along: [number, number, number]; amount: string }[];
+	edges?: { id: string; at: [number, number, number]; along: [number, number, number]; amount: string; mode?: 'uniform' | 'edge' | 'side'; amount2?: string; flip?: boolean }[];
 	face?: string;
 	wall?: string;
 	thickness?: string;

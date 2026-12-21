@@ -579,3 +579,44 @@ test('a round or chamfer uses 2 mm when the edge can take it, and the widest fit
 	]));
 	expect(rim.fitted || []).toEqual([]);
 }, 120000);
+
+test('a round can taper along an edge, and a chamfer can use two distances', async () => {
+	await import('@/worker/geometry');
+	const tapered = await built('part-trim', 'body-taper', chain([
+		primitive('cube-1', 'cube'),
+		{ op: 'fillet', name: 'fillet-1', radius: 0.5, picks: [{ id: 'e1', at: [20, 0, 10], along: [0, 0, 1], amount: 0.4, amount2: 1.2, mode: 'edge', key: 'fillet-1.e1', key2: 'fillet-1.e1.b' }], owner: 'cube-1' },
+	]));
+	expect(tapered.bodies[0].indices.length).toBeGreaterThan(0);
+
+	const swapped = await built('part-trim', 'body-swap', chain([
+		primitive('cube-1', 'cube'),
+		{ op: 'fillet', name: 'fillet-1', radius: 0.5, picks: [{ id: 'e1', at: [20, 0, 10], along: [0, 0, 1], amount: 0.4, amount2: 1.2, mode: 'edge', flip: true, key: 'fillet-1.e1', key2: 'fillet-1.e1.b' }], owner: 'cube-1' },
+	]));
+	expect(swapped.bodies[0].indices.length).toBeGreaterThan(0);
+	const nearCorner = (positions: number[], z: number) => {
+		let best = Infinity;
+		for (let i = 0; i < positions.length; i += 3) {
+			if (Math.abs(positions[i + 2] - z) > 1.5) continue;
+			best = Math.min(best, Math.hypot(positions[i] - 20, positions[i + 1]));
+		}
+		return best;
+	};
+	expect(nearCorner(tapered.bodies[0].positions, 1) < nearCorner(tapered.bodies[0].positions, 19)).not.toBe(nearCorner(swapped.bodies[0].positions, 1) < nearCorner(swapped.bodies[0].positions, 19));
+
+	const sided = await built('part-trim', 'body-side', chain([
+		primitive('cube-1', 'cube'),
+		{ op: 'chamfer', name: 'chamfer-1', distance: 0.4, picks: [{ id: 'e1', at: [20, 0, 10], along: [0, 0, 1], amount: 0.4, amount2: 1.2, mode: 'side', key: 'chamfer-1.e1', key2: 'chamfer-1.e1.b' }], owner: 'cube-1' },
+	]));
+	expect(sided.bodies[0].indices.length).toBeGreaterThan(0);
+
+	const flipped = await built('part-trim', 'body-flip', chain([
+		primitive('cube-1', 'cube'),
+		{ op: 'chamfer', name: 'chamfer-1', distance: 0.4, picks: [{ id: 'e1', at: [20, 0, 10], along: [0, 0, 1], amount: 0.4, amount2: 1.2, mode: 'side', flip: true, key: 'chamfer-1.e1', key2: 'chamfer-1.e1.b' }], owner: 'cube-1' },
+	]));
+	expect(flipped.bodies[0].indices.length).toBeGreaterThan(0);
+
+	await expect(built('part-trim', 'body-closed', chain([
+		primitive('cyl-1', 'cylinder', { radius: 8, height: 20 }),
+		{ op: 'fillet', name: 'fillet-1', radius: 0.4, picks: [{ id: 'e1', at: [8, 0, 20], along: [0, 1, 0], amount: 0.4, amount2: 0.8, mode: 'edge' }], owner: 'cyl-1' },
+	]))).rejects.toThrow(/same radius at both ends/);
+}, 120000);

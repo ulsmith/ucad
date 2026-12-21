@@ -13,7 +13,9 @@
   "refusals": [
     "Round needs a solid",
     "Round has to be smaller than the solid",
-    "Round stays on one part"
+    "Round stays on one part",
+    "Round uses Uniform or Edge",
+    "Round needs the same radius at both ends of a closed edge"
   ],
   "pages": [
     {
@@ -23,7 +25,7 @@
       "steps": [
         {
           "tool": "fillet",
-          "text": "Round. Click the edges, then set the radius in Properties."
+          "text": "Round. Click the edges, then set the radius in Properties. Edge uses a radius at each end of that edge. Flip swaps those ends."
         }
       ]
     }

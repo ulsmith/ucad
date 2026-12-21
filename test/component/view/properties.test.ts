@@ -69,6 +69,34 @@ test('properties show the selected solid, a thread, and a hinge', async () => {
 	panel.addEdge(fillet);
 	panel.removeEdge('fillet-1', 'e1');
 	panel.dropTrim('fillet-1');
+	panel.chooseEdgeMode('fillet-1', 'e1', 'edge');
+	panel.flipEdge('chamfer-1', 'e1', 'side', true);
+	if (fillet && 'edges' in fillet && fillet.edges?.[0]) {
+		fillet.edges[0].mode = 'edge';
+		fillet.edges[0].amount2 = 'fillet-1.e1.b';
+		document.parameters['fillet-1.e1.b'] = 2;
+	}
+	panel.selected = 'fillet-1';
+	panel.document = document;
+	await paint();
+	expect(panel.shadowRoot?.textContent).toMatch(/Start|End|Uniform|Edge|Flip/);
+	expect(panel.shadowRoot?.querySelector('button.trash')).toBeTruthy();
+	const chamfer = document.features.find((feature) => feature.id === 'chamfer-1');
+	if (chamfer && chamfer.type === 'chamfer') {
+		chamfer.edges = [
+			{ id: 'e1', at: [0, 0, 20], along: [1, 0, 0], amount: 'chamfer-1.e1' },
+			{ id: 'e2', at: [0, 0, 20], along: [0, 1, 0], amount: 'chamfer-1.e2', mode: 'side', amount2: 'chamfer-1.e2.b' },
+		];
+		document.parameters['chamfer-1.e1'] = 2;
+		document.parameters['chamfer-1.e2'] = 2;
+		document.parameters['chamfer-1.e2.b'] = 6;
+	}
+	panel.selected = 'chamfer-1';
+	panel.document = { ...document };
+	await paint();
+	const labels = [...(panel.shadowRoot?.querySelectorAll('cad-field') || [])].map((field) => (field as HTMLElement & { label?: string }).label);
+	expect(labels).toEqual(expect.arrayContaining(['Distance 1', 'Distance 2A', 'Distance 2B']));
+	expect(panel.shadowRoot?.textContent).toMatch(/Flip/);
 	expect(names).toContain('thread-1.form');
 	const cubes = document.features.filter((feature) => feature.type === 'cube').map((feature) => feature.id);
 	panel.picked = cubes;

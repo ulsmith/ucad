@@ -12,7 +12,9 @@
   "refusals": [
     "Chamfer needs a solid",
     "Chamfer has to be smaller than the edge it trims",
-    "Chamfer stays on one part"
+    "Chamfer stays on one part",
+    "Chamfer uses Uniform or Side",
+    "Chamfer needs two faces on that edge"
   ],
   "pages": [
     {
@@ -22,7 +24,7 @@
       "steps": [
         {
           "tool": "chamfer",
-          "text": "Chamfer. Click the edge, then set the distance in Properties."
+          "text": "Chamfer. Click the edge, then set the distance in Properties. Side uses a distance on each face."
         }
       ]
     }

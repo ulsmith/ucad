@@ -513,7 +513,7 @@ function retargetCopy(copy: Feature, idMap: Map<string, string>, known: Set<stri
 	}
 	if (copy.sketches) copy.sketches = copy.sketches.map((value) => rewriteCopied(value, idMap));
 	if (copy.tools) copy.tools = copy.tools.map((value) => rewriteCopied(value, idMap));
-	if (copy.edges) copy.edges = copy.edges.map((pick) => ({ ...pick, amount: rewriteCopied(pick.amount, idMap) }));
+	if (copy.edges) copy.edges = copy.edges.map((pick) => ({ ...pick, amount: rewriteCopied(pick.amount, idMap), ...(pick.amount2 ? { amount2: rewriteCopied(pick.amount2, idMap) } : {}) }));
 	if (copy.bends) {
 		copy.bends = copy.bends.map((bend) => ({
 			...bend,
@@ -766,7 +766,13 @@ function trimStep(document: CadDocument, feature: Feature): Record<string, unkno
 	if (!owner) return null;
 	const amount = (key?: string) => (key ? Number(document.parameters[key]) || 0 : 0);
 	if (feature.edges?.length) {
-		const picks = feature.edges.map((pick) => ({ id: pick.id, at: pick.at, along: pick.along, amount: amount(pick.amount) }));
+		const picks = feature.edges.map((pick) => ({
+			id: pick.id,
+			at: pick.at,
+			along: pick.along,
+			amount: amount(pick.amount),
+			...((pick.mode === 'edge' || pick.mode === 'side') && pick.amount2 ? { mode: pick.mode, amount2: amount(pick.amount2), ...(pick.flip ? { flip: true } : {}) } : {}),
+		}));
 		if (feature.type === 'fillet') return { op: 'fillet', name: feature.id, radius: 0, atZ: 0, picks, owner };
 		return { op: 'chamfer', name: feature.id, distance: 0, atZ: 0, picks, owner };
 	}

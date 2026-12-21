@@ -397,7 +397,7 @@ function tightestTrim(document: CadDocument, solidId: string): number {
 		if (String(feature.edge || '').split('.')[0] !== solidId) continue;
 		const picks = feature.edges || [];
 		const amounts = picks.length
-			? picks.map((edge) => Number(document.parameters[edge.amount]))
+			? picks.flatMap((edge) => [Number(document.parameters[edge.amount]), edge.amount2 ? Number(document.parameters[edge.amount2]) : 0])
 			: [Number(document.parameters[feature.type === 'fillet' ? feature.radius : feature.distance])];
 		for (const amount of amounts) {
 			if (amount > 0 && (!tightest || amount < tightest)) tightest = amount;
@@ -530,6 +530,34 @@ export function dropEdge(document: CadDocument, featureId: string, edgeId: strin
 	}
 	feature.edges = (feature.edges || []).filter((item) => item.id !== edgeId);
 	delete document.parameters[pick.amount];
+	if (pick.amount2) delete document.parameters[pick.amount2];
+}
+
+/** Sets how one picked edge is rounded or chamfered, and seeds the second size from the first. */
+export function setEdgeMode(document: CadDocument, featureId: string, edgeId: string, mode: 'uniform' | 'edge' | 'side', flip?: boolean): void {
+	const feature = document.features.find((item) => item.id === featureId);
+
+	if (!feature || (feature.type !== 'fillet' && feature.type !== 'chamfer')) throw new RebuildError('Round or chamfer not found');
+
+	const pick = feature.edges?.find((item) => item.id === edgeId);
+
+	if (!pick) throw new RebuildError('Edge not found');
+
+	if (feature.type === 'fillet' && mode === 'side') throw new RebuildError('Round uses Uniform or Edge');
+
+	if (feature.type === 'chamfer' && mode === 'edge') throw new RebuildError('Chamfer uses Uniform or Side');
+
+	pick.mode = mode;
+	if (mode === 'uniform') {
+		delete pick.flip;
+
+		return;
+	}
+	if (!pick.amount2) {
+		pick.amount2 = `${pick.amount}.b`;
+		document.parameters[pick.amount2] = Number(document.parameters[pick.amount]) || 2;
+	}
+	if (flip !== undefined) pick.flip = flip;
 }
 
 function freeName(document: CadDocument, base: string): string {
@@ -1136,7 +1164,7 @@ function rewriteFeature(copy: Feature, idMap: Map<string, string>, known: Set<st
 	}
 	if (isCompound(copy) && copy.tools) copy.tools = copy.tools.map((value) => rewriteRef(value, idMap));
 	if ((copy.type === 'fillet' || copy.type === 'chamfer') && copy.edges) {
-		copy.edges = copy.edges.map((pick) => ({ ...pick, amount: rewriteRef(pick.amount, idMap) }));
+		copy.edges = copy.edges.map((pick) => ({ ...pick, amount: rewriteRef(pick.amount, idMap), ...(pick.amount2 ? { amount2: rewriteRef(pick.amount2, idMap) } : {}) }));
 	}
 	if (!members || !isCompound(copy)) return;
 	const keep = (id: string | undefined): string | undefined => {
