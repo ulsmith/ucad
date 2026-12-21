@@ -609,6 +609,8 @@ function primitiveKey(step) {
 	delete copy.rx;
 	delete copy.ry;
 	delete copy.rz;
+	delete copy.mode;
+	delete copy.inputs;
 	return stepHash(copy);
 }
 
@@ -2178,15 +2180,22 @@ function placeSolid(shape, placement) {
 	}
 }
 
+/** Cuts, fuses, or intersects two solids. Operands are set first so the result is built once. */
 function booleanSolid(kind, a, b, timed = true) {
 	const run = () => {
 		const progress = new oc.Message_ProgressRange_1();
 		const maker = kind === 'cut'
-			? new oc.BRepAlgoAPI_Cut_3(a.wrapped, b.wrapped, progress)
+			? new oc.BRepAlgoAPI_Cut_1()
 			: kind === 'intersect'
-				? new oc.BRepAlgoAPI_Common_3(a.wrapped, b.wrapped, progress)
-				: new oc.BRepAlgoAPI_Fuse_3(a.wrapped, b.wrapped, progress);
+				? new oc.BRepAlgoAPI_Common_1()
+				: new oc.BRepAlgoAPI_Fuse_1();
+		const args = new oc.TopTools_ListOfShape_1();
+		const tools = new oc.TopTools_ListOfShape_1();
 		try {
+			args.Append_1(a.wrapped);
+			tools.Append_1(b.wrapped);
+			maker.SetArguments(args);
+			maker.SetTools(tools);
 			maker.SetNonDestructive(true);
 			maker.Build(progress);
 			try {
@@ -2208,6 +2217,8 @@ function booleanSolid(kind, a, b, timed = true) {
 		} finally {
 			try { maker.delete(); } catch { /* The result is already copied. */ }
 			try { progress.delete(); } catch { /* The progress range can already be gone. */ }
+			try { args.delete(); } catch { /* The argument list can already be gone. */ }
+			try { tools.delete(); } catch { /* The tool list can already be gone. */ }
 		}
 	};
 	return timed ? withTiming('booleanMs', run) : run();
@@ -2371,14 +2382,18 @@ function meshCube(step) {
 	return { positions, indices, groups };
 }
 
-function meshNamedPieces(pieces) {
+/** Meshes each shown piece. A thread cut uses the coarser thread mesh, because the cut catalog is empty. */
+function meshNamedPieces(pieces, recipe = undefined) {
 	const positions = [];
 	const indices = [];
 	const groups = [];
+	const threaded = (recipe?.steps || []).some((step) => step.shape === 'thread');
 	for (const piece of pieces) {
+		const known = threadMesh(piece.catalog, piece.step);
+		const cut = piece.step?.op === 'diff' || piece.step?.op === 'intersect' || piece.step?.op === 'merge' || piece.step?.op === 'fillet' || piece.step?.op === 'chamfer' || piece.step?.op === 'shell' || piece.step?.op === 'slice';
 		const mesh = piece.step?.shape === 'cube'
 			? meshCube(piece.step)
-			: meshOf(piece.solid, piece.catalog, threadMesh(piece.catalog, piece.step));
+			: meshOf(piece.solid, piece.catalog, known || (threaded && cut ? THREAD_MESH : undefined));
 		const vertexBase = positions.length / 3;
 		const indexBase = indices.length;
 		positions.push(...mesh.positions);
@@ -2452,7 +2467,7 @@ function meshResult(built, recipe) {
 	if (split || cuts) {
 		const pieces = namedPieces(built, recipe);
 		const loneCut = pieces.length === 1 && (pieces[0].step?.op === 'diff' || pieces[0].step?.op === 'intersect');
-		if ((split && pieces.length > 1) || loneCut) return meshNamedPieces(pieces);
+		if ((split && pieces.length > 1) || loneCut) return meshNamedPieces(pieces, recipe);
 	}
 	const mesh = meshOf(built.solid, built.catalog, threadMesh(built.catalog));
 	const root = steps[steps.length - 1];
