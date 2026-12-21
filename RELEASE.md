@@ -3,6 +3,7 @@
 - fix for pivot distance being doubled when using cones to rotate around a pivot.
 - fix for clearing selection on workspace when clicking on empty space.
 - possible fixes for highlighting issues on hover
+- improve the thread cut rebuilds, halfing the time it takes to rebuild a thread cut.
 
 # 0.0.10
 
