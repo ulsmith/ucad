@@ -1,3 +1,7 @@
+# 0.0.11
+
+- fix for pivot distance being doubled when using cones to rotate around a pivot.
+
 # 0.0.10
 
 - Privacy Policy and Terms of Service
