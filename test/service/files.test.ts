@@ -138,3 +138,86 @@ test('an Electron browser opens with the file input and saves and exports as dow
 	expect(await beginDiskSave('', 'part.cad.json', true)).toBe('cancel');
 	expect(windows).toBe(2);
 });
+
+test('a refused file window and a failed write fall back without throwing', async () => {
+	HTMLAnchorElement.prototype.click = () => undefined;
+	URL.createObjectURL = () => 'blob:test';
+	URL.revokeObjectURL = () => undefined;
+	const view = window as unknown as { showOpenFilePicker?: unknown; showSaveFilePicker?: unknown };
+	view.showOpenFilePicker = async () => { throw Object.assign(new Error('denied'), { name: 'SecurityError' }); };
+	expect(await pickCadFile()).toBeNull();
+	const handle = file({ kind: 'file', name: 'bad.cad.json', text: '', lastModified: 0 }, new Map());
+	(handle as FileSystemFileHandle & { createWritable: () => Promise<{ write: () => Promise<void>; abort: () => Promise<void> }> }).createWritable = async () => ({
+		write: async () => { throw new Error('disk full'); },
+		abort: async () => undefined,
+		close: async () => undefined,
+	});
+	view.showSaveFilePicker = async () => handle;
+	await expect(finishDiskSave('', 'bad.cad.json', '{"ok":true}', await beginDiskSave('', 'bad.cad.json', true))).rejects.toThrow(/disk full/);
+	expect(await finishDiskSave('missing', 'gone.cad.json', '{}', 'same')).toBe('download');
+	await dropExport({} as FileSystemFileHandle);
+	await releaseFile('missing');
+});
+
+test('a held write that cannot abort still leaves the next save free', async () => {
+	const handle = file({ kind: 'file', name: 'held.cad.json', text: '', lastModified: 0 }, new Map());
+	(handle as FileSystemFileHandle & { createWritable: () => Promise<{ write: () => Promise<void>; abort: () => Promise<void>; close: () => Promise<void>; truncate: () => Promise<void> }> }).createWritable = async () => ({
+		write: async () => undefined,
+		truncate: async () => undefined,
+		close: async () => undefined,
+		abort: async () => { throw new Error('already closed'); },
+	});
+	await rememberHandle('held-1', handle);
+	expect(await beginDiskSave('held-1', 'held.cad.json', false)).toBe('same');
+	await abortHeldWrite('held-1');
+	expect(await finishDiskSave('held-1', 'held.cad.json', '{"ok":true}', 'cancel')).toBe('cancel');
+	const first = file({ kind: 'file', name: 'one.cad.json', text: '', lastModified: 0 }, new Map());
+	const second = file({ kind: 'file', name: 'two.cad.json', text: '', lastModified: 0 }, new Map());
+	(first as FileSystemFileHandle & { createWritable: () => Promise<{ abort: () => Promise<void> }> }).createWritable = async () => ({
+		write: async () => undefined,
+		abort: async () => { throw new Error('stuck'); },
+	});
+	(second as FileSystemFileHandle & { createWritable: () => Promise<never> }).createWritable = async () => {
+		throw new Error('disk full');
+	};
+	await rememberHandle('held-2', first);
+	await rememberHandle('held-3', second);
+	await expect(beginPartWrites(['held-2', 'held-3'])).rejects.toThrow(/disk full/);
+});
+
+test('a failed write, a blocked save, and a refused export still settle', async () => {
+	const broken = file({ kind: 'file', name: 'broken.cad.json', text: '', lastModified: 0 }, new Map());
+	(broken as FileSystemFileHandle & { createWritable: () => Promise<{ write: () => Promise<void>; truncate: () => Promise<void>; close: () => Promise<void>; abort: () => Promise<void> }> }).createWritable = async () => ({
+		write: async () => { throw new Error('disk full'); },
+		truncate: async () => undefined,
+		close: async () => undefined,
+		abort: async () => { throw new Error('already closed'); },
+	});
+	await rememberHandle('broken-1', broken);
+	expect(await beginDiskSave('broken-1', 'broken.cad.json', false)).toBe('same');
+	await expect(finishDiskSave('broken-1', 'broken.cad.json', '{"ok":true}', 'same')).rejects.toThrow(/disk full/);
+	const blocked = file({ kind: 'file', name: 'blocked.cad.json', text: '', lastModified: 0 }, new Map());
+	(blocked as FileSystemFileHandle & { createWritable: () => Promise<never> }).createWritable = async () => {
+		throw new Error('User activation is required');
+	};
+	await rememberHandle('blocked-1', blocked);
+	expect(await writeKnownFile('blocked-1', '{"ok":true}')).toBe('blocked');
+	const stuck = file({ kind: 'file', name: 'stuck.cad.json', text: '', lastModified: 0 }, new Map());
+	(stuck as FileSystemFileHandle & { remove: () => Promise<void> }).remove = async () => { throw new Error('busy'); };
+	await rememberHandle('stuck-1', stuck);
+	await releaseFile('stuck-1');
+	expect(await writeKnownFile('stuck-1', '{}')).toBe('missing');
+	const view = window as unknown as { showSaveFilePicker?: (options: unknown) => Promise<FileSystemFileHandle> };
+	const kept = file({ kind: 'file', name: 'kept.stl', text: '', lastModified: 0 }, new Map());
+	await rememberHandle('export-1', kept);
+	let tries = 0;
+	view.showSaveFilePicker = async () => {
+		tries += 1;
+		if (tries === 1) throw new Error('startIn failed');
+		return kept;
+	};
+	expect(await beginExport('export-1', 'hook.stl', { description: 'STL', mime: 'model/stl', extension: '.stl' })).toBe(kept);
+	view.showSaveFilePicker = async () => { throw Object.assign(new Error('abort'), { name: 'AbortError' }); };
+	expect(await beginExport('export-1', 'hook.stl', { description: 'STL', mime: 'model/stl', extension: '.stl' })).toBe('cancel');
+	await dropExport({ remove: async () => { throw new Error('gone'); } } as unknown as FileSystemFileHandle);
+});

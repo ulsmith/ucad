@@ -298,3 +298,17 @@ test('an expired Drive token asks the user to sign in again', async () => {
 	await expect(scanDrive()).rejects.toThrow('Google Drive sign-in expired');
 	expect(driveSignedIn()).toBe(false);
 });
+
+test('Drive storage and a failed request still report the problem', async () => {
+	const setItem = Storage.prototype.setItem;
+	Storage.prototype.setItem = () => { throw new Error('blocked'); };
+	try {
+		rememberDriveHome({ id: 'home', name: 'Cad' });
+	} finally {
+		Storage.prototype.setItem = setItem;
+	}
+	enableDrive();
+	sessionStorage.setItem('cad-drive-token', JSON.stringify({ token: 'live', until: Date.now() + 60_000 }));
+	globalThis.fetch = (async () => ({ ok: false, status: 500, text: async () => 'nope' })) as unknown as typeof fetch;
+	await expect(scanDrive()).rejects.toThrow(/nope|Drive/);
+});

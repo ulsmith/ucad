@@ -228,3 +228,166 @@ test('dragging a merge onto another merge keeps its solids underneath it', () =>
 	expect(partTree(document).parent.get('cylinder-2')).toBe('merge-1');
 	expect(() => shiftFeature(document, 'merge-2', 'cylinder-1')).toThrow(/Drop onto another part/);
 });
+
+test('a body, a diff, and a merge member can be copied and reordered', () => {
+	let document = applyCommand(part(), { command: 'cube' });
+	document = applyCommand(document, { command: 'cube' });
+	const copiedBody = duplicateFeature(document, document.bodies[0].id);
+	expect(copiedBody.bodies.length).toBeGreaterThan(2);
+	let cut = applyCommand(part(), { command: 'cube' });
+	cut = applyCommand(cut, { command: 'cube', into: cut.bodies[0].id });
+	cut = applyCommand(cut, { command: 'diff' });
+	const copiedDiff = duplicateFeature(cut, 'diff-1');
+	expect(copiedDiff.features.filter((feature) => feature.type === 'diff').length).toBeGreaterThan(1);
+	const moving = copiedBody.bodies[1].id;
+	const ordered = orderFeature(copiedBody, moving, copiedBody.bodies[0].id);
+	expect(ordered.bodies[0].id).toBe(moving);
+	const joined = joinedCylinders();
+	orderFeature(joined, 'cylinder-2', 'cylinder-1');
+	const merge = joined.features.find((feature) => feature.id === 'merge-1');
+	expect(merge && merge.type === 'merge' && merge.target).toBe('cylinder-2');
+});
+
+test('sweep, loft, fillet rim, slice, and body remove use the asked solids', () => {
+	let swept = profile();
+	swept = applyCommand(swept, { command: 'sketch' });
+	const path = swept.features.filter((feature): feature is SketchFeature => feature.type === 'sketch').at(-1);
+	swept = editSketch(swept, { sketch: path?.id, line: { x1: 0, y1: 0, x2: 30, y2: 0 } });
+	swept = applyCommand(swept, { command: 'sweep' });
+	expect(swept.features.some((feature) => feature.type === 'sweep' && 'profile' in feature && feature.profile)).toBe(true);
+	let lofted = profile();
+	lofted = applyCommand(lofted, { command: 'sketch' });
+	const upper = lofted.features.filter((feature): feature is SketchFeature => feature.type === 'sketch').at(-1);
+	lofted = editSketch(lofted, { sketch: upper?.id, rectangle: { x1: 2, y1: 2, x2: 14, y2: 8 } });
+	lofted = applyCommand(lofted, { command: 'sketch' });
+	const rail = lofted.features.filter((feature): feature is SketchFeature => feature.type === 'sketch').at(-1);
+	lofted = editSketch(lofted, { sketch: rail?.id, line: { x1: 0, y1: 0, x2: 0, y2: 16 } });
+	lofted = applyCommand(lofted, { command: 'loft', distance: 16, guide: rail?.id });
+	expect(lofted.features.some((feature) => feature.type === 'loft' && feature.guide === rail?.id)).toBe(true);
+	let rim = profile();
+	rim = applyCommand(rim, { command: 'extrude', distance: 8 });
+	rim = applyCommand(rim, { command: 'sketch' });
+	const hole = rim.features.filter((feature): feature is SketchFeature => feature.type === 'sketch').at(-1);
+	rim = editSketch(rim, { sketch: hole?.id, circle: { x: 10, y: 6, radius: 2 } });
+	rim = applyCommand(rim, { command: 'cut' });
+	rim = applyCommand(rim, { command: 'fillet', radius: 0.4, target: 'cut-1' });
+	expect(rim.features.some((feature) => feature.type === 'fillet' && 'edge' in feature && feature.edge === 'cut-1.rim')).toBe(true);
+	let stacked = applyCommand(part(), { command: 'cube' });
+	stacked = applyCommand(stacked, { command: 'cube', into: stacked.bodies[0].id });
+	stacked = applyCommand(stacked, { command: 'slice', target: stacked.bodies[0].id });
+	expect(stacked.features.some((feature) => feature.type === 'slice')).toBe(true);
+	let pair = applyCommand(part(), { command: 'cube' });
+	pair = applyCommand(pair, { command: 'cube' });
+	const gone = pair.bodies[1].id;
+	pair = removePart(pair, 'body', gone);
+	expect(pair.bodies.some((body) => body.id === gone)).toBe(false);
+	expect(pair.features.some((feature) => feature.id === 'cube-2')).toBe(false);
+});
+
+test('a circle can be extruded, a cube can be pasted into another body, and a cut needs a circle', () => {
+	let circled = applyCommand(part(), { command: 'sketch' });
+	circled = editSketch(circled, { circle: { x: 0, y: 0, radius: 4 } });
+	circled = applyCommand(circled, { command: 'extrude', distance: 6 });
+	expect(circled.features.some((feature) => feature.type === 'extrude')).toBe(true);
+	expect(() => applyCommand(applyCommand(part(), { command: 'cube' }), { command: 'cut' })).toThrow(/circle/);
+	let pair = applyCommand(part(), { command: 'cube' });
+	pair = applyCommand(pair, { command: 'cube' });
+	const into = pair.bodies[1].id;
+	const pasted = duplicateFeature(pair, 'cube-1', undefined, into);
+	expect(pasted.bodies.find((body) => body.id === into)?.features.length).toBeGreaterThan(1);
+	expect(() => duplicateFeature(pair, 'missing')).toThrow(/Copy a part/);
+	const moved = applyCommand(part(), { command: 'cube' });
+	moved.parameters['cube-1.x'] = 3;
+	const cube = moved.features[0];
+	if (cube.type === 'cube') cube.x = 'cube-1.x';
+	expect(duplicateFeature(moved, 'cube-1').parameters['cube-2.x']).toBe(3);
+});
+
+test('a merge can fold two bodies, a cube can move into another body, and a loft can be copied', () => {
+	let pair = applyCommand(part(), { command: 'cube' });
+	pair = applyCommand(pair, { command: 'cube' });
+	pair.bodies[1].placement = { ...pair.bodies[1].placement, x: 12, y: 4 };
+	pair = applyCommand(pair, { command: 'merge', target: 'cube-1', tool: 'cube-2' });
+	expect(pair.bodies).toHaveLength(1);
+	expect(pair.parameters['cube-2.x']).toBe(12);
+	pair = applyCommand(pair, { command: 'sketch' });
+	pair = editSketch(pair, { rectangle: { x1: 0, y1: 0, x2: 8, y2: 6 } });
+	pair = applyCommand(pair, { command: 'extrude', distance: 4 });
+	pair.bodies[1].placement = { ...pair.bodies[1].placement, x: 8, y: 3 };
+	pair = applyCommand(pair, { command: 'merge', target: 'cube-1', tool: 'extrude-1' });
+	expect(pair.bodies).toHaveLength(1);
+	expect((pair.features.find((feature) => feature.type === 'sketch') as SketchFeature).points.some((point) => point.x === 8)).toBe(true);
+
+	let moved = applyCommand(part(), { command: 'cube' });
+	moved = applyCommand(moved, { command: 'cube' });
+	moved.bodies[1].placement = { ...moved.bodies[1].placement, x: 10 };
+	const into = moved.bodies[0].id;
+	moved = shiftFeature(moved, 'cube-2', into);
+	expect(moved.bodies.find((body) => body.id === into)?.features).toContain('cube-2');
+	expect(moved.parameters['cube-2.x']).toBeDefined();
+
+	let lofted = applyCommand(part(), { command: 'sketch' });
+	lofted = editSketch(lofted, { rectangle: { x1: 0, y1: 0, x2: 10, y2: 8 } });
+	lofted = applyCommand(lofted, { command: 'sketch' });
+	const top = lofted.features.filter((feature): feature is SketchFeature => feature.type === 'sketch').at(-1);
+	lofted = editSketch(lofted, { sketch: top?.id, rectangle: { x1: 1, y1: 1, x2: 8, y2: 6 } });
+	lofted = applyCommand(lofted, { command: 'loft', distance: 12 });
+	const loftId = lofted.features.find((feature) => feature.type === 'loft')?.id || '';
+	const copied = pasteCarried(createBlank('part-2', 'Copy'), { features: lofted.features, parameters: lofted.parameters, bodies: lofted.bodies }, [loftId]);
+	expect(copied.features.some((feature) => feature.type === 'loft')).toBe(true);
+
+	let circled = applyCommand(part(), { command: 'sketch' });
+	const sketch = circled.features[0] as SketchFeature;
+	delete sketch.items;
+	sketch.profiles = [{ id: 'hole-profile', role: 'hole', entities: [] }];
+	circled = editSketch(circled, { circle: { x: 0, y: 0, radius: 4 } });
+	circled = applyCommand(circled, { command: 'extrude', distance: 5 });
+	expect(circled.features.some((feature) => feature.type === 'extrude')).toBe(true);
+
+	let sliced = applyCommand(part(), { command: 'cube' });
+	sliced = applyCommand(sliced, { command: 'slice' });
+	sliced = applyCommand(sliced, { command: 'slice' });
+	expect(sliced.features.filter((feature) => feature.type === 'slice')).toHaveLength(2);
+
+	let merged = applyCommand(part(), { command: 'cube' });
+	merged = applyCommand(merged, { command: 'cube', into: merged.bodies[0].id });
+	merged = applyCommand(merged, { command: 'merge' });
+	const mergeId = merged.features.find((feature) => feature.type === 'merge')?.id || '';
+	const pasted = duplicateFeature(merged, mergeId);
+	expect(pasted.features.filter((feature) => feature.type === 'merge').length).toBeGreaterThan(1);
+	const before = merged.bodies[0].features.length;
+	const intoMerge = duplicateFeature(merged, 'cube-1', undefined, mergeId);
+	expect(intoMerge.bodies[0].features.length).toBeGreaterThan(before);
+});
+
+test('a carried cube can paste into a body, a sheet copy keeps its bends, and a step cannot jump its sketch', () => {
+	const source = applyCommand(part(), { command: 'cube' });
+	let target = applyCommand(part(), { command: 'cube' });
+	target = pasteCarried(target, { features: source.features, parameters: source.parameters, bodies: source.bodies }, ['cube-1'], undefined, target.bodies[0].id);
+	expect(target.bodies[0].features.filter((id) => id.startsWith('cube')).length).toBeGreaterThan(1);
+
+	let sheeted = applyCommand(part(), { command: 'sketch' });
+	sheeted = editSketch(sheeted, { rectangle: { x1: 0, y1: 0, x2: 40, y2: 20 } });
+	sheeted = applyCommand(sheeted, { command: 'sheet', distance: 1 });
+	const sheetId = sheeted.features.find((feature) => feature.type === 'sheet')?.id || '';
+	const copied = pasteCarried(createBlank('part-2', 'Copy'), { features: sheeted.features, parameters: sheeted.parameters, bodies: sheeted.bodies }, [sheetId]);
+	expect(copied.features.filter((feature) => feature.type === 'sheet').length).toBe(1);
+
+	let stacked = applyCommand(part(), { command: 'sketch' });
+	stacked = editSketch(stacked, { rectangle: { x1: 0, y1: 0, x2: 10, y2: 8 } });
+	stacked = applyCommand(stacked, { command: 'extrude', distance: 4 });
+	const sketchId = stacked.features.find((feature) => feature.type === 'sketch')?.id || '';
+	expect(() => orderFeature(stacked, sketchId, '')).toThrow(/stay after/);
+
+	let pair = applyCommand(part(), { command: 'cube' });
+	pair = applyCommand(pair, { command: 'cube', into: pair.bodies[0].id });
+	const ordered = orderFeature(pair, 'cube-2', 'cube-1');
+	expect(ordered.bodies[0].features[0]).toBe('cube-2');
+
+	let joined = applyCommand(part(), { command: 'cube' });
+	joined = applyCommand(joined, { command: 'cube' });
+	joined = applyCommand(joined, { command: 'merge' });
+	const mergeId = joined.features.find((feature) => feature.type === 'merge')?.id || '';
+	joined = applyCommand(joined, { command: 'cube', into: mergeId });
+	expect(joined.features.some((feature) => feature.type === 'cube' && feature.mode === 'tool')).toBe(true);
+});

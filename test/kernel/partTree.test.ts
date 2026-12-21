@@ -144,3 +144,20 @@ test('the portal view matches the shared tree', () => {
 		shown: ['diff-1'],
 	});
 });
+
+test('a cut that names two bodies claims both trees', () => {
+	const document = {
+		features: [
+			{ id: 'cube-1', type: 'cube' },
+			{ id: 'cube-2', type: 'cube' },
+			{ id: 'diff-1', type: 'diff', target: 'body-1', tool: 'body-2' },
+		],
+		bodies: [
+			{ id: 'body-1', features: ['cube-1', 'diff-1'] },
+			{ id: 'body-2', features: ['cube-2'] },
+		],
+	};
+	const tree = treeSnapshot(document);
+	expect(tree.parent['cube-2']).toBe('diff-1');
+	expect(tree.roots['body-2']).toEqual([]);
+});

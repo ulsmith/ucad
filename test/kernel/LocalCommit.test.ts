@@ -58,6 +58,12 @@ test('a new sketch constraint names the first pick as the driver', () => {
 	const sketch = document.features.find((feature) => feature.type === 'sketch');
 	document = editSketch(document, { sketch: sketch?.id, line: { x1: 0, y1: 0, x2: 10, y2: 0 } });
 	expect(driveOf(document, [{ type: 'sketch', edit: { sketch: sketch?.id, constraint: { type: 'horizontal', line: 'line-1-e0' } } }])).toEqual([`${sketch?.id}:line-1`]);
+	document = editSketch(document, { sketch: sketch?.id, line: { x1: 0, y1: 6, x2: 8, y2: 6 } });
+	expect(driveOf(document, [{ type: 'sketch', edit: { sketch: sketch?.id, constraint: { type: 'parallel', a: 'line-2-e0', b: 'line-1-e0' } } }])).toEqual([`${sketch?.id}:line-2`]);
+	expect(driveOf(document, [{ type: 'sketch', edit: { sketch: sketch?.id, constraint: { type: 'lock', point: 'line-1-p1' } } }])).toEqual([`${sketch?.id}:line-1`]);
+	expect(driveOf(document, [{ type: 'sketch', edit: { sketch: sketch?.id, drag: { point: 'line-1-p1', x: 4, y: 2 } } }])).toEqual([`${sketch?.id}:line-1`]);
+	expect(driveOf(document, [{ type: 'sketch', edit: { sketch: sketch?.id, shift: { points: [{ id: 'line-2-p0', x: 1, y: 7 }] } } }])).toEqual([`${sketch?.id}:line-2`]);
+	expect(driveOf(document, [{ type: 'sketch', edit: { sketch: sketch?.id, turn: { item: 'line-1', angle: 15 } } }])).toEqual([`${sketch?.id}:line-1`]);
 });
 
 test('a title commits and replays without a rebuild', async () => {
@@ -98,11 +104,48 @@ test('a cube exports as STL and STEP, and an assembly needs its inserted parts',
 	expect((await hiddenMesh(cube, 'body-1', [])).indices.length).toBeGreaterThan(0);
 	const assembly = createAssembly('asm-1', 'Asm');
 	assembly.instances = [{ id: 'inst-1', name: 'Src', source: cube.id, version: cube.version, placement: { x: 0, y: 0, z: 0, rx: 0, ry: 0, rz: 0 }, bodies: [] }];
+	await expect(exportStep(assembly)).rejects.toThrow(/not on this computer/);
 	await expect(exportStep(assembly, async () => null)).rejects.toThrow(/not on this computer/);
 	await expect(exportStep(assembly, async () => assembly)).rejects.toThrow(/another assembly/);
 	expect(await exportStep(assembly, async () => cube)).toBe('STEP');
+	const imported = await importPart('asm-2', assembly, 'Copied');
+	expect(imported.kind).toBe('assembly');
+	await expect(replayDocument(assembly, { type: 'feature', command: { command: 'cube' } }, 2)).rejects.toThrow(/no features/);
+	const restored = await replayDocument(assembly, { type: 'restore', features: [], parameters: assembly.parameters, bodies: [] }, 1);
+	expect(restored.kind).toBe('assembly');
+	let pair = applyCommand(createBlank('pair-1', 'Pair'), { command: 'cube' });
+	pair = applyCommand(pair, { command: 'cube' });
+	expect(await exportStep(pair)).toBe('STEP');
+	expect(await exportStl(pair)).toMatch(/^solid /);
+	const moved = await commitDocument(cube, [{ type: 'place', body: cube.bodies[0].id, placement: { x: 3, y: 0, z: 0, rx: 0, ry: 0, rz: 0 } }], cube.version || 1, false);
+	expect(moved.reply.mesh.indices).toEqual([]);
+	const partial = await commitDocument(cube, [{ type: 'feature', command: { command: 'cylinder' } }], cube.version || 1, false);
+	expect(partial.reply.bodies?.length).toBeGreaterThan(0);
+	expect(updateOps(cube, { 'cube-1.x': 4 })).toEqual([{ type: 'place', body: cube.bodies[0].id, placement: expect.objectContaining({ x: 4 }) }]);
+	expect(updateOps(assembly, {}, undefined, undefined, undefined, { instance: 'inst-1', x: 6 })).toEqual([
+		{ type: 'place', instance: 'inst-1', placement: expect.objectContaining({ x: 6 }) },
+	]);
+	await expect(hiddenMesh(cube, 'missing', [])).rejects.toThrow(/Body not found/);
 	const placed = insertPart(assembly, cube);
 	expect(placed.op.type).toBe('insert');
 	const next = updateInstance(assembly, 'inst-1', cube);
 	expect(next.op.type).toBe('update');
+});
+
+test('a failed replay, a moved body, and an assembly mesh still export', async () => {
+	setGeometryTransport(transport());
+	const cube = applyCommand(createBlank('part-8', 'Block'), { command: 'cube' });
+	cube.mesh = mesh;
+	cube.bodies[0].mesh = mesh;
+	await expect(replayDocument(cube, { type: 'mute', feature: 'missing', muted: true }, 2)).rejects.toThrow(/not found/);
+	cube.bodies[0].placement = { x: 6, y: 0, z: 0, rx: 0, ry: 0, rz: 0 };
+	expect(await exportStl(cube)).toMatch(/^solid /);
+	const assembly = createAssembly('asm-3', 'Asm');
+	assembly.instances = [{ id: 'inst-1', name: 'Src', source: cube.id, version: 1, placement: { x: 2, y: 0, z: 0, rx: 0, ry: 0, rz: 0 }, bodies: [{ id: 'body-1', features: [], placement: identityPlacement(), mesh }] }];
+	expect(await exportStl(assembly)).toMatch(/^solid /);
+	assembly.instances[0].bodies.push({ id: 'body-2', features: [], placement: { ...identityPlacement(), x: 8 }, mesh });
+	expect(await exportStl(assembly)).toMatch(/^solid /);
+	const placed = await commitDocument(assembly, [{ type: 'place', instance: 'inst-1', placement: { x: 3, y: 0, z: 0, rx: 0, ry: 0, rz: 0 } }], assembly.version || 1, false);
+	expect(placed.reply.instances?.[0].placement.x).toBe(3);
+	await expect(importPart('part-9', applyCommand(createBlank('part-9', 'Block'), { command: 'cube' }))).resolves.toMatchObject({ id: 'part-9' });
 });

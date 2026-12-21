@@ -50,7 +50,80 @@ test('the menu bar sends file, sketch, and view actions', async () => {
 	await new Promise((resolve) => setTimeout(resolve, 20));
 	const view = [...root.querySelectorAll('cad-menu')].find((menu) => (menu as HTMLElement & { label?: string }).label === 'View') as HTMLElement;
 	(view.querySelector('button.toggle') as HTMLButtonElement).click();
-	expect(actions.map((action) => action.action)).toEqual(expect.arrayContaining(['about', 'signin', 'new', 'forget-recent', 'panels', 'settings', 'open-drive', 'save-drive']));
+	bar.menu = 'file';
+	await paint();
+	for (const label of ['Part', 'Assembly', 'Open', 'Save', 'Save As', 'STL', 'STEP', 'Part into assembly', 'New part in assembly']) {
+		[...(file.querySelectorAll('button') as NodeListOf<HTMLButtonElement>)].find((button) => button.textContent?.startsWith(label))?.click();
+	}
+	bar.assembly = true;
+	bar.openPart = true;
+	bar.menu = 'file';
+	await paint();
+	[...(file.querySelectorAll('button') as NodeListOf<HTMLButtonElement>)].find((button) => button.textContent === 'Part into assembly')?.click();
+	[...(file.querySelectorAll('button') as NodeListOf<HTMLButtonElement>)].find((button) => button.textContent === 'New part in assembly')?.click();
+	bar.menu = 'edit';
+	await paint();
+	const edit = [...root.querySelectorAll('cad-menu')].find((menu) => (menu as HTMLElement & { label?: string }).label === 'Edit') as HTMLElement;
+	for (const button of [...(edit.querySelectorAll('button') as NodeListOf<HTMLButtonElement>)]) button.click();
+	bar.sketching = true;
+	bar.menu = 'sketch';
+	await paint();
+	const sketch = [...root.querySelectorAll('cad-menu')].find((menu) => (menu as HTMLElement & { label?: string }).label === 'Sketch') as HTMLElement;
+	for (const button of [...(sketch.querySelectorAll('button') as NodeListOf<HTMLButtonElement>)]) if (!button.disabled) button.click();
+	bar.menu = 'solid';
+	await paint();
+	const solids = [...root.querySelectorAll('cad-menu')].find((menu) => (menu as HTMLElement & { label?: string }).label === 'Solids') as HTMLElement;
+	for (const button of [...(solids.querySelectorAll('button') as NodeListOf<HTMLButtonElement>)]) button.click();
+	bar.sketching = true;
+	bar.menu = 'constraints';
+	await paint();
+	const constraints = [...root.querySelectorAll('cad-menu')].find((menu) => (menu as HTMLElement & { label?: string }).label === 'Constraints') as HTMLElement;
+	for (const button of [...(constraints.querySelectorAll('button') as NodeListOf<HTMLButtonElement>)]) if (!button.disabled) button.click();
+	bar.sketching = false;
+	bar.assembly = false;
+	bar.menu = 'constraints';
+	await paint();
+	for (const button of [...(constraints.querySelectorAll('button') as NodeListOf<HTMLButtonElement>)]) if (!button.disabled) button.click();
+	bar.menu = 'modify';
+	await paint();
+	const modify = [...root.querySelectorAll('cad-menu')].find((menu) => (menu as HTMLElement & { label?: string }).label === 'Modify') as HTMLElement;
+	for (const button of [...(modify.querySelectorAll('button') as NodeListOf<HTMLButtonElement>)]) button.click();
+	bar.menu = 'compound';
+	await paint();
+	const compound = [...root.querySelectorAll('cad-menu')].find((menu) => (menu as HTMLElement & { label?: string }).label === 'Compound') as HTMLElement;
+	for (const button of [...(compound.querySelectorAll('button') as NodeListOf<HTMLButtonElement>)]) button.click();
+	bar.measuring = false;
+	bar.menu = 'tools';
+	await paint();
+	const tools = [...root.querySelectorAll('cad-menu')].find((menu) => (menu as HTMLElement & { label?: string }).label === 'Tools') as HTMLElement;
+	for (const button of [...(tools.querySelectorAll('button') as NodeListOf<HTMLButtonElement>)]) button.click();
+	bar.menu = 'settings';
+	await paint();
+	[...(settings.querySelectorAll('button') as NodeListOf<HTMLButtonElement>)].find((button) => button.textContent === 'Appearance')?.click();
+	bar.menu = 'view';
+	await paint();
+	for (const button of [...(view.querySelectorAll('button.toggle') as NodeListOf<HTMLButtonElement>)]) button.click();
+	const recentOpen = file.querySelector('button.open') as HTMLButtonElement | null;
+	recentOpen?.dispatchEvent(new PointerEvent('pointerenter', { bubbles: true }));
+	const recentName = recentOpen?.querySelector('.name') as HTMLElement | null;
+	if (recentName) {
+		Object.defineProperty(recentName, 'scrollWidth', { configurable: true, value: 180 });
+		Object.defineProperty(recentName, 'clientWidth', { configurable: true, value: 40 });
+	}
+	(bar as HTMLElement & { tipRecent: (event: PointerEvent, item: { name: string; detail?: string }) => void }).tipRecent(
+		{ currentTarget: recentOpen } as unknown as PointerEvent,
+		{ name: 'A very long recent part name', detail: 'On this computer' },
+	);
+	const row = root.querySelector('.row') as HTMLElement;
+	Object.defineProperty(row, 'clientWidth', { configurable: true, value: 80 });
+	(bar as HTMLElement & { fitMenus: () => boolean }).fitMenus();
+	await paint();
+	const more = root.querySelector('button.more') as HTMLButtonElement | null;
+	more?.click();
+	await paint();
+	window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+	expect(actions.map((action) => action.action)).toEqual(expect.arrayContaining(['about', 'signin', 'new', 'forget-recent', 'panels', 'settings', 'open-drive', 'save-drive', 'undo', 'command', 'measure']));
+	expect(actions.map((action) => action.command)).toEqual(expect.arrayContaining(['cube']));
 	expect(menus).toContain('file');
 	bar.remove();
 });
@@ -107,5 +180,29 @@ test('a narrow menu bar shows what fits and opens the rest', async () => {
 	window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
 	await paint();
 	expect(bar.shadowRoot?.querySelector('.sheet')).toBeNull();
+	bar.remove();
+});
+
+test('the menu bar closes an open menu and clips a long recent name', async () => {
+	const bar = await shown('cad-menu-bar') as HTMLElement & { menu: string; dismiss: () => void; recent: { id: string; name: string; detail: string; place: string }[] };
+	const forgotten: string[] = [];
+	bar.addEventListener('menu', (event) => {
+		const name = String((event as CustomEvent).detail.name || '');
+		bar.menu = bar.menu === name ? '' : name;
+	});
+	bar.addEventListener('action', (event) => {
+		const detail = (event as CustomEvent).detail as { action?: string; id?: string };
+		if (detail.action === 'forget-recent') forgotten.push(detail.id || '');
+	});
+	bar.recent = [{ id: 'recent-2', name: 'A very long recent part name that should clip', detail: 'On this computer', place: 'disk' }];
+	bar.menu = 'file';
+	await paint();
+	expect(bar.shadowRoot?.textContent).toMatch(/\.\.\./);
+	const drop = bar.shadowRoot?.querySelector('button.drop') as HTMLButtonElement | null;
+	drop?.click();
+	expect(forgotten).toEqual(['recent-2']);
+	bar.dismiss();
+	await paint();
+	expect(bar.menu).toBe('');
 	bar.remove();
 });

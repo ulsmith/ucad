@@ -1,6 +1,6 @@
 /** @jest-environment jsdom */
 import { expect, test } from '@jest/globals';
-import { cadFileName, canPickComputerDirectory, computerDirectory, computerPickFailure, diskChild, diskFolderOf, diskPathFor, documentForDiskPath, forgetComputerDirectory, forgetDiskPath, forgetDiskPrefix, knownDiskBytes, makeDiskFolder, moveDiskEntry, readDiskBytes, readDiskText, rememberComputerDirectory, rememberDiskPath, removeDisk, removeDiskFolder, renameDiskEntry, requestCachedPermission, requestComputerPermission, retargetDiskPaths, scanComputer, useDocumentsDirectory, writeDiskText } from '@/service/disk';
+import { cadFileName, canPickComputerDirectory, chooseComputerDirectory, computerDirectory, computerPickFailure, diskChild, diskFolderOf, diskPathFor, documentForDiskPath, forgetComputerDirectory, forgetDiskPath, forgetDiskPrefix, knownDiskBytes, makeDiskFolder, moveDiskEntry, readDiskBytes, readDiskText, rememberComputerDirectory, rememberDiskPath, removeDisk, removeDiskFolder, renameDiskEntry, requestCachedPermission, requestComputerPermission, retargetDiskPaths, scanComputer, useDocumentsDirectory, writeDiskText } from '@/service/disk';
 import { directory } from '../fixtures/directoryHandle.ts';
 
 test('disk paths remember which part owns a file', () => {
@@ -63,5 +63,35 @@ test('a chosen folder can be listed, written, renamed, and removed', async () =>
 	await forgetComputerDirectory();
 	await expect(writeDiskText('', 'Hook', '{}')).rejects.toThrow(/folders are available/);
 	expect(await scanComputer()).toBeNull();
+});
+
+test('renaming a file to the same name leaves the path alone', async () => {
+	const root = directory({ kind: 'directory', name: 'Home', kids: new Map() });
+	await rememberComputerDirectory(root);
+	const written = await writeDiskText('', 'Same', JSON.stringify({ cad: 1, features: [] }));
+	expect(await renameDiskEntry(written, 'Same', true)).toBe(written);
+	await forgetComputerDirectory();
+});
+
+test('a missing file, a stray json, and a second folder window stay refused', async () => {
+	expect(requestCachedPermission()).toBeNull();
+	expect(await readDiskBytes('missing.cad.json')).toBeNull();
+	const root = directory({ kind: 'directory', name: 'Home', kids: new Map() });
+	await rememberComputerDirectory(root);
+	rememberDiskPath('part-9', 'gone.cad.json');
+	expect(forgetDiskPath('part-9')).toEqual(['part-9']);
+	const stray = await root.getFileHandle('notes.json', { create: true });
+	const writer = await stray.createWritable();
+	await writer.write(JSON.stringify({ hello: true }));
+	await writer.close();
+	expect((await scanComputer())?.files.map((item) => item.name)).toEqual([]);
+	const picker = async () => root;
+	(window as unknown as { showDirectoryPicker: typeof picker }).showDirectoryPicker = picker;
+	const first = chooseComputerDirectory();
+	expect(await chooseComputerDirectory()).toBeNull();
+	expect(computerPickFailure()).toMatch(/already open/);
+	await first;
+	delete (window as unknown as { showDirectoryPicker?: unknown }).showDirectoryPicker;
+	await forgetComputerDirectory();
 });
 

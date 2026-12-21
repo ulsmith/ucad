@@ -28,6 +28,7 @@ test('guest documents can be created, renamed, copied, and removed', async () =>
 	const rebuilt = await localCall(`/document/${created.id}/rebuild`, { method: 'POST' }, 'guest');
 	expect(rebuilt.mesh.indices.length).toBeGreaterThan(0);
 	expect(await localCall(`/document/${created.id}/stl`, { method: 'GET' }, 'guest')).toMatch(/solid/);
+	expect(await localCall(`/document/${created.id}/step`, { method: 'GET' }, 'guest')).toBe('STEP');
 	const shown = await localCall(`/document/${created.id}/shown`, { method: 'POST', body: { body: rebuilt.bodies[0].id, hidden: [] } }, 'guest');
 	expect(shown.indices.length).toBeGreaterThan(0);
 	const assembly = await localCall('/documents', { method: 'POST', body: { name: 'Asm', kind: 'assembly' } }, 'guest');

@@ -160,3 +160,31 @@ test('a sideways swipe leaves the groups, and a one second hold moves one', asyn
 	expect(bar.shadowRoot?.querySelector('.group.ghost')).toBeNull();
 	bar.remove();
 });
+
+test('a measured toolbar grows and shrinks the icons that fit', async () => {
+	const bar = await shown('cad-toolbar') as HTMLElement & { sketching: boolean; fit: () => void; sharedCount: () => number; usedWidth: () => number };
+	bar.sketching = true;
+	await paint();
+	const measure = () => {
+		[...(bar.shadowRoot?.querySelectorAll('.group') || [])].forEach((group) => {
+			(group as HTMLElement).getBoundingClientRect = () => ({ left: 0, right: 220, width: 220, top: 0, bottom: 32, height: 32, x: 0, y: 0, toJSON: () => ({}) }) as DOMRect;
+			const icon = group.querySelector('button.icon') as HTMLElement | null;
+			if (icon) icon.getBoundingClientRect = () => ({ left: 0, right: 32, width: 32, top: 0, bottom: 32, height: 32, x: 0, y: 0, toJSON: () => ({}) }) as DOMRect;
+		});
+	};
+	measure();
+	Object.defineProperty(bar, 'clientWidth', { configurable: true, value: 360 });
+	bar.fit();
+	await paint();
+	measure();
+	Object.defineProperty(bar, 'clientWidth', { configurable: true, value: 900 });
+	bar.fit();
+	await paint();
+	measure();
+	expect(bar.usedWidth()).toBeGreaterThan(0);
+	const label = bar.shadowRoot?.querySelector('span.name') as HTMLElement;
+	label.dispatchEvent(new PointerEvent('pointerdown', { button: 0, clientX: 20, clientY: 20, pointerId: 9, bubbles: true }));
+	window.dispatchEvent(new TouchEvent('touchmove', { bubbles: true, cancelable: true }));
+	window.dispatchEvent(new PointerEvent('pointerup', { clientX: 20, clientY: 20, pointerId: 9, bubbles: true }));
+	bar.remove();
+});

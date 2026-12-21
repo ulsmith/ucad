@@ -615,6 +615,74 @@ test('a round can taper along an edge, and a chamfer can use two distances', asy
 	]));
 	expect(flipped.bodies[0].indices.length).toBeGreaterThan(0);
 
+	const again = await built('part-trim', 'body-flip', chain([
+		primitive('cube-1', 'cube'),
+		{ op: 'chamfer', name: 'chamfer-1', distance: 0.4, picks: [{ id: 'e1', at: [20, 0, 10], along: [0, 0, 1], amount: 0.4, amount2: 1.2, mode: 'side', flip: true, key: 'chamfer-1.e1', key2: 'chamfer-1.e1.b' }], owner: 'cube-1' },
+	]));
+	expect(again.bodies[0].indices.length).toBeGreaterThan(0);
+
+	const sliced = await built('part-trim', 'body-slice', chain([
+		primitive('cube-1', 'cube'),
+		{ op: 'slice', name: 'slice-1', axis: 'z', start: 0, end: 180 },
+		{ op: 'slice', name: 'slice-2', axis: 'z', start: 0, end: 90 },
+	]));
+	expect(sliced.bodies[0].indices.length).toBeGreaterThan(0);
+
+	const { handleGeometry } = await import('@/worker/geometryCore');
+	const apart = await handleGeometry({
+		type: 'build',
+		part: 'part-trim',
+		body: 'body-apart',
+		recipe: {
+			apart: true,
+			steps: [
+				primitive('cube-1', 'cube'),
+				{ ...primitive('cube-2', 'cube'), mode: 'new' },
+				{ op: 'slice', name: 'slice-1', axis: 'z', start: 0, end: 180, owner: 'cube-1', inputs: ['cube-1', 'cube-2'] },
+				{ op: 'slice', name: 'slice-2', axis: 'z', start: 0, end: 90, owner: 'slice-1', inputs: ['slice-1'] },
+			],
+		},
+	});
+	expect(apart.bodies[0].indices.length).toBeGreaterThan(0);
+
+	const rebuilt = await handleGeometry({
+		type: 'build',
+		part: 'part-trim',
+		body: 'body-apart',
+		recipe: {
+			apart: true,
+			steps: [
+				primitive('cube-3', 'cube', { width: 12, depth: 12, height: 12 }),
+				{ ...primitive('cube-4', 'cube', { width: 8, depth: 8, height: 8 }), mode: 'new' },
+			],
+		},
+	});
+	expect(rebuilt.bodies[0].indices.length).toBeGreaterThan(0);
+
+	await expect(built('part-loft', 'body-bad', [{
+		op: 'loft',
+		name: 'loft-bad',
+		sections: [
+			{ loop: rect(0, 0, 8, 6), frame: { origin: [0, 0, 0], x: [1, 0, 0], y: [0, 1, 0], normal: [0, 0, 1] } },
+			{ loop: rect(0, 0, 8, 6), frame: { origin: [0, 0, 12], x: [1, 0, 0], y: [0, 1, 0], normal: [0, 0, 1] } },
+		],
+		rail: [{ x: 40, y: 40 }, { x: 50, y: 50 }],
+		railFrame: { origin: [0, 0, 0], x: [1, 0, 0], y: [0, 1, 0], normal: [0, 0, 1] },
+		height: 12,
+	}])).rejects.toThrow(/guide|loft|rail/i);
+
+	await expect(built('part-loft', 'body-rail', [{
+		op: 'loft',
+		name: 'loft-rail',
+		sections: [
+			{ loop: rect(0, 0, 8, 6), frame: { origin: [0, 0, 0], x: [1, 0, 0], y: [0, 1, 0], normal: [0, 0, 1] } },
+			{ loop: [{ x: 0, y: 0 }, { x: 8, y: 0 }, { x: 8, y: 0 }, { x: 0, y: 0 }], frame: { origin: [0, 0, 12], x: [1, 0, 0], y: [0, 1, 0], normal: [0, 0, 1] } },
+		],
+		rail: [{ x: 4, y: 0 }, { x: 4, y: 6 }, { x: 4, y: 12 }],
+		railFrame: { origin: [0, 0, 0], x: [1, 0, 0], y: [0, 0, 1], normal: [0, -1, 0] },
+		height: 12,
+	}])).rejects.toThrow(/guide|loft|rail|profile/i);
+
 	await expect(built('part-trim', 'body-closed', chain([
 		primitive('cyl-1', 'cylinder', { radius: 8, height: 20 }),
 		{ op: 'fillet', name: 'fillet-1', radius: 0.4, picks: [{ id: 'e1', at: [8, 0, 20], along: [0, 1, 0], amount: 0.4, amount2: 0.8, mode: 'edge' }], owner: 'cyl-1' },

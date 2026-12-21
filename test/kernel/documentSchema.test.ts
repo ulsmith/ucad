@@ -15,6 +15,11 @@ test('a plate matches the document schema', () => {
 		constraints: [{ id: 'tie-1', type: 'flush', a: 'cube-1', b: 'cube-2', axis: 'x' }],
 	});
 	expect(tied.constraints?.[0].id).toBe('tie-1');
+	expect(OpSchema.parse({
+		type: 'paste',
+		roots: ['cube-1'],
+		carried: { features: plate.features, parameters: plate.parameters, bodies: plate.bodies },
+	}).type).toBe('paste');
 });
 
 test('a picked edge can keep a second size, and an old pick still loads', () => {

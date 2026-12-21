@@ -18,3 +18,19 @@ test('dark stays the default and light is stored on the page', () => {
 	applyStoredTheme();
 	expect(themeName()).toBe('light');
 });
+
+test('a private window still switches the page theme', () => {
+	const getItem = Storage.prototype.getItem;
+	const setItem = Storage.prototype.setItem;
+	Storage.prototype.getItem = () => { throw new Error('blocked'); };
+	Storage.prototype.setItem = () => { throw new Error('blocked'); };
+	try {
+		applyStoredTheme();
+		expect(themeName()).toBe('dark');
+		applyTheme('light');
+		expect(document.documentElement.dataset.theme).toBe('light');
+	} finally {
+		Storage.prototype.getItem = getItem;
+		Storage.prototype.setItem = setItem;
+	}
+});

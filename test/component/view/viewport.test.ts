@@ -169,8 +169,8 @@ function quad(id: string): Mesh {
 async function shown(): Promise<View> {
 	await import('@/component/view/viewport');
 	const view = document.createElement('cad-viewport') as View;
-	Object.defineProperty(view, 'clientWidth', { value: 800 });
-	Object.defineProperty(view, 'clientHeight', { value: 600 });
+	Object.defineProperty(view, 'clientWidth', { configurable: true, value: 800 });
+	Object.defineProperty(view, 'clientHeight', { configurable: true, value: 600 });
 	document.body.append(view);
 	await new Promise((resolve) => setTimeout(resolve, 40));
 	const canvas = view.shadowRoot?.querySelector('canvas.gl') as HTMLCanvasElement;
@@ -600,5 +600,536 @@ test('while sketching, a click on a line picks the line even over a solid', asyn
 	canvas.dispatchEvent(pointer('pointerdown', { button: 0, clientX: mid.x, clientY: mid.y }));
 	canvas.dispatchEvent(pointer('pointerup', { button: 0, clientX: mid.x, clientY: mid.y }));
 	expect(hits.some((detail) => (detail.select as { entity?: string } | undefined)?.entity === 'line-1-e0')).toBe(false);
+	view.disconnected();
+});
+
+test('saved views ignore bad storage, and the canvas swallows the menu', async () => {
+	window.requestAnimationFrame = () => 1;
+	window.cancelAnimationFrame = () => undefined;
+	HTMLElement.prototype.setPointerCapture = () => undefined;
+	HTMLElement.prototype.releasePointerCapture = () => undefined;
+	HTMLElement.prototype.hasPointerCapture = () => false;
+	HTMLCanvasElement.prototype.getContext = (() => {
+		const context = new Proxy(
+			{},
+			{
+				get(_target, prop) {
+					if (prop === 'createImageData') return (width: number, height: number) => ({ width, height, data: new Uint8ClampedArray(width * height * 4) });
+					if (prop === 'measureText') return () => ({ width: 12 });
+					return () => undefined;
+				},
+				set() {
+					return true;
+				},
+			},
+		);
+		return context;
+	}) as unknown as typeof HTMLCanvasElement.prototype.getContext;
+	localStorage.setItem('cad-views', '{bad');
+	const view = await shown();
+	view.mesh = quad('cube-1.end');
+	view.bodies = [{ id: 'body-1', features: ['cube-1'], mesh: quad('cube-1.end'), placement }];
+	view.documentId = 'doc-a';
+	view.draw();
+	localStorage.setItem('cad-views', JSON.stringify([
+		{ id: 'bad', view: {} },
+		{ id: 'doc-a', view: { position: [100, 80, 100], target: [0, 0, 0], up: [0, 1, 0], zoom: 1, height: 200 } },
+	]));
+	view.documentId = 'doc-b';
+	view.documentId = 'doc-a';
+	const canvas = view.shadowRoot?.querySelector('canvas.gl') as HTMLCanvasElement;
+	const menu = new MouseEvent('contextmenu', { bubbles: true, cancelable: true });
+	canvas.dispatchEvent(menu);
+	expect(menu.defaultPrevented).toBe(true);
+	canvas.dispatchEvent(pointer('pointerdown', { button: 1, clientX: 400, clientY: 300 }));
+	window.dispatchEvent(pointer('pointerup', { button: 1, clientX: 400, clientY: 300 }));
+	view.disconnected();
+});
+
+test('the viewport measures, moves, and cancels a pointer', async () => {
+	window.requestAnimationFrame = () => 1;
+	window.cancelAnimationFrame = () => undefined;
+	HTMLElement.prototype.setPointerCapture = () => undefined;
+	HTMLElement.prototype.releasePointerCapture = () => undefined;
+	HTMLElement.prototype.hasPointerCapture = () => false;
+	HTMLCanvasElement.prototype.getContext = (() => {
+		const context = new Proxy(
+			{},
+			{
+				get(_target, prop) {
+					if (prop === 'createImageData') return (width: number, height: number) => ({ width, height, data: new Uint8ClampedArray(width * height * 4) });
+					if (prop === 'measureText') return () => ({ width: 12 });
+					return () => undefined;
+				},
+				set() {
+					return true;
+				},
+			},
+		);
+		return context;
+	}) as unknown as typeof HTMLCanvasElement.prototype.getContext;
+	const view = await shown();
+	view.mesh = quad('cube-1.end');
+	view.bodies = [
+		{ id: 'body-1', features: ['cube-1'], mesh: quad('cube-1.end'), placement },
+		{ id: 'body-2', features: ['cube-2'], mesh: quad('cube-2.end'), placement: { ...placement, x: 40 } },
+	];
+	view.placements = [
+		{ id: 'cube-1', placement },
+		{ id: 'cube-2', placement: { ...placement, x: 40 } },
+	];
+	view.measuring = true;
+	view.draw();
+	const canvas = view.shadowRoot?.querySelector('canvas.gl') as HTMLCanvasElement;
+	canvas.dispatchEvent(pointer('pointerdown', { button: 0, clientX: 400, clientY: 300 }));
+	canvas.dispatchEvent(pointer('pointerup', { button: 0, clientX: 400, clientY: 300 }));
+	canvas.dispatchEvent(pointer('pointerdown', { button: 0, clientX: 420, clientY: 300 }));
+	canvas.dispatchEvent(pointer('pointerup', { button: 0, clientX: 420, clientY: 300 }));
+	view.measuring = false;
+	view.move = 'cube-1';
+	view.draw();
+	canvas.dispatchEvent(pointer('pointerdown', { button: 0, clientX: 400, clientY: 300 }));
+	canvas.dispatchEvent(pointer('pointermove', { button: 0, clientX: 430, clientY: 310 }));
+	canvas.dispatchEvent(new PointerEvent('pointercancel', { bubbles: true, pointerId: 1 }));
+	window.dispatchEvent(new PointerEvent('pointercancel', { bubbles: true, pointerId: 1 }));
+	canvas.dispatchEvent(new WheelEvent('wheel', { bubbles: true, cancelable: true, deltaY: 40, clientX: 400, clientY: 300 }));
+	view.tick();
+	view.disconnected();
+});
+
+test('the viewport swaps a mesh, looks along a sketch, and draws an assembly', async () => {
+	window.requestAnimationFrame = () => 1;
+	window.cancelAnimationFrame = () => undefined;
+	HTMLElement.prototype.setPointerCapture = () => undefined;
+	HTMLElement.prototype.releasePointerCapture = () => undefined;
+	HTMLElement.prototype.hasPointerCapture = () => false;
+	HTMLCanvasElement.prototype.getContext = (() => {
+		const context = new Proxy(
+			{},
+			{
+				get(_target, prop) {
+					if (prop === 'createImageData') return (width: number, height: number) => ({ width, height, data: new Uint8ClampedArray(width * height * 4) });
+					if (prop === 'measureText') return () => ({ width: 12 });
+					return () => undefined;
+				},
+				set() {
+					return true;
+				},
+			},
+		);
+		return context;
+	}) as unknown as typeof HTMLCanvasElement.prototype.getContext;
+	const view = await shown() as View & { assembly: boolean; concealed: string[]; placer: unknown; sketching: boolean; sketch: View['sketch'] };
+	view.mesh = quad('cube-1.end');
+	view.bodies = [{ id: 'body-1', features: ['cube-1'], mesh: quad('cube-1.end'), placement }];
+	view.draw();
+	view.bodies = [{ id: 'body-1', features: ['cube-1'], mesh: quad('cube-1.start'), placement }];
+	view.mesh = quad('cube-1.start');
+	view.draw();
+	view.sketch = { id: 'sketch-1', plane: 'xz', points: [{ id: 'a', x: 0, y: 0 }, { id: 'b', x: 8, y: 0 }], entities: [{ id: 'e1', type: 'line', a: 'a', b: 'b' }] };
+	view.sketching = true;
+	view.draw();
+	view.sketch = { id: 'sketch-2', plane: 'face', frame: { origin: [0, 0, 4], x: [1, 0, 0], y: [0, 1, 0], normal: [0, 0, 1] }, points: [{ id: 'a', x: 0, y: 0 }], entities: [] };
+	view.draw();
+	view.sketching = false;
+	view.assembly = true;
+	view.bodies = [
+		{ id: 'inst-1:body-1', features: ['cube-1'], mesh: quad('cube-1.end'), placement },
+		{ id: 'inst-2:body-1', features: ['cube-1'], mesh: quad('cube-1.end'), placement: { ...placement, x: 30 } },
+	];
+	view.concealed = ['inst-2:body-1'];
+	view.placer = { id: 'cube-1', mesh: quad('cube-1.end'), placement };
+	view.draw();
+	Object.defineProperty(view, 'clientHeight', { configurable: true, value: 4 });
+	view.tick();
+	view.centerView();
+	view.disconnected();
+});
+
+test('the viewport rebuilds a changed mesh, drops to a box, and draws measures', async () => {
+	window.requestAnimationFrame = () => 1;
+	window.cancelAnimationFrame = () => undefined;
+	HTMLElement.prototype.setPointerCapture = () => undefined;
+	HTMLElement.prototype.releasePointerCapture = () => undefined;
+	HTMLElement.prototype.hasPointerCapture = () => false;
+	HTMLCanvasElement.prototype.getContext = (() => {
+		const context = new Proxy(
+			{},
+			{
+				get(_target, prop) {
+					if (prop === 'createImageData') return (width: number, height: number) => ({ width, height, data: new Uint8ClampedArray(width * height * 4) });
+					if (prop === 'measureText') return () => ({ width: 12 });
+					return () => undefined;
+				},
+				set() {
+					return true;
+				},
+			},
+		);
+		return context;
+	}) as unknown as typeof HTMLCanvasElement.prototype.getContext;
+	const view = await shown() as View & { assembly: boolean; concealed: string[]; measure: { x: number; y: number; z: number }[] | null; placer: unknown };
+	const first = quad('cube-1.end');
+	view.mesh = first;
+	view.bodies = [{ id: 'body-1', features: ['cube-1'], mesh: first, placement }];
+	view.draw();
+	const grown = { ...quad('cube-1.end'), positions: [-90, -90, 0, 90, -90, 0, 90, 90, 0, -90, 90, 0] };
+	view.bodies = [{ id: 'body-1', features: ['cube-1'], mesh: grown, placement }];
+	view.mesh = grown;
+	view.draw();
+	view.bodies = [];
+	view.mesh = quad('cube-1.end');
+	view.draw();
+	Object.defineProperty(view, 'clientHeight', { configurable: true, value: 4 });
+	view.tick();
+	view.bodies = [
+		{ id: 'inst-1:body-1', features: ['cube-1'], mesh: quad('cube-1.end'), placement },
+		{ id: 'inst-2:body-1', features: ['cube-1'], mesh: quad('cube-1.end'), placement: { ...placement, x: 30 } },
+	];
+	view.assembly = true;
+	view.draw();
+	view.bodies = [{ id: 'inst-1:body-1', features: ['cube-1'], mesh: quad('cube-1.end'), placement }];
+	view.draw();
+	view.measure = [{ x: 0, y: 0, z: 0 }, { x: 12, y: 0, z: 0 }, { x: 12, y: 8, z: 0 }];
+	view.measuring = true;
+	view.draw();
+	view.sketch = {
+		id: 'sketch-1',
+		plane: 'xy',
+		points: [{ id: 'p0', x: 0, y: 0 }, { id: 'p1', x: 16, y: 0 }, { id: 'p2', x: 16, y: 10 }, { id: 'p3', x: 8, y: 6 }, { id: 'c0', x: 4, y: 4 }],
+		entities: [
+			{ id: 'line-1', type: 'line', a: 'p0', b: 'p1' },
+			{ id: 'curve-1', type: 'curve', a: 'p0', b: 'p2', points: ['p0', 'p3', 'p2'] },
+			{ id: 'circle-1', type: 'circle', center: 'c0', radius: 3 },
+		],
+	};
+	view.sketching = true;
+	view.tool = 'curve';
+	view.draw();
+	const canvas = view.shadowRoot?.querySelector('canvas.gl') as HTMLCanvasElement;
+	canvas.dispatchEvent(pointer('pointerdown', { button: 0, clientX: 400, clientY: 300 }));
+	canvas.dispatchEvent(pointer('pointerup', { button: 0, clientX: 400, clientY: 300 }));
+	view.tool = 'center-arc';
+	canvas.dispatchEvent(pointer('pointerdown', { button: 0, clientX: 400, clientY: 300 }));
+	canvas.dispatchEvent(pointer('pointerup', { button: 0, clientX: 400, clientY: 300 }));
+	canvas.dispatchEvent(pointer('pointerdown', { button: 0, clientX: 460, clientY: 300 }));
+	canvas.dispatchEvent(pointer('pointerup', { button: 0, clientX: 460, clientY: 300 }));
+	canvas.dispatchEvent(pointer('pointermove', { clientX: 430, clientY: 260 }));
+	canvas.dispatchEvent(pointer('pointerdown', { button: 0, clientX: 430, clientY: 260 }));
+	canvas.dispatchEvent(pointer('pointerup', { button: 0, clientX: 430, clientY: 260 }));
+	view.sketching = false;
+	view.measuring = false;
+	view.move = 'cube-1';
+	view.placements = [{ id: 'cube-1', x: 0, y: 0, z: 0, rx: 0, ry: 0, rz: 0 }];
+	view.placer = { id: 'cube-1', mesh: quad('cube-1.end'), local: false, spin: { rx: 0, ry: 0, rz: 0 } };
+	view.draw();
+	canvas.dispatchEvent(pointer('pointermove', { clientX: 400, clientY: 300 }));
+	canvas.dispatchEvent(pointer('pointerdown', { button: 0, clientX: 400, clientY: 300 }));
+	canvas.dispatchEvent(pointer('pointermove', { buttons: 1, clientX: 430, clientY: 280 }));
+	canvas.dispatchEvent(pointer('pointerup', { button: 0, clientX: 430, clientY: 280 }));
+	view.disconnected();
+});
+
+test('the viewport measures an edge, bends a curve, and drops a lone mesh to a box', async () => {
+	window.requestAnimationFrame = () => 1;
+	window.cancelAnimationFrame = () => undefined;
+	HTMLElement.prototype.setPointerCapture = () => undefined;
+	HTMLElement.prototype.releasePointerCapture = () => undefined;
+	HTMLElement.prototype.hasPointerCapture = () => false;
+	HTMLCanvasElement.prototype.getContext = (() => {
+		const context = new Proxy(
+			{},
+			{
+				get(_target, prop) {
+					if (prop === 'createImageData') return (width: number, height: number) => ({ width, height, data: new Uint8ClampedArray(width * height * 4) });
+					if (prop === 'measureText') return () => ({ width: 12 });
+					return () => undefined;
+				},
+				set() {
+					return true;
+				},
+			},
+		);
+		return context;
+	}) as unknown as typeof HTMLCanvasElement.prototype.getContext;
+	const view = await shown() as View & {
+		face: string;
+		faceTriangle: number;
+		faceFrame: () => unknown;
+		measureSnap: (event: { clientX: number; clientY: number }) => { kind?: string } | null;
+		hitEntity: (event: { clientX: number; clientY: number }) => string | null;
+		hitPoint: (event: { clientX: number; clientY: number }) => string | null;
+		handleHit: (event: { clientX: number; clientY: number }) => string;
+		drawSolid: () => void;
+		measure: { x: number; y: number; z: number; kind?: string }[] | null;
+	};
+	const mesh = quad('cube-1.end');
+	view.mesh = mesh;
+	view.bodies = [{ id: 'body-1', features: ['cube-1'], mesh, placement }];
+	view.draw();
+	const canvas = view.shadowRoot?.querySelector('canvas.gl') as HTMLCanvasElement;
+	view.measuring = true;
+	view.measure = [];
+	let edge = { x: 400, y: 300 };
+	let face = { x: 400, y: 300 };
+	for (let y = 8; y < 600; y += 8) {
+		for (let x = 8; x < 800; x += 8) {
+			const pick = view.measureSnap({ clientX: x, clientY: y });
+			if (pick?.kind === 'edge' && edge.x === 400 && edge.y === 300) edge = { x, y };
+			if (pick?.kind === 'face' && face.x === 400 && face.y === 300) face = { x, y };
+		}
+	}
+	canvas.dispatchEvent(pointer('pointermove', { clientX: edge.x, clientY: edge.y }));
+	canvas.dispatchEvent(pointer('pointerdown', { button: 0, clientX: edge.x, clientY: edge.y }));
+	canvas.dispatchEvent(pointer('pointerup', { button: 0, clientX: edge.x, clientY: edge.y }));
+	view.measure = [{ x: 0, y: 0, z: 0, kind: 'edge' }];
+	canvas.dispatchEvent(pointer('pointermove', { clientX: face.x, clientY: face.y }));
+	canvas.dispatchEvent(pointer('pointerdown', { button: 0, clientX: face.x, clientY: face.y }));
+	canvas.dispatchEvent(pointer('pointerup', { button: 0, clientX: face.x, clientY: face.y }));
+	view.measuring = false;
+	view.sketch = {
+		id: 'sketch-1',
+		plane: 'xy',
+		items: [{ id: 'curve-1', kind: 'curve' }, { id: 'line-1', kind: 'line' }, { id: 'circle-1', kind: 'circle' }],
+		points: [{ id: 'curve-1-p0', x: 0, y: 0 }, { id: 'curve-1-p1', x: 8, y: 6 }, { id: 'curve-1-p2', x: 16, y: 10 }, { id: 'line-1-p0', x: 0, y: 0 }, { id: 'line-1-p1', x: 16, y: 0 }, { id: 'circle-1-c', x: -8, y: -8 }],
+		entities: [
+			{ id: 'line-1-e0', type: 'line', a: 'line-1-p0', b: 'line-1-p1' },
+			{ id: 'curve-1-e0', type: 'curve', a: 'curve-1-p0', b: 'curve-1-p2', points: ['curve-1-p0', 'curve-1-p1', 'curve-1-p2'] },
+			{ id: 'circle-1-e0', type: 'circle', center: 'circle-1-c', radius: 3 },
+		],
+	} as View['sketch'];
+	view.sketching = true;
+	view.tool = 'curve';
+	view.draw();
+	let curve = { x: 400, y: 300 };
+	let empty = { x: 40, y: 40 };
+	for (let y = 8; y < 600; y += 6) {
+		for (let x = 8; x < 800; x += 6) {
+			const entity = view.hitEntity({ clientX: x, clientY: y });
+			const point = view.hitPoint({ clientX: x, clientY: y });
+			if (entity === 'curve-1-e0' && !point && curve.x === 400 && curve.y === 300) curve = { x, y };
+			if (!entity && !point && empty.x === 40 && empty.y === 40) empty = { x, y };
+		}
+	}
+	canvas.dispatchEvent(pointer('pointerdown', { button: 0, clientX: curve.x, clientY: curve.y }));
+	canvas.dispatchEvent(pointer('pointerup', { button: 0, clientX: curve.x, clientY: curve.y }));
+	view.tool = 'center-arc';
+	canvas.dispatchEvent(pointer('pointerdown', { button: 0, clientX: empty.x, clientY: empty.y }));
+	canvas.dispatchEvent(pointer('pointerup', { button: 0, clientX: empty.x, clientY: empty.y }));
+	canvas.dispatchEvent(pointer('pointerdown', { button: 0, clientX: empty.x + 48, clientY: empty.y }));
+	canvas.dispatchEvent(pointer('pointerup', { button: 0, clientX: empty.x + 48, clientY: empty.y }));
+	canvas.dispatchEvent(pointer('pointermove', { clientX: empty.x + 24, clientY: empty.y + 36 }));
+	canvas.dispatchEvent(pointer('pointerdown', { button: 0, clientX: empty.x + 24, clientY: empty.y + 36 }));
+	canvas.dispatchEvent(pointer('pointerup', { button: 0, clientX: empty.x + 24, clientY: empty.y + 36 }));
+	view.sketching = false;
+	view.tool = 'select';
+	view.face = 'cube-1.end';
+	view.faceTriangle = 0;
+	view.faceFrame();
+	view.move = 'cube-1';
+	view.placements = [{ id: 'cube-1', x: 0, y: 0, z: 0, rx: 0, ry: 0, rz: 0, bodyId: 'body-1' }];
+	view.placer = { id: 'cube-1', mesh, local: false, spin: { rx: 0, ry: 0, rz: 0 } };
+	view.draw();
+	let handle = { x: 400, y: 300, hit: '' };
+	for (let y = 8; y < 600; y += 4) {
+		for (let x = 8; x < 800; x += 4) {
+			const hit = view.handleHit({ clientX: x, clientY: y });
+			if (hit && !handle.hit) handle = { x, y, hit };
+		}
+	}
+	canvas.dispatchEvent(pointer('pointermove', { clientX: handle.x, clientY: handle.y }));
+	canvas.dispatchEvent(pointer('pointerdown', { button: 0, clientX: handle.x, clientY: handle.y }));
+	canvas.dispatchEvent(pointer('pointermove', { buttons: 1, clientX: handle.x + 30, clientY: handle.y + 12 }));
+	canvas.dispatchEvent(pointer('pointerup', { button: 0, clientX: handle.x + 30, clientY: handle.y + 12 }));
+	view.move = '';
+	view.placer = null;
+	view.bodies = [];
+	view.mesh = mesh;
+	view.drawSolid();
+	Object.defineProperty(view, 'clientHeight', { configurable: true, value: 4 });
+	view.tick();
+	view.disconnected();
+});
+
+test('the viewport turns a pivot, snaps a centre arc, and marks a picked solid', async () => {
+	window.requestAnimationFrame = () => 1;
+	window.cancelAnimationFrame = () => undefined;
+	HTMLElement.prototype.setPointerCapture = () => undefined;
+	HTMLElement.prototype.releasePointerCapture = () => undefined;
+	HTMLElement.prototype.hasPointerCapture = () => false;
+	HTMLCanvasElement.prototype.getContext = (() => {
+		const context = new Proxy(
+			{},
+			{
+				get(_target, prop) {
+					if (prop === 'createImageData') return (width: number, height: number) => ({ width, height, data: new Uint8ClampedArray(width * height * 4) });
+					if (prop === 'measureText') return () => ({ width: 12 });
+					return () => undefined;
+				},
+				set() {
+					return true;
+				},
+			},
+		);
+		return context;
+	}) as unknown as typeof HTMLCanvasElement.prototype.getContext;
+	const view = await shown() as View & {
+		previewShift: (ids: string[], dx: number, dy: number) => void;
+		placementFor: (faceId: string) => unknown;
+		restPose: (id: string) => unknown;
+		spinAt: (placed: unknown, pose: unknown) => { x: number };
+		restingPose: (id: string) => unknown;
+		cadPivot: (pose: unknown) => unknown;
+		markerAt: (pose: unknown, offset?: unknown) => unknown;
+		hitsPivot: (event: { clientX: number; clientY: number }) => boolean;
+		dragPivot: (gesture: Record<string, unknown>, event: { clientX: number; clientY: number; altKey?: boolean; shiftKey?: boolean }) => void;
+		snapTargets: (bodyId: string) => unknown[];
+		edgeSolid: () => string;
+		centerArcSnap: (point: { x: number; y: number }) => { x: number; y: number };
+		hitEntity: (event: { clientX: number; clientY: number }) => string | null;
+		sketchAnchor: { tool: string; start: { x: number; y: number }; end?: { x: number; y: number }; angle?: number } | null;
+		placer: { id: string; mesh: Mesh; local: boolean; spin: { rx: number; ry: number; rz: number }; company?: { id: string; mesh: Mesh }[] } | null;
+		parameters: Record<string, number>;
+		gesture: Record<string, unknown> | null;
+		faceTriangle: number;
+		group: { traverse: (visit: (child: { userData?: { kind?: string }; raycast?: () => void }) => void) => void } | null;
+		drawSolid: () => void;
+	};
+	const mesh = {
+		positions: [-40, -40, 0, 40, -40, 0, 40, 40, 0, -40, 40, 0, 50, -40, 0, 90, -40, 0, 90, 40, 0, 50, 40, 0],
+		indices: [0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7],
+		groups: [{ id: 'cube-1.end', start: 0, count: 6 }, { id: 'cube-2.end', start: 6, count: 6 }],
+		parts: [{ id: 'cube-1', start: 0, count: 6 }, { id: 'cube-2', start: 6, count: 6 }],
+	};
+	view.mesh = mesh;
+	view.bodies = [
+		{ id: 'body-1', features: ['cube-1', 'cube-2'], mesh, placement },
+		{ id: 'body-2', features: ['cube-3'], mesh: quad('cube-3.end'), placement: { ...placement, x: 120 } },
+	];
+	view.features = [
+		{ id: 'cube-1', type: 'cube', width: 'cube-1.width', depth: 'cube-1.depth', height: 'cube-1.height', edge: 'cube-1.edge' },
+		{ id: 'cube-2', type: 'cube', width: 'cube-2.width', depth: 'cube-2.depth', height: 'cube-2.height' },
+		{ id: 'fillet-1', type: 'fillet', edge: 'cube-1.edge' },
+	] as View['features'];
+	view.parameters = { 'cube-1.width': 20, 'cube-1.depth': 20, 'cube-1.height': 20, 'cube-2.width': 20, 'cube-2.depth': 20, 'cube-2.height': 20 };
+	view.picked = ['cube-1'];
+	view.face = 'missing.face';
+	view.faceTriangle = 0;
+	view.edgePick = 'fillet';
+	view.edgeFeature = 'fillet-1';
+	view.company = [{ id: 'seat-2', name: 'Kim', colour: '#e6a15c', cursor: { x: 4, y: 5, z: 6 } }];
+	view.draw();
+	expect(view.edgeSolid()).toBe('cube-1');
+	expect(view.snapTargets('body-1').length).toBeGreaterThan(0);
+	expect(view.placementFor('cube-1.end')).toBeNull();
+	view.placements = [
+		{ id: 'cube-1', x: 0, y: 0, z: 0, rx: 0, ry: 0, rz: 0, bodyId: 'body-1' },
+		{ id: 'cube-2', x: 30, y: 0, z: 0, rx: 0, ry: 0, rz: 0, bodyId: 'body-1' },
+	];
+	expect(view.placementFor('cube-1.end')).toBeTruthy();
+	view.move = 'cube-1';
+	view.placer = { id: 'cube-1', mesh, local: false, spin: { rx: 0, ry: 0, rz: 0 }, company: [{ id: 'cube-2', mesh }] };
+	view.draw();
+	expect(view.restPose('cube-1')).toBeTruthy();
+	expect(view.restingPose('cube-1')).toBeTruthy();
+	expect(view.spinAt(view.placements[0], { x: 1, y: 2, z: 3, rx: 0, ry: 0, rz: 10 }).x).toBe(1);
+	expect(view.cadPivot({ x: 0, y: 0, z: 0, rx: 0, ry: 0, rz: 0 })).toBeTruthy();
+	expect(view.markerAt({ x: 0, y: 0, z: 0, rx: 0, ry: 0, rz: 0 })).toBeTruthy();
+	const canvas = view.shadowRoot?.querySelector('canvas.gl') as HTMLCanvasElement;
+	let pivot = { x: 400, y: 300 };
+	for (let y = 8; y < 600; y += 4) {
+		for (let x = 8; x < 800; x += 4) {
+			if (view.hitsPivot({ clientX: x, clientY: y })) {
+				pivot = { x, y };
+				break;
+			}
+		}
+		if (pivot.x !== 400 || pivot.y !== 300) break;
+	}
+	view.hitsPivot({ clientX: pivot.x, clientY: pivot.y });
+	view.gesture = { kind: 'pivot', start: { x: 0, y: 0 }, startY: 300, origin: { x: 0, y: 0, z: 0 }, moved: false, pivotId: 'cube-1' };
+	view.dragPivot(view.gesture, { clientX: pivot.x + 20, clientY: pivot.y + 8 });
+	view.dragPivot(view.gesture, { clientX: pivot.x + 20, clientY: pivot.y - 12, altKey: true, shiftKey: true });
+	canvas.dispatchEvent(pointer('pointermove', { clientX: pivot.x, clientY: pivot.y }));
+	canvas.dispatchEvent(pointer('pointerdown', { button: 0, clientX: pivot.x, clientY: pivot.y }));
+	canvas.dispatchEvent(pointer('pointermove', { buttons: 1, clientX: pivot.x + 24, clientY: pivot.y + 10 }));
+	canvas.dispatchEvent(pointer('pointerup', { button: 0, clientX: pivot.x + 24, clientY: pivot.y + 10 }));
+	view.move = '';
+	view.placer = null;
+	view.sketch = {
+		id: 'sketch-1',
+		plane: 'xy',
+		points: [{ id: 'line-1-p0', x: 0, y: 0 }, { id: 'line-1-p1', x: 20, y: 0 }, { id: 'p-on', x: 0, y: 10 }],
+		entities: [{ id: 'line-1-e0', type: 'line', a: 'line-1-p0', b: 'line-1-p1' }],
+	} as View['sketch'];
+	view.sketching = true;
+	view.tool = 'select';
+	view.draw();
+	view.previewShift(['line-1-p1'], 2, 1);
+	let line = { x: 400, y: 300 };
+	for (let y = 8; y < 600; y += 6) {
+		for (let x = 8; x < 800; x += 6) {
+			if (view.hitEntity({ clientX: x, clientY: y }) === 'line-1-e0') {
+				line = { x, y };
+				break;
+			}
+		}
+		if (line.x !== 400 || line.y !== 300) break;
+	}
+	canvas.dispatchEvent(pointer('pointerdown', { button: 0, clientX: line.x, clientY: line.y }));
+	canvas.dispatchEvent(pointer('pointermove', { buttons: 1, clientX: line.x + 30, clientY: line.y + 12 }));
+	canvas.dispatchEvent(pointer('pointerup', { button: 0, clientX: line.x + 30, clientY: line.y + 12 }));
+	view.tool = 'center-arc';
+	view.sketchAnchor = { tool: 'center-arc', start: { x: 0, y: 0 }, end: { x: 10, y: 0 }, angle: 0 };
+	view.centerArcSnap({ x: 0, y: 10 });
+	canvas.dispatchEvent(pointer('pointermove', { clientX: 420, clientY: 280 }));
+	view.sketching = false;
+	view.tool = 'select';
+	view.bodies = [];
+	view.mesh = { positions: mesh.positions.slice(0, 12), indices: [0, 1, 2, 0, 2, 3], groups: [{ id: 'other.face', start: 0, count: 6 }] };
+	view.face = 'cube-1.end';
+	view.faceTriangle = 0;
+	view.picked = ['cube-1'];
+	view.drawSolid();
+	view.draw();
+	view.group?.traverse((child) => {
+		if (child.raycast && child.raycast.length === 0) child.raycast();
+	});
+	view.holdTurn(pointer('pointerdown', { button: 0 }), 'left');
+	window.dispatchEvent(pointer('pointerup', { button: 0 }));
+	view.holdTurn(pointer('pointerdown', { button: 0 }), 'right');
+	window.dispatchEvent(pointer('pointercancel', { button: 0 }));
+	view.bodies = [{
+		id: 'body-1',
+		features: ['cube-1', 'cyl-1', 'sphere-1', 'cone-1', 'torus-1', 'prism-1'],
+		mesh: { positions: mesh.positions.slice(0, 12), indices: [0, 1, 2, 0, 2, 3], groups: [{ id: 'other.face', start: 0, count: 6 }] },
+		placement,
+	}];
+	view.features = [
+		{ id: 'cube-1', type: 'cube', width: 'cube-1.width', depth: 'cube-1.depth', height: 'cube-1.height', rx: 'cube-1.rx', ry: 'cube-1.ry', rz: 'cube-1.rz', x: 'cube-1.x' },
+		{ id: 'cyl-1', type: 'cylinder', radius: 'cyl-1.radius', height: 'cyl-1.height' },
+		{ id: 'sphere-1', type: 'sphere', radius: 'sphere-1.radius' },
+		{ id: 'cone-1', type: 'cone', radius: 'cone-1.radius', height: 'cone-1.height' },
+		{ id: 'torus-1', type: 'torus', radius: 'torus-1.radius', inner: 'torus-1.inner' },
+		{ id: 'prism-1', type: 'prism', radius: 'prism-1.radius', height: 'prism-1.height', sides: 'prism-1.sides' },
+	] as View['features'];
+	view.parameters = { 'cube-1.width': 20, 'cube-1.depth': 20, 'cube-1.height': 20, 'cube-1.rx': 10, 'cube-1.ry': 0, 'cube-1.rz': 0, 'cube-1.x': 0, 'cyl-1.radius': 8, 'cyl-1.height': 16, 'sphere-1.radius': 8, 'cone-1.radius': 8, 'cone-1.height': 16, 'torus-1.radius': 12, 'torus-1.inner': 3, 'prism-1.radius': 8, 'prism-1.height': 16, 'prism-1.sides': 6 };
+	view.picked = ['cube-1'];
+	view.face = 'cube-1.end';
+	view.faceTriangle = 0;
+	view.draw();
+	view.sketch = {
+		id: 'sketch-1',
+		plane: 'xy',
+		points: [{ id: 'a', x: -8, y: 0 }, { id: 'b', x: 8, y: 0 }, { id: 'c', x: 0, y: 0 }],
+		entities: [
+			{ id: 'arc-1', type: 'arc', a: 'a', b: 'b', sagitta: 4, bias: 2 },
+			{ id: 'circle-1', type: 'circle', center: 'c', radius: 6 },
+		],
+	} as View['sketch'];
+	view.sketching = true;
+	view.tool = 'circle';
+	view.draw();
+	canvas.dispatchEvent(pointer('pointermove', { clientX: 400, clientY: 300 }));
 	view.disconnected();
 });

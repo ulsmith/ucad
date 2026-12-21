@@ -69,3 +69,95 @@ test('account calls use the network, and a missing cloud address refuses them', 
 	await expect(again.apiText('/file')).rejects.toThrow(/No cloud API/);
 	expect(await again.apiBuffer('/bin')).toBeNull();
 });
+
+test('a computer part stays on this computer even when a cloud address is set', async () => {
+	(globalThis as typeof globalThis & { __cadEnv: { VITE_API_URL: string } }).__cadEnv.VITE_API_URL = 'http://api.test';
+	const fontBytes = (await import('node:fs')).readFileSync('src/assets/fonts/LiberationSans-Regular.ttf');
+	globalThis.fetch = (async (input: RequestInfo | URL) => {
+		if (String(input) === '/mock-file') return new Response(fontBytes);
+		throw new Error(`cloud fetch ${String(input)}`);
+	}) as typeof fetch;
+	setMode('account');
+	const { api, apiBuffer } = await import('@/service/Api');
+	const { savePart } = await import('@/service/desk');
+	const { createBlank } = await import('@/kernel/Part');
+	const { setGeometryTransport } = await import('@/kernel/Geometry');
+	setGeometryTransport({
+		connected: () => true,
+		close: async () => undefined,
+		post: async () => ({ bodies: [{ positions: [0, 0, 0, 1, 0, 0, 0, 1, 0], indices: [0, 1, 2], groups: [] }], step: 'STEP', timings: { totalMs: 1 } }),
+	});
+	const document = createBlank('disk-1', 'Disk');
+	await savePart({
+		key: '',
+		id: document.id,
+		desk: 'guest',
+		name: document.name,
+		folder: '',
+		updated: document.updated,
+		kind: 'part',
+		version: 1,
+		serverVersion: 1,
+		shared: false,
+		bornLocal: true,
+		document,
+		history: [],
+		redo: [],
+	});
+	rememberHome('disk-1', 'computer');
+	const loaded = await api('/document/disk-1');
+	expect(loaded.id || loaded.name).toBeTruthy();
+	expect(await apiBuffer('/document/disk-1/file')).toBeNull();
+	setMode('guest');
+});
+
+test('an account call falls back to this computer when the network drops', async () => {
+	(globalThis as typeof globalThis & { __cadEnv: { VITE_API_URL: string } }).__cadEnv.VITE_API_URL = 'http://api.test';
+	const fontBytes = (await import('node:fs')).readFileSync('src/assets/fonts/LiberationSans-Regular.ttf');
+	globalThis.fetch = (async (input: RequestInfo | URL) => {
+		if (String(input) === '/mock-file') return new Response(fontBytes);
+		throw new TypeError('offline');
+	}) as typeof fetch;
+	setMode('account');
+	setOnline(true);
+	const { api } = await import('@/service/Api');
+	const { savePart } = await import('@/service/desk');
+	const { createBlank } = await import('@/kernel/Part');
+	const document = createBlank('cloud-local', 'Local');
+	await savePart({
+		key: '',
+		id: document.id,
+		desk: 'account',
+		name: document.name,
+		folder: '',
+		updated: document.updated,
+		kind: 'part',
+		version: 1,
+		serverVersion: 1,
+		shared: false,
+		bornLocal: false,
+		document,
+		history: [],
+		redo: [],
+	});
+	const loaded = await api('/document/cloud-local');
+	expect(loaded.id || loaded.name).toBeTruthy();
+	setMode('guest');
+	setOnline(true);
+});
+
+test('an account reply is written into the local cache', async () => {
+	(globalThis as typeof globalThis & { __cadEnv: { VITE_API_URL: string } }).__cadEnv.VITE_API_URL = 'http://api.test';
+	const fontBytes = (await import('node:fs')).readFileSync('src/assets/fonts/LiberationSans-Regular.ttf');
+	globalThis.fetch = (async (input: RequestInfo | URL) => {
+		if (String(input) === '/mock-file') return new Response(fontBytes);
+		return new Response(JSON.stringify({ id: 'cloud-note', name: 'Noted', features: [], version: 2 }), { status: 200, headers: { 'content-type': 'application/json' } });
+	}) as typeof fetch;
+	setMode('account');
+	setOnline(true);
+	const { api } = await import('@/service/Api');
+	const { readPart } = await import('@/service/desk');
+	expect((await api('/document/cloud-note')).name).toBe('Noted');
+	expect((await readPart('account', 'cloud-note'))?.name).toBe('Noted');
+	setMode('guest');
+});

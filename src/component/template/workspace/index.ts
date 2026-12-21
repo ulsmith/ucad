@@ -1,6 +1,6 @@
 import CustomHTMLElement from 'custom-web-component';
 import { html } from 'lit-html';
-import { API, api, apiBuffer, apiEvents, apiNetwork, apiText } from '@/service/Api';
+import { api, apiBuffer, apiEvents, apiNetwork, apiText } from '@/service/Api';
 import { cachedUser, clearAccount, dropSyncedHistory, handleFor, listParts, noteNetwork, readPart, rememberHandle, rememberUser, removePart, salvageAccount, savePart, summaries } from '@/service/desk';
 import { cadFileName, canPickComputerDirectory, chooseComputerDirectory, computerPickFailure, diskChild, diskFolderOf, diskPathFor, documentForDiskPath, forgetDiskPath, knownDiskBytes, makeDiskFolder, moveDiskEntry, readDiskBytes, readDiskText, rememberDiskPath, removeDisk, removeDiskFolder, renameDiskEntry, requestCachedPermission, requestComputerPermission, scanComputer, useDocumentsDirectory, writeDiskText } from '@/service/disk';
 import { beginDriveAccess, documentForDriveFile, driveConfigured, driveFileFor, driveFolderFor, driveFolderName, driveFolderParent, ensureDriveHome, ensureDriveScripts, forgetDriveFile, knownDriveHome, makeDriveFolder, moveDriveEntry, pickDriveFile, pickDriveFolder, readDriveText, rememberDriveFile, removeDrive, removeDriveFolder, renameDriveEntry, scanDrive, writeDriveBytes, writeDriveText } from '@/service/drive';
@@ -7997,7 +7997,7 @@ class CadWorkspace extends CustomHTMLElement {
 
 	watchLive() {
 		const id = this.document?.id || '';
-		if (!id || !API || !cloud() || knownHome(id) === 'computer' || knownHome(id) === 'drive') {
+		if (!id || !apiConfigured() || !cloud() || knownHome(id) === 'computer' || knownHome(id) === 'drive') {
 			this.stopLive();
 			return;
 		}
@@ -8446,7 +8446,7 @@ class CadWorkspace extends CustomHTMLElement {
 	}
 
 	async documentText(id: string, kind: string): Promise<string> {
-		if (!cloud() || !API || knownHome(id) === 'computer' || knownHome(id) === 'drive') {
+		if (!cloud() || !apiConfigured() || knownHome(id) === 'computer' || knownHome(id) === 'drive') {
 			const { localText } = await import('@/service/localApi');
 			return localText(id, kind, this.user?.guest || knownHome(id) === 'computer' || knownHome(id) === 'drive' ? 'guest' : 'account');
 		}

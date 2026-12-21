@@ -50,3 +50,40 @@ test('document tabs pick, rename, close, and can be dragged into a new order', a
 	tabs.remove();
 });
 
+test('document tabs cancel a rename and show each place glyph', async () => {
+	const tabs = await shown('cad-document-tabs') as HTMLElement & { tabs: unknown[]; active: string };
+	const titles: string[] = [];
+	tabs.addEventListener('title', (event) => titles.push((event as CustomEvent).detail.name));
+	tabs.tabs = [
+		{ id: 'a', name: 'Bracket', place: 'disk', kind: 'part' },
+		{ id: 'b', name: 'Cloud', place: 'cloud', kind: 'part' },
+		{ id: 'c', name: 'Drive', place: 'drive', kind: 'assembly' },
+	];
+	tabs.active = 'a';
+	await new Promise((resolve) => setTimeout(resolve, 20));
+	const root = tabs.shadowRoot as ShadowRoot;
+	expect(root.querySelectorAll('svg').length).toBeGreaterThan(2);
+	(root.querySelector('button.edit') as HTMLButtonElement).click();
+	await new Promise((resolve) => setTimeout(resolve, 20));
+	const input = root.querySelector('input.name') as HTMLInputElement;
+	input.value = 'Nope';
+	input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+	expect(titles).toEqual([]);
+	await new Promise((resolve) => setTimeout(resolve, 20));
+	(root.querySelector('button.edit') as HTMLButtonElement).click();
+	await new Promise((resolve) => setTimeout(resolve, 20));
+	tabs.active = 'b';
+	await new Promise((resolve) => setTimeout(resolve, 20));
+	expect(root.querySelector('input.name')).toBeNull();
+	const tab = root.querySelector('.tab') as HTMLElement;
+	const text = tab.querySelector('.text') as HTMLElement;
+	Object.defineProperty(text, 'scrollWidth', { configurable: true, value: 180 });
+	Object.defineProperty(text, 'clientWidth', { configurable: true, value: 40 });
+	text.getClientRects = () => [{ width: 40, height: 16 }] as unknown as DOMRectList;
+	tab.dispatchEvent(new PointerEvent('pointerenter', { bubbles: true }));
+	const mark = tab.querySelector('.mark') as HTMLElement;
+	mark.dispatchEvent(new PointerEvent('pointerleave', { bubbles: true }));
+	expect((tabs as HTMLElement & { shownIds: () => string[] }).shownIds()).toEqual(['a', 'b', 'c']);
+	tabs.remove();
+});
+

@@ -42,3 +42,12 @@ test('a document pack keeps the part mesh and an inserted body, then a shell dro
 	expect(shellDocument({ bodies: [{ id: 'plain' }] }).bodies[0].mesh).toBeUndefined();
 	expect(packDocument({}).byteLength).toBeGreaterThan(0);
 });
+
+test('a packed mesh still unpacks when the bytes are not aligned', () => {
+	const packed = packMeshes([{ id: 'body-1', mesh }]);
+	const padded = new Uint8Array(packed.byteLength + 1);
+	padded.set(new Uint8Array(packed), 1);
+	const bodies = unpackMeshes(padded.subarray(1));
+	expect(Array.from(bodies[0].mesh.positions)).toEqual(mesh.positions);
+	expect(() => unpackMeshes(null)).toThrow(/missing/);
+});
