@@ -95,7 +95,7 @@ export function featureOp(command: PartCommand): Op {
 }
 
 export function replyIsFull(op: Op): boolean {
-	return op.type === 'feature' || op.type === 'restore' || op.type === 'merge' || op.type === 'diff' || op.type === 'duplicate' || op.type === 'paste' || op.type === 'offset' || op.type === 'shift' || op.type === 'order' || op.type === 'mute' || op.type === 'rollback' || op.type === 'remove' || op.type === 'edge' || op.type === 'unedge' || op.type === 'configurations';
+	return op.type === 'feature' || op.type === 'restore' || op.type === 'merge' || op.type === 'diff' || op.type === 'duplicate' || op.type === 'paste' || op.type === 'offset' || op.type === 'shift' || op.type === 'order' || op.type === 'mute' || op.type === 'rollback' || op.type === 'remove' || op.type === 'edge' || op.type === 'unedge' || op.type === 'configurations' || op.type === 'tie';
 }
 
 /** Apply the same edits the API would, and rebuild here. `stored` is the part to keep. `reply` is what the route returns. */

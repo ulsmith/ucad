@@ -105,6 +105,7 @@ export function editSketch(document: CadDocument, edit: SketchEdit): CadDocument
 	if (edit.offset) applyOffset(next, edit.offset, sketchId);
 	if (edit.mirror) applyMirror(next, edit.mirror, sketchId);
 	if (edit.constraint) applyConstraint(next, edit.constraint, sketchId);
+	if (edit.drop) dropConstraint(next, edit.drop.constraint, sketchId);
 	if (edit.remove) removeItem(next, sketchFeature(next, sketchId), edit.remove.item);
 	if (edit.combine) combineItems(sketchFeature(next, sketchId), edit.combine.kind, edit.combine.target, edit.combine.tools);
 	if (edit.turn) turnItem(next, sketchFeature(next, sketchId), edit.turn.item, edit.turn.angle);
@@ -856,7 +857,45 @@ function applyConstraint(document: CadDocument, constraint: SketchEdit['constrai
 		requireRound(sketch, constraint.b);
 	}
 	if (constraint.type === 'lock') applyLock(sketch, constraint);
-	sketch.constraints.push({ id: nextId('c', sketch), ...constraint });
+	const id = nextId('c', sketch);
+	if ((constraint.type === 'distance' || constraint.type === 'angle') && typeof constraint.value === 'number') {
+		const name = `${sketch.id}.${id}`;
+		document.parameters[name] = constraint.value;
+		sketch.constraints.push({ id, ...constraint, value: name });
+		return;
+	}
+	sketch.constraints.push({ id, ...constraint });
+}
+
+/** Removes one constraint. A lock also frees the points it held, unless another lock still holds them. */
+function dropConstraint(document: CadDocument, id: string, sketchId?: string) {
+	const sketch = sketchFeature(document, sketchId);
+	const found = sketch.constraints.find((constraint) => constraint.id === id);
+
+	if (!found) throw new RebuildError('That constraint is not on this sketch');
+
+	sketch.constraints = sketch.constraints.filter((constraint) => constraint.id !== id);
+	if ((found.type === 'distance' || found.type === 'angle') && typeof found.value === 'string' && found.value.startsWith(`${sketch.id}.`)) {
+		delete document.parameters[found.value];
+	}
+
+	if (found.type !== 'lock') return;
+	const held = new Set<string>();
+	for (const constraint of sketch.constraints) {
+		if (constraint.type !== 'lock') continue;
+		if (constraint.point) held.add(constraint.point);
+		if (!constraint.line) continue;
+		const line = sketch.entities.find((entity) => entity.id === constraint.line);
+		if (!line || line.type !== 'line') continue;
+		held.add(line.a);
+		held.add(line.b);
+	}
+	for (const point of sketch.points) {
+		if (point.id === 'origin' || held.has(point.id)) continue;
+		if (found.point === point.id || (found.line && sketch.entities.some((entity) => entity.id === found.line && entity.type === 'line' && (entity.a === point.id || entity.b === point.id)))) {
+			point.fixed = false;
+		}
+	}
 }
 
 function applyLock(sketch: SketchFeature, constraint: { point?: string; line?: string }) {
@@ -950,7 +989,7 @@ function evaluate(sketch: SketchFeature, parameters: Parameters): number[] {
 			const first = lineOf(sketch, constraint.a);
 			const second = lineOf(sketch, constraint.b);
 			const scale = Math.max(lengthOf(sketch, first), lengthOf(sketch, second), 1);
-			residuals.push(wrap(angleOf(sketch, second) - angleOf(sketch, first) - (constraint.value * Math.PI) / 180) * scale);
+			residuals.push(wrap(angleOf(sketch, second) - angleOf(sketch, first) - (measure(constraint.value, parameters) * Math.PI) / 180) * scale);
 		}
 		if (constraint.type === 'tangent') residuals.push(tangentResidual(sketch, constraint.a, constraint.b));
 		if (constraint.type === 'parallel') residuals.push(directionResidual(sketch, constraint.a, constraint.b, 'parallel'));

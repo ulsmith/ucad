@@ -35,6 +35,7 @@ type Cad = {
 	instances?: { id: string; name?: string }[];
 	parameters?: Record<string, number>;
 	mesh?: typeof mesh;
+	constraints?: { id: string; type: string; a: string; b?: string }[];
 };
 
 type Page = HTMLElement & {
@@ -69,6 +70,7 @@ type Page = HTMLElement & {
 	editChain: Promise<unknown>;
 	onAction: (event: { detail: Record<string, string> }) => void;
 	adopt: (document: Cad) => void;
+	takeServer: (id: string, remote: Cad, full?: boolean) => void;
 	copySelection: () => boolean;
 	pasteSelection: () => void;
 	renamePart: (detail: { kind: string; id: string; name: string }) => void;
@@ -590,7 +592,7 @@ test('an open part takes a sketch, a measure, and the panel menu', async () => {
 test('a saved toolbar keeps a new group in its usual place', async () => {
 	localStorage.setItem('cad-toolbar', JSON.stringify({ order: ['Sketch', 'Solids', 'Modify', 'Tools', 'Compound'], usage: {}, frequent: false }));
 	const page = await guestPage();
-	expect(page.toolOrder).toEqual(['Sketch', 'Solids', 'Modify', 'Compound', 'Tools']);
+	expect(page.toolOrder).toEqual(['Sketch', 'Constraints', 'Solids', 'Modify', 'Compound', 'Tools']);
 	page.remove();
 	localStorage.setItem('cad-toolbar', JSON.stringify({ order: ['Tools', 'Sketch', 'Solids', 'Modify', 'Compound'], usage: {}, frequent: false, layout: 1 }));
 	const kept = await guestPage();
@@ -763,6 +765,22 @@ test('a fresh open reads the linked cad file', async () => {
 		expect(opened?.name).toBe('FromFile');
 	} finally {
 		await forgetComputerDirectory();
+		page.remove();
+	}
+});
+
+test('a reply that drops the last solid constraint clears it on the page', async () => {
+	const page = await guestPage();
+	try {
+		const part = await seedCube(page);
+		const held = { ...part, constraints: [{ id: 'tie-1', type: 'flush', a: 'cube-1', b: 'cube-2' }] };
+		page.adopt(held);
+		await until(() => page.document?.constraints?.length);
+		const cleared = { ...held };
+		delete cleared.constraints;
+		page.takeServer(part.id, cleared, true);
+		expect(page.document?.constraints).toBeUndefined();
+	} finally {
 		page.remove();
 	}
 });

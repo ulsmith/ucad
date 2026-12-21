@@ -1,0 +1,66 @@
+{
+  "id": "solids-constraints",
+  "title": "Solid constraints",
+  "group": "Draw",
+  "words": [
+    "flush",
+    "centre",
+    "center",
+    "gap",
+    "coaxial",
+    "concentric",
+    "lock position",
+    "solid constraint"
+  ],
+  "refusals": [
+    "Finish the sketch first.",
+    "Open a part first.",
+    "Pick a dropped solid or an extrude.",
+    "That solid is locked. Remove the lock to move it.",
+    "Concentric needs two round solids",
+    "Turn that solid back to square before constraining it",
+    "Constraints take a dropped solid or an extrude"
+  ],
+  "pages": [
+    {
+      "title": "Flush",
+      "figure": "draw.svg",
+      "rule": "Flush sits two solids face to face. The first one stays. Finish the sketch first.",
+      "steps": [
+        { "tool": "flush", "text": "Constraints, Flush. Pick the solid that stays, then the one that moves." }
+      ]
+    },
+    {
+      "title": "Centre",
+      "figure": "draw.svg",
+      "rule": "Centre lines up the middles of two solids. The first one stays.",
+      "steps": [
+        { "tool": "centre", "text": "Constraints, Centre. Pick the solid that stays, then the one that moves." }
+      ]
+    },
+    {
+      "title": "Gap",
+      "figure": "draw.svg",
+      "rule": "Offset keeps a gap between two solids. Change the gap in Properties.",
+      "steps": [
+        { "tool": "gap", "text": "Constraints, Offset. Pick the solid that stays, then the one that moves." }
+      ]
+    },
+    {
+      "title": "Coaxial",
+      "figure": "draw.svg",
+      "rule": "Concentric lines up two round solids. The first one stays.",
+      "steps": [
+        { "tool": "coaxial", "text": "Constraints, Concentric. Pick two cylinders, tubes, cones, spheres, or threads." }
+      ]
+    },
+    {
+      "title": "Lock position",
+      "figure": "draw.svg",
+      "rule": "Lock position holds a solid where it is. Remove the lock to move it.",
+      "steps": [
+        { "tool": "pin", "text": "Constraints, Lock position. Pick the solid." }
+      ]
+    }
+  ]
+}

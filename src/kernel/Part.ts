@@ -1093,7 +1093,7 @@ function copyMappedParameters(target: CadDocument, source: CadDocument, idMap: M
 function rememberConstraintParameters(target: CadDocument, source: CadDocument, feature: Feature, idMap: Map<string, string>): void {
 	if (feature.type !== 'sketch') return;
 	for (const constraint of feature.constraints) {
-		if (constraint.type !== 'distance' || typeof constraint.value !== 'string') continue;
+		if ((constraint.type !== 'distance' && constraint.type !== 'angle') || typeof constraint.value !== 'string') continue;
 		const name = rewriteRef(constraint.value, idMap);
 		const value = source.parameters[constraint.value];
 		if (typeof value === 'number' && target.parameters[name] === undefined) target.parameters[name] = value;
@@ -1130,7 +1130,7 @@ function rewriteFeature(copy: Feature, idMap: Map<string, string>, known: Set<st
 		}));
 	}
 	if (copy.type === 'sketch') {
-		copy.constraints = copy.constraints.map((constraint) => constraint.type === 'distance' && typeof constraint.value === 'string'
+		copy.constraints = copy.constraints.map((constraint) => (constraint.type === 'distance' || constraint.type === 'angle') && typeof constraint.value === 'string'
 			? { ...constraint, value: rewriteRef(constraint.value, idMap) }
 			: constraint);
 	}

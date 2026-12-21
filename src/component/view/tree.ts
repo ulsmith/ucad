@@ -2,8 +2,8 @@ import CustomHTMLElement from 'custom-web-component';
 import { html, svg } from 'lit-html';
 import { partTree } from '@/kernel/partTree';
 import { bodyFolder, combineId, hostId, isMovableSolid, parentChain, partHidden, partLocked, shiftChanges } from '@/library/localShape';
-import { closedItem, isCombo, itemName, itemRef, nestedItems, parseItemRef } from '@/library/sketchItems';
-import { Body, Feature, Instance, Joint, SketchItem } from '@/types/document';
+import { closedItem, constraintName, constraintRef, isCombo, itemName, itemRef, nestedItems, parseItemRef } from '@/library/sketchItems';
+import { Body, Feature, Instance, Joint, SketchItem, SolidConstraint } from '@/types/document';
 import { hideTip, showTip } from '@/library/tip';
 import '../common/context-menu';
 import { ContextItem, selectChoices } from '../common/context-menu';
@@ -15,7 +15,7 @@ import { ContextItem, selectChoices } from '../common/context-menu';
  */
 type Folder = { id: string; name: string };
 type Menu = { x: number; y: number; kind: string; id: string };
-type Row = { kind: 'folder' | 'body' | 'feature' | 'item' | 'instance' | 'member' | 'joint'; id: string; name: string; type: string; depth: number; branch?: boolean; auto?: boolean; stale?: boolean; colour?: string };
+type Row = { kind: 'folder' | 'body' | 'feature' | 'item' | 'constraint' | 'instance' | 'member' | 'joint'; id: string; name: string; type: string; depth: number; branch?: boolean; auto?: boolean; stale?: boolean; colour?: string };
 
 class CadTree extends CustomHTMLElement {
 	constructor() {
@@ -52,11 +52,11 @@ class CadTree extends CustomHTMLElement {
 	}
 
 	static get observedProperties() {
-		return ['features', 'bodies', 'instances', 'joints', 'sources', 'folders', 'face', 'selected', 'picked', 'clip', 'edit', 'revealed', 'concealed', 'folded', 'muted', 'rollback', 'assembly'];
+		return ['features', 'bodies', 'instances', 'joints', 'ties', 'sources', 'folders', 'face', 'selected', 'picked', 'clip', 'edit', 'revealed', 'concealed', 'folded', 'muted', 'rollback', 'assembly'];
 	}
 
 	static template(this: CadTree) {
-		const rows = previewRows(browserRows(this.features || [], this.bodies || [], this.folders || [], new Set(this.folded || []), this.instances || [], this.sources || {}, this.joints || []), this.seat as { feature: string; before: string; ids: string[] } | null);
+		const rows = previewRows(browserRows(this.features || [], this.bodies || [], this.folders || [], new Set(this.folded || []), this.instances || [], this.sources || {}, this.joints || [], this.ties || []), this.seat as { feature: string; before: string; ids: string[] } | null);
 		const held = heldIds((this.features || []) as Feature[], (this.bodies || []) as Body[], this.muted || [], String(this.rollback || ''));
 		const mutedIds = new Set<string>(this.muted || []);
 		for (const instance of (this.instances || []) as Instance[]) {
@@ -79,7 +79,7 @@ class CadTree extends CustomHTMLElement {
 					color: var(--cad-text);
 					user-select: none;
 				}
-				li[data-kind="feature"], li[data-kind="body"], li[data-kind="instance"], li[data-kind="item"] { cursor: pointer; }
+				li[data-kind="feature"], li[data-kind="body"], li[data-kind="instance"], li[data-kind="item"], li[data-kind="constraint"] { cursor: pointer; }
 				:host(.held), :host(.held) li { cursor: move; }
 				li.ghost { opacity: 0.45; background: var(--cad-wash); box-shadow: inset 0 0 0 1px var(--cad-accent); }
 				li:hover { background: var(--cad-tree-hover); }
@@ -165,12 +165,12 @@ class CadTree extends CustomHTMLElement {
 							${row.branch || row.kind === 'folder' || row.kind === 'body' ? html`
 								<button class="twist" type="button" aria-label=${(this.folded || []).includes(row.id) ? 'Expand' : 'Collapse'} @click=${(event: Event) => this.toggle(row.id, event)}>${(this.folded || []).includes(row.id) ? '▸' : '▾'}</button>
 							` : html`<span class="twist"></span>`}
-							<span class="icon">${glyph(row.kind === 'joint' ? 'joint' : row.kind === 'feature' || row.kind === 'item' || row.kind === 'member' ? row.type : row.kind === 'instance' ? 'instance' : 'folder')}</span>
+							<span class="icon">${glyph(row.kind === 'joint' || row.kind === 'constraint' ? row.kind === 'joint' ? 'joint' : 'constraint' : row.kind === 'feature' || row.kind === 'item' || row.kind === 'member' ? row.type : row.kind === 'instance' ? 'instance' : 'folder')}</span>
 							${/^#[0-9a-fA-F]{6}$/.test(row.colour || '') ? html`<span class="chip" style=${`background:${row.colour}`}></span>` : ''}
 							${this.editing === row.id ? html`
 								<input class="name" data-name=${row.name} @click=${(event: Event) => event.stopPropagation()} @keydown=${(event: KeyboardEvent) => this.onNameKey(event)} @blur=${(event: FocusEvent) => this.commitName(event)} />
 							` : html`<span class="label">${row.name}${row.stale ? ' · newer' : ''}${note}</span>`}
-							${row.kind === 'item' || row.kind === 'joint' || (row.kind === 'member' && row.type !== 'body') ? '' : html`<span class="hold" @pointerenter=${(event: PointerEvent) => { if (locked) showTip(event.currentTarget as HTMLElement, 'Shown with the parent'); }} @pointerleave=${() => hideTip()}><button class=${locked || hidden ? 'eye' : 'eye live'} type="button" ?disabled=${locked} aria-label=${locked ? 'Shown with parent' : hidden ? 'Show part' : 'Hide part'} @click=${(event: Event) => this.reveal(row.id, event)}>${eyeGlyph(locked ? 'locked' : hidden ? 'hidden' : 'shown')}</button></span>`}
+							${row.kind === 'item' || row.kind === 'constraint' || row.kind === 'joint' || (row.kind === 'member' && row.type !== 'body') ? '' : html`<span class="hold" @pointerenter=${(event: PointerEvent) => { if (locked) showTip(event.currentTarget as HTMLElement, 'Shown with the parent'); }} @pointerleave=${() => hideTip()}><button class=${locked || hidden ? 'eye' : 'eye live'} type="button" ?disabled=${locked} aria-label=${locked ? 'Shown with parent' : hidden ? 'Show part' : 'Hide part'} @click=${(event: Event) => this.reveal(row.id, event)}>${eyeGlyph(locked ? 'locked' : hidden ? 'hidden' : 'shown')}</button></span>`}
 						</li>
 					`;
 					})}
@@ -224,7 +224,7 @@ class CadTree extends CustomHTMLElement {
 		const shift = !!event?.shiftKey && !toggle;
 		if (shift) window.getSelection()?.removeAllRanges();
 		if (shift && this.anchor) {
-			const rows = browserRows(this.features || [], this.bodies || [], this.folders || [], new Set(this.folded || []), this.instances || [], this.sources || {}, this.joints || []).map((row) => row.id);
+			const rows = browserRows(this.features || [], this.bodies || [], this.folders || [], new Set(this.folded || []), this.instances || [], this.sources || {}, this.joints || [], this.ties || []).map((row) => row.id);
 			const start = rows.indexOf(String(this.anchor));
 			const end = rows.indexOf(id);
 			if (start >= 0 && end >= 0) {
@@ -450,7 +450,7 @@ class CadTree extends CustomHTMLElement {
 	beginRename(event: Event, row: Row) {
 		event.preventDefault();
 		event.stopPropagation();
-		if (row.kind === 'item' || row.kind === 'member' || row.kind === 'joint') return;
+		if (row.kind === 'item' || row.kind === 'constraint' || row.kind === 'member' || row.kind === 'joint') return;
 		if (((this.instances || []) as Instance[]).some((item) => row.id.startsWith(`${item.id}:`))) return;
 		this.editing = row.id;
 		this.editKind = row.kind;
@@ -533,6 +533,7 @@ class CadTree extends CustomHTMLElement {
 			return items;
 		}
 		if (menu.kind === 'item') return [...compound, { id: 'delete', label: 'Delete', hint: 'Del' }];
+		if (menu.kind === 'constraint') return [{ id: 'delete', label: 'Delete', hint: 'Del' }];
 		if (menu.kind === 'folder') return [{ id: 'rename', label: 'Rename' }, paste, hidden(menu.id), { id: 'delete', label: 'Delete', hint: 'Del' }, ...this.exportChoices()];
 		if (menu.kind === 'body') {
 			const shape = this.movableShape(menu.id);
@@ -636,6 +637,7 @@ class CadTree extends CustomHTMLElement {
 		if (action === 'delete') {
 			if (menu.kind === 'folder') this.dispatchEvent(new CustomEvent('remove', { detail: { target: 'folder', id: menu.id }, bubbles: true }));
 			else if (menu.kind === 'instance') this.dispatchEvent(new CustomEvent('remove', { detail: { target: 'instance', id: menu.id }, bubbles: true }));
+			else if (menu.kind === 'constraint') this.dispatchEvent(new CustomEvent('remove', { detail: { target: 'constraint', id: menu.id }, bubbles: true }));
 			else this.dispatchEvent(new CustomEvent('remove', { detail: { target: menu.kind === 'body' ? 'body' : 'feature', id: menu.id }, bubbles: true }));
 		}
 		if (action === 'paste') {
@@ -919,21 +921,25 @@ function designRows(features: Feature[], bodies: Body[], folders: Folder[], coll
 			})
 			: features.filter((item) => parentOf.get(item.id) === feature.id);
 		const items = feature.type === 'sketch' ? feature.items || [] : [];
+		const held = feature.type === 'sketch' ? (feature.constraints || []).filter((constraint) => constraint.id) : [];
 		rows.push({
 			kind: 'feature',
 			id: idOf(feature.id),
 			name: feature.name || feature.id,
 			type: feature.type,
 			depth: level,
-			branch: children.length > 0 || items.length > 0,
+			branch: children.length > 0 || items.length > 0 || held.length > 0,
 			auto: parentOf.has(feature.id),
 		});
-		if (!children.length && !items.length) return;
+		if (!children.length && !items.length && !held.length) return;
 		if (collapsed?.has(idOf(feature.id))) {
 			for (const child of children) hideBranch(child, features, parentOf, placed);
 			return;
 		}
 		if (items.length) emitItems(feature, level + 1);
+		for (const constraint of held) {
+			rows.push({ kind: 'constraint', id: idOf(constraintRef(feature.id, String(constraint.id))), name: constraintName(constraint), type: constraint.type, depth: level + 1, auto: true });
+		}
 		for (const child of children) emit(child, level + 1);
 	};
 	const emitItems = (sketch: Feature, level: number) => {
@@ -979,7 +985,7 @@ function designRows(features: Feature[], bodies: Body[], folders: Folder[], coll
 	return rows;
 }
 
-function browserRows(features: Feature[], bodies: Body[], folders: Folder[], collapsed?: Set<string>, instances: Instance[] = [], sources: Record<string, number> = {}, joints: Joint[] = []): Row[] {
+function browserRows(features: Feature[], bodies: Body[], folders: Folder[], collapsed?: Set<string>, instances: Instance[] = [], sources: Record<string, number> = {}, joints: Joint[] = [], ties: SolidConstraint[] = []): Row[] {
 	const tree = partTree({ features, bodies });
 	const parentOf = tree.parent;
 	const childOrder = tree.children;
@@ -1021,6 +1027,12 @@ function browserRows(features: Feature[], bodies: Body[], folders: Folder[], col
 		const right = instances.find((item) => item.id === joint.b);
 		rows.push({ kind: 'joint', id: joint.id, name: `${left?.name || joint.a} · ${right?.name || joint.b}`, type: 'joint', depth: 0, auto: false });
 	}
+	for (const tie of ties) {
+		const first = features.find((item) => item.id === tie.a);
+		const second = tie.b ? features.find((item) => item.id === tie.b) : undefined;
+		const name = tie.type === 'lock' ? `Lock position · ${first?.name || tie.a}` : `${constraintName(tie)} · ${first?.name || tie.a} · ${second?.name || tie.b}`;
+		rows.push({ kind: 'constraint', id: tie.id, name, type: tie.type, depth: 0, auto: false });
+	}
 	const emit = (feature: Feature, depth: number) => {
 		if (placed.has(feature.id)) return;
 		placed.add(feature.id);
@@ -1032,21 +1044,25 @@ function browserRows(features: Feature[], bodies: Body[], folders: Folder[], col
 			})
 			: features.filter((item) => parentOf.get(item.id) === feature.id);
 		const items = feature.type === 'sketch' ? feature.items || [] : [];
+		const held = feature.type === 'sketch' ? (feature.constraints || []).filter((constraint) => constraint.id) : [];
 		rows.push({
 			kind: 'feature',
 			id: feature.id,
 			name: feature.name || feature.id,
 			type: feature.type,
 			depth,
-			branch: children.length > 0 || items.length > 0,
+			branch: children.length > 0 || items.length > 0 || held.length > 0,
 			auto: parentOf.has(feature.id),
 		});
-		if (!children.length && !items.length) return;
+		if (!children.length && !items.length && !held.length) return;
 		if (collapsed?.has(feature.id)) {
 			for (const child of children) hideBranch(child, features, parentOf, placed);
 			return;
 		}
 		if (items.length) emitItems(feature, depth + 1);
+		for (const constraint of held) {
+			rows.push({ kind: 'constraint', id: constraintRef(feature.id, String(constraint.id)), name: constraintName(constraint), type: constraint.type, depth: depth + 1, auto: true });
+		}
 		for (const child of children) emit(child, depth + 1);
 	};
 	const emitItems = (sketch: Feature, depth: number) => {
@@ -1107,6 +1123,7 @@ function glyph(type: string) {
 	if (type === 'body') return svg`<svg viewBox="0 0 16 16"><path d="M3 4.5 H13 V12.5 H3 Z" fill="none" stroke="currentColor" stroke-width="1.2"/></svg>`;
 	if (type === 'instance') return svg`<svg viewBox="0 0 24 24"><path d="M12 4.5 19.5 8.5v7L12 19.5 4.5 15.5v-7z M12 12.5 19.5 8.5 M12 12.5 4.5 8.5 M12 12.5v7" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/></svg>`;
 	if (type === 'joint') return svg`<svg viewBox="0 0 16 16"><path d="M2 5.5 H6 V10.5 H2 Z M10 5.5 H14 V10.5 H10 Z M6 8 H10" fill="none" stroke="currentColor" stroke-width="1.2"/></svg>`;
+	if (type === 'constraint') return svg`<svg viewBox="0 0 16 16"><path d="M3 8 H13 M8 3 V13" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/><circle cx="8" cy="8" r="2.2" fill="none" stroke="currentColor" stroke-width="1.2"/></svg>`;
 	if (type === 'merge') return svg`<svg viewBox="0 0 16 16"><path d="M2 3 H9 V6 H14 V13 H7 V10 H2 Z" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/></svg>`;
 	if (type === 'diff' || type === 'intersect') return svg`<svg viewBox="0 0 16 16"><path d="M2 3 H9 V10 H2 Z M7 6 H14 V13 H7 Z" fill="none" stroke="currentColor" stroke-width="1.2"/></svg>`;
 	if (type === 'sphere') return svg`<svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="5.2" fill="none" stroke="currentColor" stroke-width="1.2"/><path d="M3 8 H13 M8 3 C6 5 6 11 8 13 C10 11 10 5 8 3" fill="none" stroke="currentColor" stroke-width="1.2"/></svg>`;

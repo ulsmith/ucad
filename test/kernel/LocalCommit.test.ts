@@ -27,6 +27,7 @@ test('names, feature ops, and update ops describe the edit', () => {
 	expect(featureOp({ command: 'cube' })).toEqual({ type: 'feature', command: { command: 'cube' } });
 	expect(replyIsFull({ type: 'title', name: 'A' })).toBe(false);
 	expect(replyIsFull(featureOp({ command: 'cube' }))).toBe(true);
+	expect(replyIsFull({ type: 'tie', kind: 'lock', a: 'cube-1' })).toBe(true);
 	const document = createBlank('part-1', 'Part');
 	document.bodies = [{ id: 'body-1', features: [], placement: identityPlacement() }];
 	expect(updateOps(document, {}, undefined, undefined, undefined, { body: 'body-1', x: 3 })).toEqual([

@@ -5,7 +5,7 @@ import { hideTip, showTip } from '@/library/tip';
 /**
  * @view @component CadViewToolbar
  *
- * Sketch tools, placed solids, the commands that modify solids, and compounds, in groups.
+ * Sketch tools, constraints, placed solids, the commands that modify solids, and compounds, in groups.
  */
 const icons = {
 	sketch: svg`<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 20.5h17"/><path d="M6 17l1-4 9-9 3 3-9 9z"/><path d="M14 6l3 3"/></svg>`,
@@ -48,6 +48,23 @@ const icons = {
 	circular: svg`<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="6.5"/><circle cx="12" cy="5.5" r="1.2" fill="currentColor"/><circle cx="17.6" cy="15.2" r="1.2" fill="currentColor"/><circle cx="6.4" cy="15.2" r="1.2" fill="currentColor"/></svg>`,
 	mirror: svg`<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M12 4v16M5 8l5 4-5 4zM19 8l-5 4 5 4z"/></svg>`,
 	measure: svg`<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M4 15h16"/><path d="M4 11v8M20 11v8"/><circle cx="4" cy="15" r="1.3" fill="currentColor" stroke="none"/><circle cx="20" cy="15" r="1.3" fill="currentColor" stroke="none"/></svg>`,
+	coincident: svg`<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="9" cy="12" r="3.2"/><circle cx="15" cy="12" r="3.2"/></svg>`,
+	horizontal: svg`<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M4 12h16"/></svg>`,
+	vertical: svg`<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M12 4v16"/></svg>`,
+	tangent: svg`<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="14" cy="12" r="5"/><path d="M4 17 L20 7"/></svg>`,
+	equal: svg`<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M5 9h14M5 15h14"/></svg>`,
+	distance: svg`<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M5 12h14"/><path d="M5 8v8M19 8v8"/></svg>`,
+	diameter: svg`<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="6.5"/><path d="M7 12h10"/></svg>`,
+	angle: svg`<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M5 18 L12 6 L19 18"/><path d="M8.2 14.5a5 5 0 0 0 7.6 0"/></svg>`,
+	parallel: svg`<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M6 18 L12 6"/><path d="M12 18 L18 6"/></svg>`,
+	perpendicular: svg`<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M6 18 V6 H18"/></svg>`,
+	concentric: svg`<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="3.2"/></svg>`,
+	lock: svg`<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="6" y="11" width="12" height="8" rx="1.2"/><path d="M9 11 V8.5 a3 3 0 0 1 6 0 V11"/></svg>`,
+	flush: svg`<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 6h7v12H4z"/><path d="M13 6h7v12h-7z"/></svg>`,
+	centre: svg`<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="4" y="7" width="7" height="10"/><rect x="13" y="5" width="7" height="14"/><path d="M7.5 12h9"/></svg>`,
+	gap: svg`<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 6h6v12H4z"/><path d="M14 6h6v12h-6z"/><path d="M10 12h4"/></svg>`,
+	coaxial: svg`<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7"><ellipse cx="12" cy="7" rx="5" ry="2"/><path d="M7 7v10M17 7v10"/><ellipse cx="12" cy="17" rx="5" ry="2"/></svg>`,
+	pin: svg`<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M12 21 V11"/><circle cx="12" cy="8" r="3.2"/><path d="M8 21h8"/></svg>`,
 	new: svg`<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 11V4M9 6.5 12 4l3 2.5"/><rect x="6.5" y="11" width="11" height="8"/><path d="M17 3.5h3.5V7"/></svg>`,
 	both: svg`<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v4M9.5 6.5 12 4l2.5 2.5"/><rect x="6.5" y="8" width="11" height="8"/><path d="M12 16v4M9.5 17.5 12 20l2.5-2.5"/></svg>`,
 	until: svg`<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4.5h14"/><path d="M12 16V7M9.5 9.5 12 7l2.5 2.5"/><rect x="6.5" y="16" width="11" height="4.5"/></svg>`,
@@ -70,6 +87,28 @@ const groups: { label: string; items: ToolItem[] }[] = [
 			{ id: 'polygon', label: 'Polygon', kind: 'tool', tip: 'Polygon with 6 sides. Change the sides in Properties' },
 			{ id: 'text', label: 'Text', kind: 'tool', tip: 'Letters on the sketch. Extrude them, then diff that solid to cut them into a shape' },
 			{ id: 'trim', label: 'Trim', kind: 'tool', tip: 'Cut away the piece of a line between two crossings' },
+		],
+	},
+	{
+		label: 'Constraints',
+		items: [
+			{ id: 'coincident', label: 'Coincident', kind: 'sketch-constraint', tip: 'Coincident. Click two points' },
+			{ id: 'horizontal', label: 'Horizontal', kind: 'sketch-constraint', tip: 'Horizontal. Click a line' },
+			{ id: 'vertical', label: 'Vertical', kind: 'sketch-constraint', tip: 'Vertical. Click a line' },
+			{ id: 'tangent', label: 'Tangent', kind: 'sketch-constraint', tip: 'Tangent. Click a line and a circle, or two circles' },
+			{ id: 'equal', label: 'Equal', kind: 'sketch-constraint', tip: 'Equal. Click two lines or two circles' },
+			{ id: 'distance', label: 'Distance', kind: 'sketch-constraint', tip: 'Distance. Click two points or a line' },
+			{ id: 'diameter', label: 'Diameter', kind: 'sketch-constraint', tip: 'Diameter. Click a circle' },
+			{ id: 'angle', label: 'Angle', kind: 'sketch-constraint', tip: 'Angle. Click two lines' },
+			{ id: 'parallel', label: 'Parallel', kind: 'sketch-constraint', tip: 'Parallel. Click two lines' },
+			{ id: 'perpendicular', label: 'Perpendicular', kind: 'sketch-constraint', tip: 'Perpendicular. Click two lines' },
+			{ id: 'concentric', label: 'Concentric', kind: 'sketch-constraint', tip: 'Concentric. Click two circles or arcs' },
+			{ id: 'lock', label: 'Lock', kind: 'sketch-constraint', tip: 'Lock. Click a point, a line, or a circle' },
+			{ id: 'flush', label: 'Flush', kind: 'solid-constraint', tip: 'Flush. Pick two solids. The first stays' },
+			{ id: 'centre', label: 'Centre', kind: 'solid-constraint', tip: 'Centre. Pick two solids. The first stays' },
+			{ id: 'gap', label: 'Offset', kind: 'solid-constraint', tip: 'Offset. Pick two solids. The first stays' },
+			{ id: 'coaxial', label: 'Concentric', kind: 'solid-constraint', tip: 'Concentric. Pick two round solids. The first stays' },
+			{ id: 'pin', label: 'Lock position', kind: 'solid-constraint', tip: 'Lock position. Pick a solid' },
 		],
 	},
 	{
@@ -186,6 +225,8 @@ class CadToolbar extends CustomHTMLElement {
 		this.tool = 'select';
 		this.sketching = false;
 		this.measuring = false;
+		this.assembly = false;
+		this.constraint = '';
 		this.more = '';
 		this.caps = shownCounts(fullest());
 		this.capKey = '';
@@ -196,7 +237,7 @@ class CadToolbar extends CustomHTMLElement {
 	}
 
 	static get observedProperties() {
-		return ['tool', 'sketching', 'measuring', 'order', 'usage', 'frequent', 'guide'];
+		return ['tool', 'sketching', 'measuring', 'assembly', 'constraint', 'order', 'usage', 'frequent', 'guide'];
 	}
 
 	static template(this: CadToolbar) {
@@ -648,6 +689,7 @@ class CadToolbar extends CustomHTMLElement {
 		this.updateTemplate();
 	}
 
+	/** Label, tip, and whether a toolbar item can be pressed. */
 	look(item: ToolItem) {
 		if (item.kind === 'sketch') {
 			const on = !!this.sketching;
@@ -657,16 +699,27 @@ class CadToolbar extends CustomHTMLElement {
 			const on = !!this.measuring;
 			return { label: on ? 'Stop measuring' : item.label, tip: item.tip, icon: icons.measure, active: on, disabled: false };
 		}
+		if (item.kind === 'sketch-constraint') {
+			const disabled = !this.sketching;
+			return { label: item.label, tip: disabled ? `${item.tip}. Start a sketch first.` : item.tip, icon: icons[item.id], active: this.constraint === item.id, disabled };
+		}
+		if (item.kind === 'solid-constraint') {
+			const disabled = !!this.sketching || !!this.assembly;
+			const reason = this.assembly ? 'Open a part first.' : 'Finish the sketch first.';
+			return { label: item.label, tip: disabled ? `${item.tip}. ${reason}` : item.tip, icon: icons[item.id], active: this.constraint === item.id, disabled };
+		}
 		const disabled = item.kind === 'tool' && !this.sketching;
 		return { label: item.label, tip: disabled ? `${item.tip}. Start a sketch first.` : item.tip, icon: icons[item.id], active: item.kind === 'tool' && this.tool === item.id, disabled };
 	}
 
+	/** Sends the toolbar item that was pressed. */
 	press(item: ToolItem) {
 		this.more = '';
 		hideTip();
 		if (item.kind === 'sketch') this.dispatchEvent(new CustomEvent('sketch', { bubbles: true }));
 		else if (item.kind === 'measure') this.dispatchEvent(new CustomEvent('measure', { bubbles: true }));
 		else if (item.kind === 'tool') this.dispatchEvent(new CustomEvent('tool', { detail: { tool: item.id }, bubbles: true }));
+		else if (item.kind === 'sketch-constraint' || item.kind === 'solid-constraint') this.dispatchEvent(new CustomEvent('constraint', { detail: { type: item.id }, bubbles: true }));
 		else this.dispatchEvent(new CustomEvent('command', { detail: { command: item.id }, bubbles: true }));
 	}
 }

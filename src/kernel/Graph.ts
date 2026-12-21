@@ -132,7 +132,7 @@ function parameterReads(feature: Feature): string[] {
 			`${feature.id}.ry`,
 			`${feature.id}.rz`,
 			...itemParameters(feature),
-			...feature.constraints.flatMap((constraint) => (constraint.type === 'distance' && typeof constraint.value === 'string' ? [constraint.value] : [])),
+			...feature.constraints.flatMap((constraint) => ((constraint.type === 'distance' || constraint.type === 'angle') && typeof constraint.value === 'string' ? [constraint.value] : [])),
 		];
 	}
 	if (feature.type === 'chamfer') return [feature.distance, ...(feature.edges || []).map((pick) => pick.amount)];

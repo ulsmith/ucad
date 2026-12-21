@@ -33,7 +33,7 @@ export type SketchConstraint =
 	| { id: string; type: 'distance'; a: string; b?: string; value: number | string }
 	| { id: string; type: 'equal'; a: string; b: string }
 	| { id: string; type: 'tangent'; a: string; b: string }
-	| { id: string; type: 'angle'; a: string; b: string; value: number }
+	| { id: string; type: 'angle'; a: string; b: string; value: number | string }
 	| { id: string; type: 'parallel'; a: string; b: string }
 	| { id: string; type: 'perpendicular'; a: string; b: string }
 	| { id: string; type: 'concentric'; a: string; b: string }
@@ -70,6 +70,14 @@ export type SketchFeature = {
 	free?: number;
 };
 
+/** A tie between solids in a part. The first solid stays. The second moves. */
+export type SolidConstraint =
+	| { id: string; type: 'flush'; a: string; b: string; axis: 'x' | 'y' | 'z' }
+	| { id: string; type: 'centre'; a: string; b: string }
+	| { id: string; type: 'offset'; a: string; b: string; axis: 'x' | 'y' | 'z'; value: string }
+	| { id: string; type: 'concentric'; a: string; b: string }
+	| { id: string; type: 'lock'; a: string; x: string; y: string; z: string };
+
 export type SketchConstraintInput =
 	| { type: 'horizontal'; line: string }
 	| { type: 'vertical'; line: string }
@@ -77,7 +85,7 @@ export type SketchConstraintInput =
 	| { type: 'distance'; a: string; b?: string; value: number | string }
 	| { type: 'equal'; a: string; b: string }
 	| { type: 'tangent'; a: string; b: string }
-	| { type: 'angle'; a: string; b: string; value: number }
+	| { type: 'angle'; a: string; b: string; value: number | string }
 	| { type: 'parallel'; a: string; b: string }
 	| { type: 'perpendicular'; a: string; b: string }
 	| { type: 'concentric'; a: string; b: string }
@@ -99,6 +107,7 @@ export type SketchEdit = {
 	text?: { x: number; y: number; size: number; letters: string };
 	letters?: { item: string; text: string };
 	constraint?: SketchConstraintInput;
+	drop?: { constraint: string };
 	remove?: { item: string };
 	combine?: { kind: SketchComboKind; target: string; tools: string[] };
 	turn?: { item: string; angle: number };
@@ -333,8 +342,9 @@ export type Op =
 	| { type: 'grids'; body: string; xy: boolean; xz: boolean; yz: boolean }
 	| { type: 'colour'; body: string; colour: string }
 	| { type: 'joint'; id: string; a: string; b: string; remove?: boolean; hinge?: Hinge | null; pose?: Placement }
+	| { type: 'tie'; id?: string; kind?: SolidConstraint['type']; a?: string; b?: string; remove?: boolean }
 	| { type: 'configurations'; active: string; rows: ConfigurationRow[]; parameters?: Record<string, number> }
-	| { type: 'restore'; features: Feature[]; bodies: { id: string; features: string[]; placement: Placement; hash?: string; stepHashes?: string[]; name?: string; colour?: string; joined?: boolean; kept?: boolean; merged?: boolean; apart?: boolean; meshRev?: number; grids?: { xy?: boolean; xz?: boolean; yz?: boolean } }[]; parameters: Parameters; folders?: { id: string; name: string }[]; instances?: Instance[]; joints?: Joint[]; kind?: 'part' | 'assembly' };
+	| { type: 'restore'; features: Feature[]; bodies: { id: string; features: string[]; placement: Placement; hash?: string; stepHashes?: string[]; name?: string; colour?: string; joined?: boolean; kept?: boolean; merged?: boolean; apart?: boolean; meshRev?: number; grids?: { xy?: boolean; xz?: boolean; yz?: boolean } }[]; parameters: Parameters; folders?: { id: string; name: string }[]; instances?: Instance[]; joints?: Joint[]; constraints?: SolidConstraint[]; kind?: 'part' | 'assembly' };
 
 export type Edit = { version: number; op: Op };
 
@@ -480,6 +490,7 @@ export type CadDocument = {
 	bodies: Body[];
 	instances?: Instance[];
 	joints?: Joint[];
+	constraints?: SolidConstraint[];
 	folders?: { id: string; name: string }[];
 	topology: {
 		faces: TopologyItem[];

@@ -67,6 +67,61 @@ export function findItem(document: CadDocument | null | undefined, ref: string):
 	return sketch && item ? { sketch, item } : null;
 }
 
+/** A constraint row id. The hash keeps it apart from a sketch item ref. */
+export function constraintRef(sketchId: string, constraintId: string): string {
+	return `${sketchId}#${constraintId}`;
+}
+
+/** Splits a constraint row id back into the sketch and the constraint. */
+export function parseConstraintRef(ref: string): { sketch: string; constraint: string } | null {
+	const text = String(ref || '');
+	const at = text.indexOf('#');
+	if (at < 1) return null;
+	const sketch = text.slice(0, at);
+	const constraint = text.slice(at + 1);
+	if (!sketch || !constraint || constraint.includes('#')) return null;
+	return { sketch, constraint };
+}
+
+/** The sketch constraint a row id names, if it is still on the part. */
+export function findConstraint(document: CadDocument | null | undefined, ref: string): { sketch: Feature; constraint: NonNullable<Feature['constraints']>[number] } | null {
+	const parsed = parseConstraintRef(ref);
+	if (!parsed || !document) return null;
+	const sketch = document.features.find((feature) => feature.id === parsed.sketch && feature.type === 'sketch');
+	const constraint = sketch?.constraints?.find((entry) => entry.id === parsed.constraint);
+	return sketch && constraint ? { sketch, constraint } : null;
+}
+
+/** The short name of a constraint kind. */
+export function constraintLabel(type: string): string {
+	const names: Record<string, string> = {
+		coincident: 'Coincident',
+		horizontal: 'Horizontal',
+		vertical: 'Vertical',
+		distance: 'Distance',
+		equal: 'Equal',
+		tangent: 'Tangent',
+		angle: 'Angle',
+		parallel: 'Parallel',
+		perpendicular: 'Perpendicular',
+		concentric: 'Concentric',
+		lock: 'Lock',
+		flush: 'Flush',
+		centre: 'Centre',
+		offset: 'Offset',
+	};
+	return names[type] || type;
+}
+
+/** The name shown on a constraint row: the kind, and the size when it has one. */
+export function constraintName(constraint: { type: string; b?: string; value?: number | string }, parameters: Record<string, number> = {}): string {
+	const kind = constraint.type === 'distance' && !constraint.b ? 'Diameter' : constraintLabel(constraint.type);
+	if (constraint.type !== 'distance' && constraint.type !== 'angle' && constraint.type !== 'offset') return kind;
+	const raw = typeof constraint.value === 'string' ? parameters[constraint.value] : constraint.value;
+	if (!Number.isFinite(raw)) return kind;
+	return `${kind} ${raw}${constraint.type === 'angle' ? '°' : ' mm'}`;
+}
+
 export function isCombo(item: SketchItem | undefined): boolean {
 	return !!item && (item.kind === 'merge' || item.kind === 'diff' || item.kind === 'intersect');
 }
@@ -197,31 +252,21 @@ function shapeGeometry(sketchId: string, item: SketchItem, parameters: Record<st
 	return { points, entities: points.map((entry, index) => ({ id: entity(index), type: 'line', a: entry.id, b: points[(index + 1) % points.length].id })) };
 }
 
-/** Point ids that should move with this one: coincident partners, and ends already sitting on the same spot. */
+/** Point ids that should move with this one: ends held by a coincident constraint. */
 export function joinedPointIds(sketch: Feature, pointId: string): string[] {
 	const points = sketch.points || [];
 	const start = points.find((entry) => entry.id === pointId);
 	if (!start) return [pointId];
-	const owner = itemOwning(sketch, pointId)?.id || '';
 	const ids = new Set<string>([pointId]);
 	const queue = [pointId];
 	while (queue.length) {
 		const id = queue.pop() as string;
-		const here = points.find((entry) => entry.id === id);
 		for (const constraint of sketch.constraints || []) {
-			if (constraint.type !== 'coincident') continue;
+			if (constraint.type !== 'coincident' || constraint.at) continue;
 			const other = constraint.a === id ? constraint.b : constraint.b === id ? constraint.a : '';
 			if (!other || ids.has(other)) continue;
 			ids.add(other);
 			queue.push(other);
-		}
-		if (!here) continue;
-		for (const point of points) {
-			if (ids.has(point.id)) continue;
-			if (owner && itemOwning(sketch, point.id)?.id === owner) continue;
-			if (Math.hypot(point.x - here.x, point.y - here.y) > 0.5) continue;
-			ids.add(point.id);
-			queue.push(point.id);
 		}
 	}
 	return [...ids];

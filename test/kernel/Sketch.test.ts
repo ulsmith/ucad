@@ -133,3 +133,51 @@ test('a snapped end stays joined when the shared point moves', () => {
 	expect(document.parameters['sketch-1.line-2.x1']).toBe(12);
 	expect(document.parameters['sketch-1.line-2.y1']).toBe(3);
 });
+
+test('a distance and an angle become named sizes, and drop removes them', () => {
+	let document = drawing();
+	const sketch = sketchOf(document).id;
+	document = editSketch(document, { sketch, line: { x1: 0, y1: 0, x2: 10, y2: 0 } });
+	document = editSketch(document, { sketch, line: { x1: 0, y1: 0, x2: 0, y2: 8 } });
+	document = editSketch(document, { sketch, constraint: { type: 'distance', a: 'line-1-p0', b: 'line-1-p1', value: 10 } });
+	document = editSketch(document, { sketch, constraint: { type: 'angle', a: 'line-1-e0', b: 'line-2-e0', value: 90 } });
+	const distance = sketchOf(document).constraints.find((constraint) => constraint.type === 'distance' && typeof constraint.value === 'string' && constraint.value.startsWith('sketch-1.c'));
+	const angle = sketchOf(document).constraints.find((constraint) => constraint.type === 'angle');
+	expect(distance && typeof distance.value === 'string' ? document.parameters[distance.value] : 0).toBe(10);
+	expect(angle && typeof angle.value === 'string' ? document.parameters[angle.value] : 0).toBe(90);
+	document = editSketch(document, { sketch, drop: { constraint: String(distance?.id || '') } });
+	expect(sketchOf(document).constraints.some((constraint) => constraint.id === distance?.id)).toBe(false);
+	expect(distance && typeof distance.value === 'string' ? document.parameters[distance.value] : 1).toBeUndefined();
+	expect(() => editSketch(document, { sketch, drop: { constraint: 'missing' } })).toThrow(/not on this sketch/);
+});
+
+test('dropping a coincident lets each end move on its own', () => {
+	let document = drawing();
+	const sketch = sketchOf(document).id;
+	document = editSketch(document, { sketch, line: { x1: 0, y1: 0, x2: 10, y2: 0 } });
+	document = editSketch(document, { sketch, line: { x1: 10, y1: 0, x2: 10, y2: 8 } });
+	const join = sketchOf(document).constraints.find((constraint) => constraint.type === 'coincident' && ((constraint.a === 'line-1-p1' && constraint.b === 'line-2-p0') || (constraint.a === 'line-2-p0' && constraint.b === 'line-1-p1')));
+	expect(join?.id).toBeTruthy();
+	document = editSketch(document, { sketch, drop: { constraint: String(join?.id || '') } });
+	document = editSketch(document, { sketch, drag: { point: 'line-1-p1', x: 14, y: 2 } });
+	expect(document.parameters['sketch-1.line-1.x2']).toBe(14);
+	expect(document.parameters['sketch-1.line-2.x1']).toBe(10);
+});
+
+test('dropping a lock frees the point it held', () => {
+	let document = drawing();
+	const sketch = sketchOf(document).id;
+	document = editSketch(document, { sketch, line: { x1: 0, y1: 0, x2: 10, y2: 0 } });
+	document = editSketch(document, { sketch, constraint: { type: 'lock', point: 'line-1-p1' } });
+	expect(sketchOf(document).points.find((point) => point.id === 'line-1-p1')?.fixed).toBe(true);
+	const held = sketchOf(document).constraints.find((constraint) => constraint.type === 'lock' && constraint.point === 'line-1-p1');
+	document = editSketch(document, { sketch, drop: { constraint: String(held?.id || '') } });
+	expect(sketchOf(document).points.find((point) => point.id === 'line-1-p1')?.fixed).toBeFalsy();
+});
+
+test('dropping a plate distance leaves the shared width', () => {
+	const plate = createPlate('plate-1', 'Plate');
+	const next = editSketch(structuredClone(plate), { sketch: 'sketch-1', drop: { constraint: 'd-width' } });
+	expect(next.parameters.width).toBe(80);
+	expect((next.features[0] as SketchFeature).constraints.some((constraint) => constraint.id === 'd-width')).toBe(false);
+});

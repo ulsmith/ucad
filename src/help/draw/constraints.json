@@ -2,36 +2,37 @@
   "id": "constraints",
   "title": "Constraints",
   "group": "Draw",
-  "tool": "sketch",
   "words": [
     "constraint",
     "constraints",
     "lock",
     "dimension",
-    "relation"
+    "relation",
+    "diameter",
+    "detach"
   ],
   "refusals": [
     "horizontal needs a line",
     "vertical needs a line",
     "Coincident needs two points",
     "Distance needs two points or a line",
+    "Diameter needs a circle",
     "Equal needs two lines or two circles",
     "Tangent needs a line and a circle, or two circles",
     "Angle needs two lines",
     "Parallel needs two lines",
     "Perpendicular needs two lines",
     "Concentric needs two circles or arcs",
-    "Lock needs a point, a line, or a circle"
+    "Lock needs a point, a line, or a circle",
+    "Start a sketch first."
   ],
   "pages": [
     {
       "title": "Coincident",
       "figure": "draw.svg",
-      "rule": "Coincident makes two points meet. Ends that snap together while drawing are joined the same way, and dragging one moves the other. The sketch Properties list shows the constraints.",
+      "rule": "Coincident makes two points meet. Ends that snap together while drawing are joined the same way. Detach frees them.",
       "steps": [
-        {
-          "text": "Sketch, Coincident. Click the two points."
-        }
+        { "tool": "coincident", "text": "Start a sketch, then Constraints, Coincident. Click the two points." }
       ]
     },
     {
@@ -39,9 +40,7 @@
       "figure": "draw.svg",
       "rule": "Horizontal keeps a line level.",
       "steps": [
-        {
-          "text": "Sketch, Horizontal. Click the line."
-        }
+        { "tool": "horizontal", "text": "Constraints, Horizontal. Click the line." }
       ]
     },
     {
@@ -49,9 +48,7 @@
       "figure": "draw.svg",
       "rule": "Vertical keeps a line upright.",
       "steps": [
-        {
-          "text": "Sketch, Vertical. Click the line."
-        }
+        { "tool": "vertical", "text": "Constraints, Vertical. Click the line." }
       ]
     },
     {
@@ -59,9 +56,7 @@
       "figure": "draw.svg",
       "rule": "Parallel keeps two lines running the same way.",
       "steps": [
-        {
-          "text": "Sketch, Parallel. Click the two lines."
-        }
+        { "tool": "parallel", "text": "Constraints, Parallel. Click the two lines." }
       ]
     },
     {
@@ -69,9 +64,7 @@
       "figure": "draw.svg",
       "rule": "Perpendicular keeps two lines at a right angle.",
       "steps": [
-        {
-          "text": "Sketch, Perpendicular. Click the two lines."
-        }
+        { "tool": "perpendicular", "text": "Constraints, Perpendicular. Click the two lines." }
       ]
     },
     {
@@ -79,9 +72,7 @@
       "figure": "draw.svg",
       "rule": "Tangent makes a line touch a circle, or two circles touch.",
       "steps": [
-        {
-          "text": "Sketch, Tangent. Click the line and the circle, or two circles."
-        }
+        { "tool": "tangent", "text": "Constraints, Tangent. Click the line and the circle, or two circles." }
       ]
     },
     {
@@ -89,9 +80,7 @@
       "figure": "draw.svg",
       "rule": "Equal makes two lines the same length, or two circles the same size.",
       "steps": [
-        {
-          "text": "Sketch, Equal. Click the two lines, or the two circles."
-        }
+        { "tool": "equal", "text": "Constraints, Equal. Click the two lines, or the two circles." }
       ]
     },
     {
@@ -99,19 +88,23 @@
       "figure": "draw.svg",
       "rule": "Distance sets the gap. Change the number in Properties.",
       "steps": [
-        {
-          "text": "Sketch, Distance. Click two points, or one line."
-        }
+        { "tool": "distance", "text": "Constraints, Distance. Click two points, or one line." }
+      ]
+    },
+    {
+      "title": "Diameter",
+      "figure": "draw.svg",
+      "rule": "Diameter sets the size of a circle. Change the number in Properties.",
+      "steps": [
+        { "tool": "diameter", "text": "Constraints, Diameter. Click the circle." }
       ]
     },
     {
       "title": "Angle",
       "figure": "draw.svg",
-      "rule": "Angle sets the turn between two lines.",
+      "rule": "Angle sets the turn between two lines. Change the number in Properties.",
       "steps": [
-        {
-          "text": "Sketch, Angle. Click the two lines."
-        }
+        { "tool": "angle", "text": "Constraints, Angle. Click the two lines." }
       ]
     },
     {
@@ -119,9 +112,7 @@
       "figure": "draw.svg",
       "rule": "Concentric shares one centre between circles or arcs.",
       "steps": [
-        {
-          "text": "Sketch, Concentric. Click the two circles or arcs."
-        }
+        { "tool": "concentric", "text": "Constraints, Concentric. Click the two circles or arcs." }
       ]
     },
     {
@@ -129,9 +120,15 @@
       "figure": "draw.svg",
       "rule": "Lock holds a point, a line, or a circle where it is.",
       "steps": [
-        {
-          "text": "Sketch, Lock. Click the point, the line, or the circle."
-        }
+        { "tool": "lock", "text": "Constraints, Lock. Click the point, the line, or the circle." }
+      ]
+    },
+    {
+      "title": "Remove a constraint",
+      "figure": "draw.svg",
+      "rule": "The object explorer lists each constraint under its sketch. Select one to change a size, or to Detach or Remove it.",
+      "steps": [
+        { "text": "Finish the sketch if you want. The list stays, and Remove still works." }
       ]
     }
   ]

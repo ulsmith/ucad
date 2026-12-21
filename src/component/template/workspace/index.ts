@@ -18,7 +18,7 @@ import { dropDocumentOps, dropOp, enqueueOp, queuedDocumentIds, queuedOps } from
 import { applyPoint, carryPlacement, composePlacements, fastenedIds, hingePlacement, placementMatrix } from '@/kernel/placementMath';
 import { arcPath } from '@/kernel/arcBend';
 import { curveSamples } from '@/kernel/curve';
-import { closedItem, draftShape, findItem, itemAngle, itemFields, itemName, itemOwning, itemRef, layoutSketch, parseItemRef } from '@/library/sketchItems';
+import { closedItem, draftShape, findItem, itemAngle, itemFields, itemName, itemOwning, itemRef, layoutSketch, parseConstraintRef, parseItemRef } from '@/library/sketchItems';
 import { applyProjection, projectionName } from '@/service/projection';
 import { applyTheme, themeName } from '@/library/theme';
 import { hideTip, showTip } from '@/library/tip';
@@ -484,7 +484,7 @@ class CadWorkspace extends CustomHTMLElement {
 			${this.panelSheet === 'settings' ? this.settingsSheet() : ''}
 			${this.panelSheet === 'appearance' ? this.appearanceSheet() : ''}
 			${this.panelSheet === 'about' ? this.aboutSheet() : ''}
-			<cad-toolbar .tool=${this.tool} .sketching=${!!this.sketching} .measuring=${!!this.measuring} .order=${this.toolOrder || []} .usage=${this.toolUsage || {}} .frequent=${!!this.toolFrequent} .guide=${this.guideRing()} @arrange=${(event: CustomEvent) => this.arrangeTools(event.detail.order)} @sketch=${() => this.toggleSketch()} @measure=${() => this.toggleMeasure()} @tool=${(event: CustomEvent) => this.setTool(event.detail.tool)} @command=${(event: CustomEvent) => this.runCommand(event.detail.command)}></cad-toolbar>
+			<cad-toolbar .tool=${this.tool} .sketching=${!!this.sketching} .measuring=${!!this.measuring} .assembly=${this.isAssembly()} .constraint=${this.constraint || ''} .order=${this.toolOrder || []} .usage=${this.toolUsage || {}} .frequent=${!!this.toolFrequent} .guide=${this.guideRing()} @arrange=${(event: CustomEvent) => this.arrangeTools(event.detail.order)} @sketch=${() => this.toggleSketch()} @measure=${() => this.toggleMeasure()} @tool=${(event: CustomEvent) => this.setTool(event.detail.tool)} @constraint=${(event: CustomEvent) => this.addConstraint(String(event.detail.type || ''))} @command=${(event: CustomEvent) => this.runCommand(event.detail.command)}></cad-toolbar>
 			${narrow && left.length ? this.panelRail('left') : ''}
 			${narrow ? (this.drawer === 'left' ? this.dockColumn('left', true) : '') : this.dockColumn('left')}
 			<cad-viewport
@@ -2436,14 +2436,14 @@ class CadWorkspace extends CustomHTMLElement {
 			${hold(`Hide ${name}`, html`<button type="button" aria-label=${`Hide ${name}`} @click=${() => this.togglePanel(id)}>${panelIcons.hide}</button>`)}
 		</div>`;
 		const body = id === 'parts'
-			? html`<cad-tree .assembly=${this.isAssembly(document)} .features=${document?.features || []} .bodies=${document?.bodies || []} .instances=${document?.instances || []} .joints=${document?.joints || []} .sources=${this.sourceVersions()} .folders=${document?.folders || []} .face=${this.face} .selected=${this.selected} .picked=${this.picked || []} .clip=${this.clip || ''} .edit=${this.editId || ''} .revealed=${this.revealed || []} .concealed=${this.concealed || []} .folded=${this.folded || []} .muted=${document?.muted || []} .rollback=${document?.rollback || ''} @fold=${(event: CustomEvent) => this.foldPart(String(event.detail.id || ''))} @select=${(event: CustomEvent) => this.onTreeSelect(event.detail)} @sketchstart=${(event: CustomEvent) => this.beginSketch(String(event.detail.id || ''))} @compound=${(event: CustomEvent) => this.combine(event.detail.command)} @command=${(event: CustomEvent) => this.runCommand(event.detail.command)} @rename=${(event: CustomEvent) => this.renamePart(event.detail)} @copy=${(event: CustomEvent) => this.copyIds(this.chosenIds(String(event.detail.id || '')))} @paste=${(event: CustomEvent) => this.pastePart(event.detail.folder || '', event.detail.into || '')} @newbody=${() => this.newBody()} @insert=${() => this.beginInsert()} @newpart=${() => { void this.addAssemblyPart(); }} @exportstl=${(event: CustomEvent) => { void this.exportClicked(String(event.detail.kind || 'stl'), String(event.detail.scope || ''), String(event.detail.id || '')); }} @update=${(event: CustomEvent) => { void this.updateInstance(String(event.detail.id || '')); }} @fasten=${(event: CustomEvent) => this.fastenParts(String(event.detail.a || ''), String(event.detail.b || ''))} @unfasten=${(event: CustomEvent) => this.unfasten(String(event.detail.id || ''))} @open=${(event: CustomEvent) => this.openTab(String(event.detail.id || ''))} @file=${(event: CustomEvent) => this.filePart(event.detail)} @reveal=${(event: CustomEvent) => this.toggleReveal(event.detail.id)} @preview=${(event: CustomEvent) => this.previewPart(String(event.detail.id || ''))} @drag=${(event: CustomEvent) => this.beginMove(event.detail.id)} @remove=${(event: CustomEvent) => this.removeAsked(event.detail)} @order=${(event: CustomEvent) => { void this.orderPart(event.detail); }} @mute=${(event: CustomEvent) => { void this.mutePart(String(event.detail.id || '')); }} @rollback=${(event: CustomEvent) => { void this.rollPart(String(event.detail.id || '')); }} @shift=${(event: CustomEvent) => { void this.sendArrange({ type: 'shift', feature: event.detail.feature, into: event.detail.into }); }}></cad-tree>`
+			? html`<cad-tree .assembly=${this.isAssembly(document)} .features=${document?.features || []} .bodies=${document?.bodies || []} .instances=${document?.instances || []} .joints=${document?.joints || []} .ties=${document?.constraints || []} .sources=${this.sourceVersions()} .folders=${document?.folders || []} .face=${this.face} .selected=${this.selected} .picked=${this.picked || []} .clip=${this.clip || ''} .edit=${this.editId || ''} .revealed=${this.revealed || []} .concealed=${this.concealed || []} .folded=${this.folded || []} .muted=${document?.muted || []} .rollback=${document?.rollback || ''} @fold=${(event: CustomEvent) => this.foldPart(String(event.detail.id || ''))} @select=${(event: CustomEvent) => this.onTreeSelect(event.detail)} @sketchstart=${(event: CustomEvent) => this.beginSketch(String(event.detail.id || ''))} @compound=${(event: CustomEvent) => this.combine(event.detail.command)} @command=${(event: CustomEvent) => this.runCommand(event.detail.command)} @rename=${(event: CustomEvent) => this.renamePart(event.detail)} @copy=${(event: CustomEvent) => this.copyIds(this.chosenIds(String(event.detail.id || '')))} @paste=${(event: CustomEvent) => this.pastePart(event.detail.folder || '', event.detail.into || '')} @newbody=${() => this.newBody()} @insert=${() => this.beginInsert()} @newpart=${() => { void this.addAssemblyPart(); }} @exportstl=${(event: CustomEvent) => { void this.exportClicked(String(event.detail.kind || 'stl'), String(event.detail.scope || ''), String(event.detail.id || '')); }} @update=${(event: CustomEvent) => { void this.updateInstance(String(event.detail.id || '')); }} @fasten=${(event: CustomEvent) => this.fastenParts(String(event.detail.a || ''), String(event.detail.b || ''))} @unfasten=${(event: CustomEvent) => this.unfasten(String(event.detail.id || ''))} @open=${(event: CustomEvent) => this.openTab(String(event.detail.id || ''))} @file=${(event: CustomEvent) => this.filePart(event.detail)} @reveal=${(event: CustomEvent) => this.toggleReveal(event.detail.id)} @preview=${(event: CustomEvent) => this.previewPart(String(event.detail.id || ''))} @drag=${(event: CustomEvent) => this.beginMove(event.detail.id)} @remove=${(event: CustomEvent) => this.removeAsked(event.detail)} @order=${(event: CustomEvent) => { void this.orderPart(event.detail); }} @mute=${(event: CustomEvent) => { void this.mutePart(String(event.detail.id || '')); }} @rollback=${(event: CustomEvent) => { void this.rollPart(String(event.detail.id || '')); }} @shift=${(event: CustomEvent) => { void this.sendArrange({ type: 'shift', feature: event.detail.feature, into: event.detail.into }); }}></cad-tree>`
 			: id === 'orientation'
 				? html`<cad-orientation .turning=${this.canTurn()} @compass=${(event: CustomEvent) => this.pickCompass(event.detail)} @turn=${(event: CustomEvent) => this.turnFromPanel(event.detail)} @nudge=${(event: CustomEvent) => this.nudgeFromPanel(event.detail)} @center=${() => this.centerFromPanel()}></cad-orientation>`
 				: id === 'section'
 					? html`<cad-section .at=${this.sectionAt} .min=${this.sectionMin} .max=${this.sectionMax} .axis=${this.sectionAxis || 'z'} @section=${(event: CustomEvent) => this.setSection(event.detail)}></cad-section>`
 					: id === 'help'
 						? html`<cad-guides .guideId=${this.guideId || ''} .page=${this.guidePage || 0} .step=${this.guideStep || 0} .tour=${this.tour || 'stopped'} @open=${(event: CustomEvent) => this.showGuide(String(event.detail.id || ''), Number(event.detail.page) || 0)} @back=${() => this.closeGuide()} @tour=${(event: CustomEvent) => this.setGuideTour(String(event.detail.tour || ''))} @turn=${(event: CustomEvent) => this.turnGuide(Number(event.detail.delta) || 0)} @part=${() => { void this.openGuidePart(); }}></cad-guides>`
-						: html`<cad-properties .document=${this.inspector().document} .selected=${this.inspector().selected} .picked=${this.inspector().picked} .locked=${this.partInspectLocked()} .live=${this.live || ''} .people=${this.people || []} .owner=${!!this.partOwner} @parameter=${(event: CustomEvent) => this.changeParameter(event.detail.name, event.detail.value)} @shared=${(event: CustomEvent) => this.applyShared(event.detail.names, String(event.detail.value ?? ''), String(event.detail.label || ''), Number(event.detail.count) || 0)} @parameters=${(event: CustomEvent) => this.changeParameters(event.detail.names, event.detail.value, event.detail.label)} @grids=${(event: CustomEvent) => this.setBodyGrids(String(event.detail.id || ''), String(event.detail.plane || ''), !!event.detail.on)} @colour=${(event: CustomEvent) => this.setBodyColour(String(event.detail.id || ''), String(event.detail.colour || ''), String(event.detail.name || ''))} @edgepick=${(event: CustomEvent) => this.beginEdge(event.detail.kind, event.detail.feature || '')} @unedge=${(event: CustomEvent) => { void this.sendEdge({ type: 'unedge', feature: event.detail.feature, edge: event.detail.edge }); }} @remove=${(event: CustomEvent) => this.removeAsked(event.detail)} @configurations=${(event: CustomEvent) => { void this.applyConfigurations(event.detail); }} @share=${(event: CustomEvent) => { void this.sharePart(String(event.detail.email || ''), !!event.detail.remove); }} @hinge=${(event: CustomEvent) => this.onHinge(event.detail)} @edgemarks=${(event: CustomEvent) => { this.edgeMarks = event.detail.ids || []; }}></cad-properties>`;
+						: html`<cad-properties .document=${this.inspector().document} .selected=${this.inspector().selected} .picked=${this.inspector().picked} .locked=${this.partInspectLocked()} .live=${this.live || ''} .people=${this.people || []} .owner=${!!this.partOwner} @select=${(event: CustomEvent) => this.onTreeSelect(event.detail)} @drop=${(event: CustomEvent) => this.dropConstraint(event.detail)} @parameter=${(event: CustomEvent) => this.changeParameter(event.detail.name, event.detail.value)} @shared=${(event: CustomEvent) => this.applyShared(event.detail.names, String(event.detail.value ?? ''), String(event.detail.label || ''), Number(event.detail.count) || 0)} @parameters=${(event: CustomEvent) => this.changeParameters(event.detail.names, event.detail.value, event.detail.label)} @grids=${(event: CustomEvent) => this.setBodyGrids(String(event.detail.id || ''), String(event.detail.plane || ''), !!event.detail.on)} @colour=${(event: CustomEvent) => this.setBodyColour(String(event.detail.id || ''), String(event.detail.colour || ''), String(event.detail.name || ''))} @edgepick=${(event: CustomEvent) => this.beginEdge(event.detail.kind, event.detail.feature || '')} @unedge=${(event: CustomEvent) => { void this.sendEdge({ type: 'unedge', feature: event.detail.feature, edge: event.detail.edge }); }} @remove=${(event: CustomEvent) => this.removeAsked(event.detail)} @configurations=${(event: CustomEvent) => { void this.applyConfigurations(event.detail); }} @share=${(event: CustomEvent) => { void this.sharePart(String(event.detail.email || ''), !!event.detail.remove); }} @hinge=${(event: CustomEvent) => this.onHinge(event.detail)} @edgemarks=${(event: CustomEvent) => { this.edgeMarks = event.detail.ids || []; }}></cad-properties>`;
 		const height = shownPanelHeight(id, visible, this.panelHeights || {});
 		return html`<section class=${height ? 'panel set' : 'panel'} data-panel=${id} style=${height ? `--panel-height:${height}px` : ''}>${bar}${body}</section>`;
 	}
@@ -3142,6 +3142,12 @@ class CadWorkspace extends CustomHTMLElement {
 		const movable = !!instance || !!body || (!!feature && (isMovableSolid(feature.type) || feature.type === 'merge' || feature.type === 'sketch'));
 		if (!movable) return;
 		if (!instance && !this.shapeVisible(id)) return;
+		const held = feature ? [feature.id] : (body?.features || []);
+		if (held.some((featureId) => (document?.constraints || []).some((tie) => tie.type === 'lock' && tie.a === featureId))) {
+			this.status = 'That solid is locked. Remove the lock to move it.';
+
+			return;
+		}
 		if (instance && (this.concealed || []).includes(id)) return;
 		if (!quiet && this.moveId === id) {
 			this.stopMove();
@@ -3298,9 +3304,14 @@ class CadWorkspace extends CustomHTMLElement {
 		const items = ids.filter((id) => findItem(document, id));
 		const folders = ids.filter((id) => (document.folders || []).some((folder) => folder.id === id));
 		const parts = ids.filter((id) => document.features.some((feature) => feature.id === id) || (document.bodies || []).some((body) => body.id === id));
+		const held = ids.filter((id) => parseConstraintRef(id) || (document.constraints || []).some((tie) => tie.id === id));
 		for (const itemId of items) {
 			const found = findItem(document, itemId);
 			if (found) void this.commit({ sketch: { sketch: found.sketch.id, remove: { item: found.item.id } } });
+		}
+		for (const holdId of held) {
+			const row = parseConstraintRef(holdId);
+			this.dropConstraint({ sketch: row?.sketch || '', id: row?.constraint || holdId });
 		}
 		for (const folderId of folders) void this.sendArrange({ type: 'folder', id: folderId, name: '', remove: true });
 		if (parts.length) void this.sendArrange({ type: 'remove', target: 'feature', id: parts[0], ids: parts });
@@ -3334,6 +3345,12 @@ class CadWorkspace extends CustomHTMLElement {
 		const ids = this.removalIds(id);
 		if (ids.length > 1) {
 			this.removeIds(ids);
+			return;
+		}
+		const held = parseConstraintRef(id);
+		if (held || detail.target === 'constraint' || (this.document.constraints || []).some((tie) => tie.id === id)) {
+			this.dropConstraint({ sketch: held?.sketch || '', id: held?.constraint || id });
+
 			return;
 		}
 		const found = findItem(this.document, id);
@@ -3581,6 +3598,8 @@ class CadWorkspace extends CustomHTMLElement {
 			if (feature?.type === 'sketch') this.sketchId = feature.id;
 			const ref = parseItemRef(this.selected);
 			if (ref) this.sketchId = ref.sketch;
+			const held = parseConstraintRef(this.selected);
+			if (held) this.sketchId = held.sketch;
 			if (this.compoundPick) this.noteCompound();
 
 			return;
@@ -3601,8 +3620,17 @@ class CadWorkspace extends CustomHTMLElement {
 	}
 
 	pickPart(id: string, shift = false, keep = false, fromFace = false) {
+
 		if (!id) return;
+
 		id = this.resolvePickId(id);
+
+		if (this.waitingTie()) {
+			this.pickTieSolid(id);
+			this.addConstraint(String(this.constraint));
+
+			return;
+		}
 		const current = [...(this.picked || [])];
 		if (keep && current.includes(id)) {
 			this.selected = id;
@@ -3634,6 +3662,8 @@ class CadWorkspace extends CustomHTMLElement {
 		if (feature?.type === 'sketch') this.sketchId = id;
 		const ref = parseItemRef(id);
 		if (ref) this.sketchId = ref.sketch;
+		const held = parseConstraintRef(id);
+		if (held) this.sketchId = held.sketch;
 		this.scheduleGhosts();
 		if (!shift) return;
 		const shapes = this.sketchItemPicks();
@@ -4320,6 +4350,7 @@ class CadWorkspace extends CustomHTMLElement {
 			}
 
 			if (this.compoundPick) return;
+			if (this.waitingTie()) return;
 
 			const label = this.document?.instances?.find((item) => item.id === part)?.name || part;
 			this.status = `${label}. ${this.kernelNote()}`;
@@ -4426,8 +4457,24 @@ class CadWorkspace extends CustomHTMLElement {
 		this.status = message;
 	}
 
+	/** Starts a constraint, or finishes it when the needed picks are already in hand. */
 	addConstraint(type: string) {
+		this.noteUse(type);
+
+		if (type === 'flush' || type === 'centre' || type === 'gap' || type === 'coaxial' || type === 'pin') {
+			this.addTie(type);
+
+			return;
+		}
+
+		if (!this.sketching) {
+			this.status = 'Start a sketch first.';
+
+			return;
+		}
+
 		const sketch = this.sketchFeature();
+
 		if (!sketch) return;
 		this.constraint = type;
 		const points = this.selection?.points || [];
@@ -4448,6 +4495,14 @@ class CadWorkspace extends CustomHTMLElement {
 				return;
 			}
 			constraint = { type, a: points[0], b: points[1] };
+		}
+		if (type === 'diameter') {
+			if (!circles[0]) {
+				this.waitConstraint('Diameter needs a circle. Click it.');
+
+				return;
+			}
+			constraint = { type: 'distance', a: circles[0].id, value: roundMeasure((Number(circles[0].radius) || 0) * 2) };
 		}
 		if (type === 'distance') {
 			if (points.length >= 2) {
@@ -4514,6 +4569,122 @@ class CadWorkspace extends CustomHTMLElement {
 		this.constraint = '';
 		this.error = '';
 		this.commit({ sketch: { constraint } });
+	}
+
+	/** True while a solid constraint is waiting for its picks. */
+	waitingTie() {
+		const type = String(this.constraint || '');
+		return type === 'flush' || type === 'centre' || type === 'gap' || type === 'coaxial' || type === 'pin';
+	}
+
+	/** The dropped solid or extrude a pick names, including a body that holds only one. */
+	tieSolidId(id: string) {
+		const document = this.document as CadDocument | null;
+
+		if (!document || !id) return '';
+
+		const feature = document.features.find((item) => item.id === id);
+
+		if (feature && (isDroppedShape(feature.type) || feature.type === 'extrude')) return id;
+
+		const body = document.bodies?.find((item) => item.id === id);
+
+		if (!body) return '';
+		const solids = body.features.filter((featureId) => {
+			const item = document.features.find((entry) => entry.id === featureId);
+			return !!item && (isDroppedShape(item.type) || item.type === 'extrude');
+		});
+		return solids.length === 1 ? solids[0] : '';
+	}
+
+	/** Adds a solid to the waiting constraint, keeping the first pick. */
+	pickTieSolid(id: string) {
+		const solid = this.tieSolidId(id);
+
+		if (!solid) {
+			this.status = 'Pick a dropped solid or an extrude.';
+
+			return;
+		}
+
+		const current = ((this.picked || []) as string[]).map((item) => this.tieSolidId(item)).filter(Boolean);
+
+		if (this.constraint === 'pin') {
+			this.picked = [solid];
+			this.selected = solid;
+
+			return;
+		}
+
+		if (current.includes(solid)) {
+			this.picked = current;
+			this.selected = solid;
+
+			return;
+		}
+		this.picked = [...current, solid].slice(-2);
+		this.selected = solid;
+	}
+
+	/** Places a solid constraint once the needed solids are picked. */
+	addTie(type: string) {
+
+		if (this.sketching) {
+			this.status = 'Finish the sketch first.';
+
+			return;
+		}
+
+		if (this.isAssembly()) {
+			this.status = 'Open a part first.';
+
+			return;
+		}
+
+		this.constraint = type;
+		const ids = [...new Set(((this.picked || []) as string[]).map((id) => this.tieSolidId(id)).filter(Boolean))];
+
+		if (type === 'pin') {
+			if (!ids[0]) {
+				this.waitConstraint('Lock position needs a solid. Pick it.');
+
+				return;
+			}
+			this.constraint = '';
+			void this.sendArrange({ type: 'tie', kind: 'lock', a: ids[0] });
+
+			return;
+		}
+
+		if (ids.length < 2) {
+			this.waitConstraint(`${type === 'gap' ? 'Offset' : type === 'coaxial' ? 'Concentric' : type === 'centre' ? 'Centre' : 'Flush'} needs two solids. The first stays. Pick them.`);
+
+			return;
+		}
+		const kind = type === 'gap' ? 'offset' : type === 'coaxial' ? 'concentric' : type;
+		this.constraint = '';
+		void this.sendArrange({ type: 'tie', kind, a: ids[0], b: ids[1] });
+	}
+
+	/** Removes a sketch constraint or a solid constraint. */
+	dropConstraint(detail: { sketch?: string; id?: string }) {
+		const id = String(detail?.id || '');
+		const sketch = String(detail?.sketch || '');
+
+		if (!id || !this.document) return;
+
+		const row = sketch ? `${sketch}#${id}` : id;
+		this.picked = ((this.picked || []) as string[]).filter((item) => item !== row && item !== id);
+
+		if (this.selected === row || this.selected === id) this.selected = (this.picked as string[])[this.picked.length - 1] || '';
+
+		if (sketch) {
+			void this.commit({ sketch: { sketch, drop: { constraint: id } } });
+
+			return;
+		}
+
+		void this.sendArrange({ type: 'tie', id, remove: true });
 	}
 
 	commit(body: { pull?: unknown; sketch?: Record<string, unknown> }) {
@@ -5076,6 +5247,11 @@ class CadWorkspace extends CustomHTMLElement {
 		if (!document || !id) return;
 		if (document.joints?.some((joint) => joint.id === id)) {
 			this.unfasten(id);
+			return;
+		}
+		if (parseConstraintRef(id) || (document.constraints || []).some((tie) => tie.id === id)) {
+			this.removeAsked({ target: 'constraint', id });
+
 			return;
 		}
 		this.removeAsked({ target: 'feature', id });
@@ -8470,11 +8646,11 @@ function keepInstances(local: CadDocument, remote: CadDocument) {
 	});
 }
 
-/** A cleared rollback is deleted, so the response leaves the key out. Spreading the local document would keep the old mark. */
+/** A cleared rollback or the last solid constraint is deleted, so the response leaves the key out. Spreading the local document would keep the old mark. */
 function withoutOmitted(remote: CadDocument, merged: CadDocument): CadDocument {
-	if (remote.rollback !== undefined) return merged;
 	const next = { ...merged };
-	delete next.rollback;
+	if (remote.rollback === undefined) delete next.rollback;
+	if (remote.constraints === undefined) delete next.constraints;
 	return next;
 }
 

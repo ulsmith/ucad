@@ -1179,7 +1179,6 @@ class CadViewport extends CustomHTMLElement {
 			this.group.add(new THREE.Line(geometry, new THREE.LineBasicMaterial({ color: selected ? sceneColors().accent : (active ? sceneColors().sketchActive : sceneColors().sketch) })));
 		}
 		for (const point of sketch.points) {
-			if (point.fixed) continue;
 			const handle = active && this.tool === 'curve' && itemOwning(sketch, point.id)?.kind === 'curve';
 			const marked = selectedPoints.has(point.id) || handle;
 			const marker = new THREE.Mesh(
@@ -2026,7 +2025,7 @@ class CadViewport extends CustomHTMLElement {
 		if (this.gesture.kind === 'drag') {
 			this.gesture.current = point;
 			this.gesture.moved = this.gesture.moved || Math.hypot(point.x - this.gesture.start.x, point.y - this.gesture.start.y) > 0.4;
-			if (this.gesture.moved) this.previewDrag(this.gesture.id, point.x, point.y);
+			if (this.gesture.moved && !this.sketch?.points?.find((item) => item.id === this.gesture.id)?.fixed) this.previewDrag(this.gesture.id, point.x, point.y);
 		}
 		this.hover = point.snapped ? point : null;
 		this.placeSnapMarker();
@@ -2087,7 +2086,7 @@ class CadViewport extends CustomHTMLElement {
 		}
 		if (gesture.kind === 'drag') {
 			if (gesture.draw && !gesture.moved) this.placeDraw(gesture.draw, gesture.start);
-			else if (!gesture.moved) this.emit({ select: { point: gesture.id } });
+			else if (!gesture.moved || this.sketch?.points?.find((item) => item.id === gesture.id)?.fixed) this.emit({ select: { point: gesture.id } });
 			else this.emit({ drag: { point: gesture.id, x: round(gesture.current.x), y: round(gesture.current.y) } });
 			return;
 		}
@@ -3865,7 +3864,6 @@ class CadViewport extends CustomHTMLElement {
 		let best = null;
 		let bestDistance = 14;
 		for (const point of sketch.points) {
-			if (point.fixed) continue;
 			const screen = this.project(point.x, point.y);
 			const distance = Math.hypot(screen.x - cursor.x, screen.y - cursor.y);
 			if (distance < bestDistance) {

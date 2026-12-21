@@ -6,7 +6,7 @@ import '../../common/menu';
 /**
  * @template @component CadTemplateMenuBar
  *
- * File, Edit, Sketch, Solids, Modify, Compound, Tools, and View.
+ * File, Edit, Sketch, Constraints, Solids, Modify, Compound, Tools, and View.
  */
 const constraints = [
 	['coincident', 'Coincident'],
@@ -15,11 +15,20 @@ const constraints = [
 	['tangent', 'Tangent'],
 	['equal', 'Equal'],
 	['distance', 'Distance'],
+	['diameter', 'Diameter'],
 	['angle', 'Angle'],
 	['parallel', 'Parallel'],
 	['perpendicular', 'Perpendicular'],
 	['concentric', 'Concentric'],
 	['lock', 'Lock'],
+];
+
+const ties = [
+	['flush', 'Flush'],
+	['centre', 'Centre'],
+	['gap', 'Offset'],
+	['coaxial', 'Concentric'],
+	['pin', 'Lock position'],
 ];
 
 /** The menus keep this order. The toolbar can sort the same tools by how often they are used. */
@@ -89,7 +98,7 @@ const panelItems = [
 ];
 
 /** Bar order. Fit keeps a prefix of this and parks the rest. */
-const menuSlots = ['file', 'settings', 'edit', 'sketch', 'solids', 'modify', 'compound', 'tools', 'view', 'about'];
+const menuSlots = ['file', 'settings', 'edit', 'sketch', 'constraints', 'solids', 'modify', 'compound', 'tools', 'view', 'about'];
 
 const eyeOpen = html`<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 8s2.4-4.5 6.5-4.5S14.5 8 14.5 8 12.1 12.5 8 12.5 1.5 8 1.5 8Z"/><circle cx="8" cy="8" r="2"/></svg>`;
 const eyeShut = html`<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 8s2.4-4.5 6.5-4.5S14.5 8 14.5 8 12.1 12.5 8 12.5 1.5 8 1.5 8Z"/><circle cx="8" cy="8" r="2"/><path d="M2.5 13.5l11-11"/></svg>`;
@@ -295,9 +304,19 @@ class CadMenuBar extends CustomHTMLElement {
 				`)}
 				<button type="button" ?disabled=${!this.sketching} @click=${() => this.act({ action: 'offset' })}>Offset</button>
 				<button type="button" ?disabled=${!this.sketching} @click=${() => this.act({ action: 'mirror' })}>Mirror</button>
-				<p>Constraints</p>
+			</cad-menu>` },
+			{ id: 'constraints', view: html`<cad-menu data-slot="constraints" class=${this.menu === 'constraints' ? 'open' : ''} .label=${'Constraints'} .open=${this.menu === 'constraints'} @toggle=${() => this.toggle('constraints')}>
+				<p>Sketch</p>
 				${constraints.map(([type, label]) => html`
-					<button type="button" ?disabled=${!this.sketching} @click=${() => this.act({ action: 'constraint', type })}>${label}</button>
+					<span class="hold" @pointerenter=${(event: PointerEvent) => { if (!this.sketching) showTip(event.currentTarget as HTMLElement, 'Start a sketch first'); }} @pointerleave=${() => hideTip()}>
+						<button type="button" ?disabled=${!this.sketching} @click=${() => this.act({ action: 'constraint', type })}>${label}</button>
+					</span>
+				`)}
+				<p>Solids</p>
+				${ties.map(([type, label]) => html`
+					<span class="hold" @pointerenter=${(event: PointerEvent) => { if (this.sketching) showTip(event.currentTarget as HTMLElement, 'Finish the sketch first'); else if (this.assembly) showTip(event.currentTarget as HTMLElement, 'Open a part first'); }} @pointerleave=${() => hideTip()}>
+						<button type="button" ?disabled=${!!this.sketching || !!this.assembly} @click=${() => this.act({ action: 'constraint', type })}>${label}</button>
+					</span>
 				`)}
 			</cad-menu>` },
 			{ id: 'solids', view: html`<cad-menu data-slot="solids" class=${this.menu === 'solid' ? 'open' : ''} .label=${'Solids'} .open=${this.menu === 'solid'} @toggle=${() => this.toggle('solid')}>

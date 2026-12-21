@@ -9,15 +9,16 @@
       "figure": "mark.svg",
       "rule": "Click a name on the menu bar. The menu drops open. Click the name again, or click away, to close it.",
       "steps": [
-        { "text": "File, Edit, Settings, Sketch, Solids, Modify, Compound, Tools, and View are the menus." }
+        { "text": "File, Edit, Settings, Sketch, Constraints, Solids, Modify, Compound, Tools, and View are the menus." }
       ]
     },
     {
       "title": "The toolbar",
       "figure": "mark.svg",
-      "rule": "The toolbar under the menus has the same Sketch, Solids, Modify, Compound, and Tools commands.",
+      "rule": "The toolbar under the menus has the same Sketch, Constraints, Solids, Modify, Compound, and Tools commands.",
       "steps": [
-        { "text": "A group that does not fit shows More. The rest of that group is in the menu." }
+        { "text": "A group that does not fit shows More. The rest of that group is in the menu." },
+        { "text": "Sketch constraints wait until a sketch is open. Solid constraints wait until the sketch is finished." }
       ]
     },
     {

@@ -20,7 +20,8 @@ export function sample() {
 			{ id: 'merge-item', kind: 'merge', target: 'circle-1', tools: ['rect-1'] },
 			{ id: 'spline-1', kind: 'spline' },
 		];
-		sketch.constraints = [{ type: 'angle', a: 'line-1', value: 'sketch-1.angle' }];
+		sketch.constraints = [{ id: 'c-1', type: 'angle', a: 'e1', b: 'e2', value: 'sketch-1.angle' }];
+		document.parameters['sketch-1.angle'] = 90;
 		sketch.free = 0;
 		sketch.points = [
 			{ id: 'p1', x: 0, y: 0 },

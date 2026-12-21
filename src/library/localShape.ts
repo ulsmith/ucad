@@ -394,7 +394,7 @@ function cloneMap(next: CadDocument, origin: CadDocument, sources: string[], fol
 		copy.name = fresh;
 		if (item.type === 'sketch') {
 			for (const constraint of item.constraints || []) {
-				if (constraint.type !== 'distance' || typeof constraint.value !== 'string') continue;
+				if ((constraint.type !== 'distance' && constraint.type !== 'angle') || typeof constraint.value !== 'string') continue;
 				const name = rewriteCopied(constraint.value, idMap);
 				const value = origin.parameters[constraint.value];
 				if (Number.isFinite(value) && next.parameters[name] === undefined) next.parameters[name] = value;
@@ -485,7 +485,7 @@ export function carriedCopy(document: CadDocument, roots: string[]): CarriedCopy
 	}
 	for (const feature of features) {
 		for (const constraint of feature.constraints || []) {
-			if (constraint.type !== 'distance' || typeof constraint.value !== 'string') continue;
+			if ((constraint.type !== 'distance' && constraint.type !== 'angle') || typeof constraint.value !== 'string') continue;
 			const value = document.parameters[constraint.value];
 			if (Number.isFinite(value) && parameters[constraint.value] === undefined) parameters[constraint.value] = value;
 		}
@@ -524,7 +524,7 @@ function retargetCopy(copy: Feature, idMap: Map<string, string>, known: Set<stri
 		}));
 	}
 	if (copy.constraints) {
-		copy.constraints = copy.constraints.map((constraint) => constraint.type === 'distance' && typeof constraint.value === 'string'
+		copy.constraints = copy.constraints.map((constraint) => (constraint.type === 'distance' || constraint.type === 'angle') && typeof constraint.value === 'string'
 			? { ...constraint, value: rewriteCopied(constraint.value, idMap) }
 			: constraint);
 	}

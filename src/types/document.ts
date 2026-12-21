@@ -59,7 +59,7 @@ export type Feature = {
 	tools?: string[];
 	points?: SketchPoint[];
 	entities?: SketchEntity[];
-	constraints?: { type: string; value?: number | string; line?: string; a?: string; b?: string; point?: string }[];
+	constraints?: { id?: string; type: string; value?: number | string; line?: string; a?: string; b?: string; point?: string; at?: string }[];
 	free?: number;
 	profiles?: { id: string; role: string; entities: string[] }[];
 	items?: SketchItem[];
@@ -107,6 +107,18 @@ export type Joint = {
 	hinge?: Hinge;
 };
 
+export type SolidConstraint = {
+	id: string;
+	type: string;
+	a: string;
+	b?: string;
+	axis?: string;
+	value?: string;
+	x?: string;
+	y?: string;
+	z?: string;
+};
+
 export type Instance = {
 	id: string;
 	name: string;
@@ -138,6 +150,7 @@ export type CadDocument = {
 	bodies?: Body[];
 	instances?: Instance[];
 	joints?: Joint[];
+	constraints?: SolidConstraint[];
 	folders?: { id: string; name: string }[];
 	mesh?: MeshData | null;
 	layer?: { z: number; loops: number[][][] } | null;

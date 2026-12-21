@@ -291,30 +291,20 @@ function rotateAbout(document: CadDocument, sketch: SketchFeature, item: SketchI
 	if (item.kind === 'rectangle' || item.kind === 'polygon') set('angle', normalAngle(read('angle') + angle));
 }
 
-/** Point ids that should move with this one: coincident partners, and ends already sitting on the same spot. */
+/** Point ids that should move with this one: ends held by a coincident constraint. */
 export function joinedPointIds(sketch: SketchFeature, pointId: string): string[] {
 	const start = sketch.points.find((entry) => entry.id === pointId);
 	if (!start) return [pointId];
-	const owner = itemOwning(sketch, pointId)?.id || '';
 	const ids = new Set<string>([pointId]);
 	const queue = [pointId];
 	while (queue.length) {
 		const id = queue.pop() as string;
-		const here = sketch.points.find((entry) => entry.id === id);
 		for (const constraint of sketch.constraints) {
 			if (constraint.type !== 'coincident' || constraint.at) continue;
 			const other = constraint.a === id ? constraint.b : constraint.b === id ? constraint.a : '';
 			if (!other || ids.has(other)) continue;
 			ids.add(other);
 			queue.push(other);
-		}
-		if (!here) continue;
-		for (const point of sketch.points) {
-			if (ids.has(point.id)) continue;
-			if (owner && itemOwning(sketch, point.id)?.id === owner) continue;
-			if (Math.hypot(point.x - here.x, point.y - here.y) > 0.5) continue;
-			ids.add(point.id);
-			queue.push(point.id);
 		}
 	}
 	return [...ids];

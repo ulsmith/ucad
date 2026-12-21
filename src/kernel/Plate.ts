@@ -11,6 +11,7 @@ import { posedSketchFrame, sketchNormal } from '@/kernel/sketchPose';
 import { RebuildError } from '@/kernel/RebuildError';
 import { withDependents } from '@/kernel/Part';
 import { defaultSketch, ensureSketch, plateLoop, sketchPath, solveSketch } from '@/kernel/Sketch';
+import { solveSolids } from '@/kernel/Tie';
 import { regionLoop, sketchRegions, usesItems } from '@/kernel/SketchItems';
 
 const RIB_WALL = 8;
@@ -365,6 +366,7 @@ function prepare(document: CadDocument): CadDocument {
 	const prepared = ensureSketch(migrated);
 	const parameters = readParameters(prepared);
 	const solved = solveSketch({ ...prepared, parameters });
+	solveSolids(solved);
 	layoutRib(solved, parameters);
 	layoutSweep(solved, parameters);
 	layoutLoft(solved, parameters);

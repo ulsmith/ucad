@@ -67,7 +67,7 @@ test('a narrow menu bar shows what fits and opens the rest', async () => {
 	await paint();
 	const visible = [...(bar.shadowRoot?.querySelectorAll('.row [data-slot]') || [])].map((slot) => slot.getAttribute('data-slot'));
 	expect(visible.length).toBeGreaterThan(0);
-	expect(visible.length).toBeLessThan(10);
+	expect(visible.length).toBeLessThan(11);
 	expect(bar.shadowRoot?.querySelector('style')?.textContent).toContain('flex-wrap: nowrap');
 	const more = bar.shadowRoot?.querySelector('button.more') as HTMLButtonElement;
 	expect(more.getAttribute('aria-expanded')).toBe('false');
@@ -76,7 +76,7 @@ test('a narrow menu bar shows what fits and opens the rest', async () => {
 	const sheet = bar.shadowRoot?.querySelector('.sheet') as HTMLElement;
 	expect(sheet.getAttribute('role')).toBe('dialog');
 	const parked = [...sheet.querySelectorAll('[data-slot]')].map((slot) => slot.getAttribute('data-slot'));
-	expect(visible.length + parked.length).toBe(10);
+	expect(visible.length + parked.length).toBe(11);
 	expect((bar.shadowRoot?.querySelector('button.more') as HTMLButtonElement).getAttribute('aria-expanded')).toBe('true');
 	window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
 	await paint();

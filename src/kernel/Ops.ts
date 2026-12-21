@@ -4,6 +4,7 @@ import { applyCommand, dropEdge, duplicateFeature, orderFeature, PartCommand, pa
 import { orderInstances } from '@/kernel/Assembly';
 import { pullFace } from '@/kernel/Plate';
 import { editSketch } from '@/kernel/Sketch';
+import { applyTie, dropTiesFor, solidLocked } from '@/kernel/Tie';
 import { RebuildError } from '@/kernel/RebuildError';
 import { featureTurnPivot, followTrims, isGroupFeature, moveGroup, settledPose } from '@/kernel/compoundMove';
 import { carryPlacement, fastenedIds, hingePlacement, identityPlacement } from '@/kernel/placementMath';
@@ -27,6 +28,7 @@ function applyStored(document: CadDocument, op: Op): CadDocument {
 		}
 		const body = document.bodies.find((item) => item.id === op.body);
 		if (!body) throw new RebuildError('Body not found');
+		if (body.features.some((id) => solidLocked(document, id))) throw new RebuildError('That solid is locked. Remove the lock to move it');
 		body.placement = measuredPlacement(op.placement);
 		return document;
 	}
@@ -90,6 +92,7 @@ function applyStored(document: CadDocument, op: Op): CadDocument {
 		return document;
 	}
 	if (op.type === 'joint') return fasten(document, op);
+	if (op.type === 'tie') return applyTie(document, op);
 	if (op.type === 'configurations') return storeConfigurations(document, op);
 	if (op.type === 'set') {
 		document.parameters[op.name] = roundMeasure(op.value);
@@ -180,6 +183,12 @@ function applyStored(document: CadDocument, op: Op): CadDocument {
 			} else if (document.bodies.some((body) => body.id === id)) removePart(document, 'body', id);
 			else if (document.features.some((feature) => feature.id === id)) removePart(document, 'feature', id);
 		}
+		const gone = new Set<string>();
+		for (const tie of document.constraints || []) {
+			if (!document.features.some((feature) => feature.id === tie.a)) gone.add(tie.a);
+			if (tie.type !== 'lock' && !document.features.some((feature) => feature.id === tie.b)) gone.add(tie.b);
+		}
+		dropTiesFor(document, gone);
 		return document;
 	}
 	if (op.type === 'offset') return offsetFeature(document, op);
@@ -204,6 +213,8 @@ function applyStored(document: CadDocument, op: Op): CadDocument {
 	document.instances = op.instances ? structuredClone(op.instances) : document.instances;
 	if (op.joints?.length) document.joints = structuredClone(op.joints);
 	else delete document.joints;
+	if (op.constraints?.length) document.constraints = structuredClone(op.constraints);
+	else delete document.constraints;
 	document.mesh = { positions: [], indices: [], groups: [] };
 	document.bodies = op.bodies.map((body) => ({
 		id: body.id,
@@ -318,6 +329,7 @@ export function inverse(op: Op, before: CadDocument): Op {
 		folders: before.folders ? structuredClone(before.folders) : undefined,
 		instances: before.instances ? structuredClone(before.instances) : undefined,
 		joints: before.joints?.length ? structuredClone(before.joints) : undefined,
+		constraints: before.constraints?.length ? structuredClone(before.constraints) : undefined,
 		kind: before.kind,
 	};
 }
@@ -415,6 +427,7 @@ function offsetFeature(document: CadDocument, op: Extract<Op, { type: 'offset' }
 		return document;
 	}
 	if (!feature || !isPlacedSolid(feature)) throw new RebuildError('Offset needs a shape');
+	if (solidLocked(document, feature.id)) throw new RebuildError('That solid is locked. Remove the lock to move it');
 	const current = {
 		x: Number(document.parameters[`${feature.id}.x`]) || 0,
 		y: Number(document.parameters[`${feature.id}.y`]) || 0,

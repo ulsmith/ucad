@@ -5,7 +5,7 @@ import { formatMeasure } from '@/kernel/measure';
 import { matchThreadSize, threadSizes } from '@/kernel/threadSizes';
 import { posedSketchFrame, sketchPose } from '@/kernel/sketchPose';
 import { fieldMark, shareFields, SharedField, SharedInput, SharedKind } from './sharedFields';
-import { closedItem, findItem, isCombo, itemAngle, itemFields, itemKey, itemLength, itemName, kindName, nestedItems, ownedBy, readField } from '@/library/sketchItems';
+import { closedItem, constraintLabel, constraintName, findConstraint, findItem, isCombo, itemAngle, itemFields, itemKey, itemLength, itemName, kindName, nestedItems, ownedBy, readField } from '@/library/sketchItems';
 import { CadDocument, Feature, SketchItem } from '@/types/document';
 import { hideTip, showTip } from '@/library/tip';
 import '../common/field';
@@ -81,6 +81,8 @@ class CadProperties extends CustomHTMLElement {
 		const body = document?.bodies?.find((item) => item.id === this.selected);
 		const instance = document?.instances?.find((item) => item.id === this.selected);
 		const joint = document?.joints?.find((item) => item.id === this.selected);
+		const held = findConstraint(document, this.selected);
+		const tied = document?.constraints?.find((item) => item.id === this.selected);
 		const part = findItem(document, this.selected);
 		const fields = feature ? selectionFields(document, feature) : body ? placementFields(body.id) : instance ? instanceFields(instance.id) : [];
 		const sizes = fields.filter(([, , key]) => !positionField(key));
@@ -198,7 +200,7 @@ class CadProperties extends CustomHTMLElement {
 					`)}
 				</section>
 			` : ''}
-			${part ? this.itemSection(document as CadDocument, part.sketch, part.item) : joint ? this.jointSection(document, joint) : feature?.type === 'sketch' ? this.sketchSummary(document as CadDocument, feature) : html`
+			${held ? this.constraintSection(document as CadDocument, held.sketch, held.constraint) : tied ? this.tieSection(document as CadDocument, tied) : part ? this.itemSection(document as CadDocument, part.sketch, part.item) : joint ? this.jointSection(document, joint) : feature?.type === 'sketch' ? this.sketchSummary(document as CadDocument, feature) : html`
 				<h2>${feature ? featureTitle(feature) : body ? 'Body' : instance ? 'Part' : 'Selection'}${feature ? featureHelp(feature) : ''}</h2>
 				${feature ? html`<p class="note">${feature.name || feature.id}</p>` : body ? html`<p class="note">${body.name || body.id}</p>` : instance ? html`<p class="note">${instance.name || instance.id}</p>${heldNote(document, instance.id)}<p class="note">Position, turn, and colour stay in this assembly. Open the part to change its shape.</p>` : html`<p class="note">${grouped(document, this.selected) ? 'That is a group. Pick a part to edit its size.' : 'Select a part to see its size.'}</p>`}
 			`}
@@ -448,6 +450,7 @@ class CadProperties extends CustomHTMLElement {
 		this.updateTemplate();
 	}
 
+	/** Sketch facts, and the constraints on that sketch. */
 	sketchSummary(document: CadDocument, sketch: Feature) {
 		const shapes = closedShapes(sketch);
 		const size = sketchSize(sketch);
@@ -470,11 +473,58 @@ class CadProperties extends CustomHTMLElement {
 				<dt>Contents</dt><dd>${contentsLabel(sketch)}</dd>
 				<dt>Closed shapes</dt><dd>${shapes ? `${shapes}, ready to extrude` : 'None yet'}</dd>
 				${size ? html`<dt>Size</dt><dd>${size}</dd>` : ''}
-				<dt>Constraints</dt><dd>${constraints.length ? `${constraints.map((constraint) => constraintLabel(constraint.type)).join(', ')}${sketch.free === 0 ? ', fully defined' : ''}` : 'None yet. Add them from the Sketch menu.'}</dd>
+				<dt>Constraints</dt><dd>${constraints.length ? `${constraints.length}${sketch.free === 0 ? ', fully defined' : ''}` : 'None yet. Add them from the Constraints menu.'}</dd>
+			</dl>
+			${constraints.length ? html`<div class="choices">${constraints.map((constraint) => html`
+				<button type="button" @click=${() => this.pickConstraint(sketch.id, String(constraint.id || ''))}>${constraintName(constraint, document.parameters || {})}</button>
+			`)}</div>` : ''}
+			<dl class="facts">
 				<dt>Used by</dt><dd>${users.length ? users.map((item) => item.name || item.id).join(', ') : 'Nothing yet'}</dd>
 			</dl>
 			${this.poseSection(document, poseFields)}
 		`;
+	}
+
+	/** One sketch constraint, with its size when it has one. */
+	constraintSection(document: CadDocument, sketch: Feature, constraint: { id?: string; type: string; a?: string; b?: string; line?: string; point?: string; value?: number | string }) {
+		const key = typeof constraint.value === 'string' ? constraint.value : '';
+		const unit = constraint.type === 'angle' ? '°' : 'mm';
+		const value = key ? document.parameters?.[key] : constraint.value;
+		return html`
+			<h2>${constraint.type === 'distance' && !constraint.b ? 'Diameter' : constraintLabel(constraint.type)}</h2>
+			<p class="note">${constraintName(constraint, document.parameters || {})} in ${sketch.name || sketch.id}</p>
+			${key && Number.isFinite(value) ? html`<cad-field .label=${constraint.type === 'angle' ? 'Angle' : constraint.b ? 'Distance' : 'Diameter'} .name=${key} .unit=${unit} .type=${'number'} .step=${'1'} .value=${String(value)} @field=${(event: CustomEvent) => this.parameter(event)}></cad-field>` : ''}
+			<div class="choices">
+				<button type="button" @click=${() => this.dropHeld(sketch.id, String(constraint.id || ''))}>${constraint.type === 'coincident' ? 'Detach' : 'Remove'}</button>
+			</div>
+		`;
+	}
+
+	/** One solid constraint, with the gap when it has one. */
+	tieSection(document: CadDocument, tie: { id: string; type: string; a: string; b?: string; value?: string }) {
+		const first = document.features?.find((item) => item.id === tie.a);
+		const second = tie.b ? document.features?.find((item) => item.id === tie.b) : undefined;
+		const key = tie.value || '';
+		return html`
+			<h2>${tie.type === 'lock' ? 'Lock position' : constraintLabel(tie.type)}</h2>
+			<p class="note">${tie.type === 'lock' ? `Holds ${first?.name || tie.a}.` : `${first?.name || tie.a} stays. ${second?.name || tie.b} moves.`}</p>
+			${key && document.parameters?.[key] !== undefined ? html`<cad-field .label=${'Gap'} .name=${key} .unit=${'mm'} .type=${'number'} .step=${'1'} .value=${String(document.parameters[key])} @field=${(event: CustomEvent) => this.parameter(event)}></cad-field>` : ''}
+			<div class="choices">
+				<button type="button" @click=${() => this.dropHeld('', tie.id)}>Remove</button>
+			</div>
+		`;
+	}
+
+	/** Selects a sketch constraint from the sketch summary. */
+	pickConstraint(sketchId: string, constraintId: string) {
+		if (!constraintId) return;
+		this.dispatchEvent(new CustomEvent('select', { detail: { id: `${sketchId}#${constraintId}` }, bubbles: true }));
+	}
+
+	/** Asks the workspace to remove the selected constraint. */
+	dropHeld(sketchId: string, id: string) {
+		if (!id) return;
+		this.dispatchEvent(new CustomEvent('drop', { detail: { sketch: sketchId, id }, bubbles: true }));
 	}
 
 	poseSection(document: CadDocument | null, fields: [string, string, string, string][]) {
@@ -899,7 +949,7 @@ function selectionFields(document: CadDocument | null, feature?: Feature): [stri
 	};
 	if (feature.type === 'sketch') {
 		for (const constraint of feature.constraints || []) {
-			if (typeof constraint.value === 'string') push(constraint.value, labelFor(constraint.value), constraint.value, constraint.type === 'angle' ? '°' : 'mm');
+			if (typeof constraint.value === 'string') push(constraint.value, constraint.type === 'angle' ? 'Angle' : constraint.b ? 'Distance' : 'Diameter', constraint.value, constraint.type === 'angle' ? '°' : 'mm');
 		}
 	}
 	const oval = (feature.type === 'cylinder' || feature.type === 'sphere' || feature.type === 'cone' || feature.type === 'tube') && Number(document.parameters[`${feature.id}.oval`]) > 0;
@@ -1115,11 +1165,6 @@ function itemNote(item: SketchItem): string {
 	if (item.kind === 'curve') return 'Click the curve with the Curve tool to add a handle. Drag a handle to bend it. The ends move like a line.';
 	if (item.kind === 'arc') return 'While drawing, it snaps uniform near the middle. Constraints can tie its ends to other lines and corners.';
 	return 'Constraints can tie its ends to other lines and corners. Angle turns it about its middle.';
-}
-
-function constraintLabel(type: string): string {
-	const names: Record<string, string> = { coincident: 'Coincident', horizontal: 'Horizontal', vertical: 'Vertical', distance: 'Distance', equal: 'Equal', tangent: 'Tangent', angle: 'Angle', parallel: 'Parallel', perpendicular: 'Perpendicular', concentric: 'Concentric', lock: 'Lock' };
-	return names[type] || type;
 }
 
 function contentsLabel(sketch: Feature): string {

@@ -12,6 +12,7 @@ type Tree = HTMLElement & {
 	folders: { id: string; name: string }[];
 	instances: Instance[];
 	joints: Joint[];
+	ties: { id: string; type: string; a: string; b?: string }[];
 	sources: Record<string, number>;
 	picked: string[];
 	clip: string;
@@ -186,6 +187,7 @@ async function shown(): Promise<Tree> {
 	tree.folders = data.folders;
 	tree.instances = data.instances;
 	tree.joints = data.joints;
+	tree.ties = [];
 	tree.sources = { 'part-a': 4 };
 	tree.clip = 'cube-4';
 	tree.assembly = true;
@@ -631,5 +633,28 @@ test('the tree drags a body and lists an inserted part', async () => {
 	tree.folded = ['inst-2'];
 	await paint();
 	expect(events).toContain('select');
+	tree.remove();
+});
+
+test('constraints sit under a sketch, and a solid tie sits on the part', async () => {
+	const tree = document.createElement('cad-tree') as Tree;
+	document.body.appendChild(tree);
+	await paint();
+	tree.assembly = false;
+	tree.features = [
+		feature('sketch-1', 'sketch', { name: 'Profile', constraints: [{ id: 'c-1', type: 'horizontal', line: 'bottom' }] }),
+		feature('cube-1', 'cube', { name: 'Block' }),
+		feature('cube-2', 'cube', { name: 'Peg' }),
+	];
+	tree.bodies = [];
+	tree.ties = [{ id: 'tie-1', type: 'flush', a: 'cube-1', b: 'cube-2' }];
+	await paint();
+	expect(tree.shadowRoot?.textContent).toMatch(/Horizontal/);
+	expect(tree.shadowRoot?.textContent).toMatch(/Flush/);
+	expect(menu(tree, 'constraint', 'sketch-1#c-1').map((item) => item.id)).toEqual(['delete']);
+	const removed: string[] = [];
+	tree.addEventListener('remove', (event) => removed.push((event as CustomEvent).detail.id));
+	tree.act('delete');
+	expect(removed).toContain('sketch-1#c-1');
 	tree.remove();
 });

@@ -1,5 +1,5 @@
 import { expect, test } from '@jest/globals';
-import { closedItem, draftShape, draggedSizes, findItem, isCombo, itemAngle, itemEntities, itemFields, itemKey, itemLength, itemName, itemOwning, itemPoints, itemRef, joinedPointIds, kindName, layoutSketch, nestedItems, ownedBy, parseItemRef, readField } from '@/library/sketchItems';
+import { closedItem, constraintLabel, constraintName, constraintRef, draftShape, draggedSizes, findConstraint, findItem, isCombo, itemAngle, itemEntities, itemFields, itemKey, itemLength, itemName, itemOwning, itemPoints, itemRef, joinedPointIds, kindName, layoutSketch, nestedItems, ownedBy, parseConstraintRef, parseItemRef, readField } from '@/library/sketchItems';
 
 const line = { id: 'line-1', kind: 'line' };
 const arc = { id: 'arc-1', kind: 'arc' };
@@ -72,6 +72,16 @@ test('a reference names the sketch and the item', () => {
 	expect(findItem(null, 'sketch-1:line-1')).toBeNull();
 	expect(findItem({ features: [sketch()] } as never, 'sketch-1:line-1')?.item.id).toBe('line-1');
 	expect(findItem({ features: [sketch()] } as never, 'sketch-1:missing')).toBeNull();
+	expect(constraintRef('sketch-1', 'c-1')).toBe('sketch-1#c-1');
+	expect(parseConstraintRef('sketch-1#c-1')).toEqual({ sketch: 'sketch-1', constraint: 'c-1' });
+	expect(parseConstraintRef('sketch-1:line-1')).toBeNull();
+	expect(parseConstraintRef('#c-1')).toBeNull();
+	expect(constraintLabel('flush')).toBe('Flush');
+	expect(constraintName({ type: 'distance', b: 'line-1-p1', value: 'gap' }, { gap: 12 })).toBe('Distance 12 mm');
+	expect(constraintName({ type: 'distance', value: 8 })).toBe('Diameter 8 mm');
+	expect(constraintName({ type: 'angle', value: 45 })).toBe('Angle 45°');
+	expect(findConstraint({ features: [{ ...sketch(), constraints: [{ id: 'c-1', type: 'horizontal', line: 'line-1-e0' }] }] } as never, 'sketch-1#c-1')?.constraint.id).toBe('c-1');
+	expect(findConstraint(null, 'sketch-1#c-1')).toBeNull();
 });
 
 test('names, ownership, and closed shapes follow the item', () => {
@@ -111,7 +121,8 @@ test('layout rebuilds each shape, and a drag writes the size that moved', () => 
 	expect(layoutSketch({ id: 'sketch-1', type: 'sketch' }, {})).toEqual({ id: 'sketch-1', type: 'sketch' });
 	const tiny = layoutSketch({ ...sketch(), items: [{ id: 'line-2', kind: 'line' }, { id: 'circle-2', kind: 'circle' }, { id: 'curve-2', kind: 'curve', count: 2 }] }, {});
 	expect(tiny.entities.some((entity) => entity.id.startsWith('line-2'))).toBe(false);
-	expect(joinedPointIds({ ...sketch(), points: [...sketch().points, { id: 'line-2-p0', x: 10, y: 0 }] }, 'line-1-p1')).toEqual(expect.arrayContaining(['line-1-p1', 'line-2-p0']));
+	expect(joinedPointIds({ ...sketch(), points: [...sketch().points, { id: 'line-2-p0', x: 10, y: 0 }] }, 'line-1-p1')).toEqual(['line-1-p1']);
+	expect(joinedPointIds({ ...sketch(), points: [...sketch().points, { id: 'line-2-p0', x: 10, y: 0 }], constraints: [{ type: 'coincident', a: 'line-1-p1', b: 'line-2-p0' }] }, 'line-1-p1')).toEqual(expect.arrayContaining(['line-1-p1', 'line-2-p0']));
 	expect(draggedSizes(sketch(), sizes, 'line-1-p0', 1, 2)).toMatchObject({ 'sketch-1.line-1.x1': 1, 'sketch-1.line-1.y1': 2 });
 	expect(draggedSizes(sketch(), sizes, 'curve-1-p1', 3, 4)?.['sketch-1.curve-1.x1']).toBe(3);
 	expect(draggedSizes(sketch(), sizes, 'circle-1-c', 6, 7)).toMatchObject({ 'sketch-1.circle-1.x': 6 });

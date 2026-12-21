@@ -12,7 +12,7 @@
       "steps": [
         { "tool": "sketch", "text": "Start sketch on a plane or a flat face. Finish sketch closes it." },
         { "text": "Line, curve, arc, circle, rectangle, polygon, and text draw the profile." },
-        { "text": "Offset and Mirror change lines you have drawn. Constraints hold them in place." }
+        { "text": "Offset and Mirror change lines you have drawn. The Constraints menu holds them in place." }
       ]
     }
   ]

@@ -37,6 +37,19 @@ test('the toolbar reports the tool that was pressed', async () => {
 	expect(bar.look(sketchTool).label).toBe('Finish sketch');
 	bar.sketching = false;
 	expect(bar.look(lineTool).disabled).toBe(true);
+	const coincident = { id: 'coincident', label: 'Coincident', kind: 'sketch-constraint', tip: 'Coincident. Click two points' };
+	const flush = { id: 'flush', label: 'Flush', kind: 'solid-constraint', tip: 'Flush. Pick two solids. The first stays' };
+	expect(bar.look(coincident).disabled).toBe(true);
+	expect(bar.look(flush).disabled).toBe(false);
+	bar.sketching = true;
+	expect(bar.look(coincident).disabled).toBe(false);
+	expect(bar.look(flush).disabled).toBe(true);
+	bar.sketching = false;
+	bar.assembly = true;
+	expect(bar.look(flush).tip).toMatch(/Open a part first/);
+	bar.assembly = false;
+	bar.press(coincident);
+	bar.press(flush);
 	bar.press(sketchTool);
 	bar.press(measureTool);
 	bar.sketching = true;
@@ -123,7 +136,7 @@ test('a sideways swipe leaves the groups, and a one second hold moves one', asyn
 	window.dispatchEvent(new PointerEvent('pointermove', { clientX: 400, clientY: 20, pointerId: 8, bubbles: true }));
 	expect(groups[3].style.marginLeft).not.toBe('');
 	window.dispatchEvent(new PointerEvent('pointerup', { clientX: 400, clientY: 20, pointerId: 8, bubbles: true }));
-	expect(orders).toEqual([['Solids', 'Modify', 'Sketch', 'Compound', 'Tools']]);
+	expect(orders).toEqual([['Constraints', 'Solids', 'Sketch', 'Modify', 'Compound', 'Tools']]);
 	expect(bar.shadowRoot?.querySelector('.group.ghost')).toBeNull();
 	bar.remove();
 });
