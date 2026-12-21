@@ -1,5 +1,5 @@
 import CustomHTMLElement from 'custom-web-component';
-import { html } from 'lit-html';
+import { html, svg } from 'lit-html';
 import { isMovableSolid, solidMates } from '@/library/localShape';
 import { formatMeasure } from '@/kernel/measure';
 import { matchThreadSize, threadSizes } from '@/kernel/threadSizes';
@@ -121,11 +121,21 @@ class CadProperties extends CustomHTMLElement {
 				p.note { margin: 0 0 8px; color: var(--cad-muted); font-size: 12px; }
 				p.note cad-help { margin-left: 8px; }
 				.edges { display: flex; flex-direction: column; gap: 8px; margin-bottom: 12px; }
+				.edges .edge { display: flex; flex-direction: column; gap: 6px; }
 				.edges .row { display: flex; align-items: stretch; gap: 8px; }
+				.edges .row.more { padding-left: 21px; }
+				.edges cad-select { flex: 1; min-width: 0; min-height: 32px; background: var(--cad-inset); border: 1px solid var(--cad-border); border-radius: 4px; }
 				.edges .tick { width: 13px; flex: none; }
 				.edges .row input { margin: 0; align-self: center; }
 				.edges .row cad-field { flex: 1; min-width: 0; margin: 0; }
-				.edges button.ghost { visibility: hidden; pointer-events: none; }
+				.edges button.trash {
+					flex: none;
+					display: grid;
+					place-items: center;
+					width: 32px;
+					padding: 0;
+				}
+				.edges button.trash svg { display: block; width: 14px; height: 14px; }
 				.edges button {
 					box-sizing: border-box;
 					background: transparent;
@@ -602,10 +612,14 @@ class CadProperties extends CustomHTMLElement {
 		const shared = amounts.length > 0 && amounts.every((value) => value === amounts[0]) ? String(amounts[0] ?? '') : '';
 		const all = edges.length > 0 && chosen.length === edges.length;
 		const partial = chosen.length > 0 && !all;
-		const what = radius ? 'The number is the radius.' : 'The number is how far the chamfer cuts back along each face.';
+		const what = radius ? 'The number is the radius. Edge uses a radius at each end.' : 'The number is how far the chamfer cuts back along each face. Side uses a distance on each face.';
 		const help = edges.length
 			? `${what} The box at the top sets every ticked edge. Its tick selects every edge, and clearing it selects none. Click an edge in the view to ${word} it. Remove ${word} takes it off the part.`
 			: `${radius ? 'Rounds every edge. The size above is the radius. Add an edge to choose which ones.' : 'Chamfers every edge. The size above is how far it cuts back. Add an edge to choose which ones.'} Click an edge in the view to ${word} it. Remove ${word} takes it off the part.`;
+		const modes = radius
+			? [{ value: 'uniform', label: 'Uniform' }, { value: 'edge', label: 'Edge' }]
+			: [{ value: 'uniform', label: 'Uniform' }, { value: 'side', label: 'Side' }];
+		const trash = svg`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><path d="M10 11v6"/><path d="M14 11v6"/></svg>`;
 		return html`
 			<h2>Edges<cad-help .subject=${'Edges'} .text=${help}></cad-help></h2>
 			<div class="edges">
@@ -617,16 +631,30 @@ class CadProperties extends CustomHTMLElement {
 							if (!chosen.length) this.markEdges(edges.map((edge) => edge.id));
 							this.setEdgeAmounts(targets, String(event.detail.value || ''), radius ? 'Radius' : 'Chamfer');
 						}}></cad-field>
-						<button type="button" class="ghost" tabindex="-1" aria-hidden="true">Remove</button>
 					</div>
 				` : ''}
-				${edges.map((edge, index) => html`
+				${edges.map((edge, index) => {
+					const mode = edge.mode === 'edge' || edge.mode === 'side' ? edge.mode : 'uniform';
+					const two = mode !== 'uniform' && !!edge.amount2;
+					const first = two ? (radius ? 'Start' : `Distance ${index + 1}A`) : (radius ? `Edge ${index + 1}` : `Distance ${index + 1}`);
+					const second = radius ? 'End' : `Distance ${index + 1}B`;
+					return html`
+					<div class="edge">
 					<div class="row">
 						<input type="checkbox" aria-label=${`Select edge ${index + 1}`} .checked=${marked.has(edge.id)} @change=${(event: Event) => this.toggleEdge(edge.id, (event.target as HTMLInputElement).checked)} />
-						<cad-field .label=${`Edge ${index + 1}`} .name=${edge.amount} .unit=${'mm'} .type=${'number'} .step=${'1'} .value=${String(document?.parameters?.[edge.amount] ?? '')} @field=${(event: CustomEvent) => this.parameter(event)}></cad-field>
-						<button type="button" aria-label=${`Remove edge ${index + 1}`} @click=${() => this.removeEdge(feature.id, edge.id)}>Remove</button>
+						<cad-field .label=${first} .name=${edge.amount} .unit=${'mm'} .type=${'number'} .step=${'1'} .value=${String(document?.parameters?.[edge.amount] ?? '')} @field=${(event: CustomEvent) => this.parameter(event)}></cad-field>
+						<button type="button" class="trash" aria-label=${`Remove edge ${index + 1}`} @click=${() => this.removeEdge(feature.id, edge.id)}>${trash}</button>
 					</div>
-				`)}
+					<div class="row more">
+						<cad-select .label=${`Edge ${index + 1} mode`} .value=${mode} .options=${modes} @pick=${(event: CustomEvent) => this.chooseEdgeMode(feature.id, edge.id, String(event.detail.value || 'uniform'))}></cad-select>
+					</div>
+					${two ? html`<div class="row more">
+						<cad-field .label=${second} .name=${edge.amount2} .unit=${'mm'} .type=${'number'} .step=${'1'} .value=${String(document?.parameters?.[edge.amount2 || ''] ?? '')} @field=${(event: CustomEvent) => this.parameter(event)}></cad-field>
+						<button type="button" aria-pressed=${edge.flip ? 'true' : 'false'} @click=${() => this.flipEdge(feature.id, edge.id, mode, !edge.flip)}>Flip</button>
+					</div>` : ''}
+					</div>
+				`;
+				})}
 				<button type="button" @click=${() => this.addEdge(feature)}>Add edge</button>
 				<button type="button" @click=${() => this.dropTrim(feature.id)}>Remove ${word}</button>
 			</div>
@@ -668,6 +696,16 @@ class CadProperties extends CustomHTMLElement {
 
 	addEdge(feature: Feature) {
 		this.dispatchEvent(new CustomEvent('edgepick', { detail: { kind: feature.type, feature: feature.id }, bubbles: true }));
+	}
+
+	/** Switches one picked edge between a uniform size and two sizes. */
+	chooseEdgeMode(featureId: string, edgeId: string, mode: string) {
+		this.dispatchEvent(new CustomEvent('edgemode', { detail: { feature: featureId, edge: edgeId, mode }, bubbles: true }));
+	}
+
+	/** Swaps the two sizes of a side chamfer, or the two ends of an edge round. */
+	flipEdge(featureId: string, edgeId: string, mode: string, flip: boolean) {
+		this.dispatchEvent(new CustomEvent('edgemode', { detail: { feature: featureId, edge: edgeId, mode, flip }, bubbles: true }));
 	}
 
 	removeEdge(featureId: string, edgeId: string) {

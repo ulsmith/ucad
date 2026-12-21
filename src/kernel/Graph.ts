@@ -135,8 +135,8 @@ function parameterReads(feature: Feature): string[] {
 			...feature.constraints.flatMap((constraint) => ((constraint.type === 'distance' || constraint.type === 'angle') && typeof constraint.value === 'string' ? [constraint.value] : [])),
 		];
 	}
-	if (feature.type === 'chamfer') return [feature.distance, ...(feature.edges || []).map((pick) => pick.amount)];
-	if (feature.type === 'fillet') return [feature.radius, ...(feature.edges || []).map((pick) => pick.amount)];
+	if (feature.type === 'chamfer') return [feature.distance, ...(feature.edges || []).flatMap((pick) => (pick.amount2 ? [pick.amount, pick.amount2] : [pick.amount]))];
+	if (feature.type === 'fillet') return [feature.radius, ...(feature.edges || []).flatMap((pick) => (pick.amount2 ? [pick.amount, pick.amount2] : [pick.amount]))];
 	if (feature.type === 'shell') return [feature.wall];
 	if (feature.type === 'slice') return [feature.start, feature.end, `${feature.id}.axis`, `${feature.id}.px`, `${feature.id}.py`, `${feature.id}.pz`];
 	if (feature.type === 'sheet') return [feature.thickness, ...feature.bends.flatMap((bend) => [bend.at, bend.angle, bend.radius])];

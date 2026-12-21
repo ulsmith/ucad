@@ -229,6 +229,7 @@ export const OpSchema = z.discriminatedUnion('type', [
 	z.object({ type: z.literal('offset'), feature: z.string(), x: z.number(), y: z.number(), z: z.number(), rx: z.number().optional(), ry: z.number().optional(), rz: z.number().optional(), px: z.number().optional(), py: z.number().optional(), pz: z.number().optional() }),
 	z.object({ type: z.literal('edge'), kind: z.enum(['fillet', 'chamfer']), body: z.string(), feature: z.string().optional(), target: z.string().max(120).optional(), at: vectorSchema, along: vectorSchema, amount: z.number().positive().optional() }),
 	z.object({ type: z.literal('unedge'), feature: z.string(), edge: z.string() }),
+	z.object({ type: z.literal('edgemode'), feature: z.string(), edge: z.string(), mode: z.enum(['uniform', 'edge', 'side']), flip: z.boolean().optional() }),
 	z.object({ type: z.literal('shown'), revealed: z.array(z.string().max(120)).max(400), concealed: z.array(z.string().max(120)).max(400), folded: z.array(z.string().max(120)).max(400).optional() }),
 	z.object({ type: z.literal('grids'), body: z.string(), xy: z.boolean(), xz: z.boolean(), yz: z.boolean() }),
 	z.object({ type: z.literal('colour'), body: z.string(), colour: z.string().regex(/^$|^#[0-9a-fA-F]{6}$/) }),
@@ -296,6 +297,9 @@ const EdgePickSchema = z.object({
 	at: vectorSchema,
 	along: vectorSchema,
 	amount: z.string(),
+	mode: z.enum(['uniform', 'edge', 'side']).optional(),
+	amount2: z.string().optional(),
+	flip: z.boolean().optional(),
 });
 
 const FilletSchema = z.object({

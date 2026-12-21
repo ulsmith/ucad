@@ -26,6 +26,7 @@ test('names, feature ops, and update ops describe the edit', () => {
 	expect(featureOp({ command: 'diff' })).toEqual({ type: 'diff', a: '', b: '' });
 	expect(featureOp({ command: 'cube' })).toEqual({ type: 'feature', command: { command: 'cube' } });
 	expect(replyIsFull({ type: 'title', name: 'A' })).toBe(false);
+	expect(replyIsFull({ type: 'edgemode', feature: 'fillet-1', edge: 'e1', mode: 'edge' })).toBe(true);
 	expect(replyIsFull(featureOp({ command: 'cube' }))).toBe(true);
 	expect(replyIsFull({ type: 'tie', kind: 'lock', a: 'cube-1' })).toBe(true);
 	const document = createBlank('part-1', 'Part');

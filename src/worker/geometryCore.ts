@@ -662,15 +662,24 @@ function takeFits() {
 /** Records a round or chamfer that had to be smaller than the number stored on the edge. */
 function noteFits(original, used) {
 	for (const pick of original || []) {
-		if (!pick?.key) continue;
 		const next = (used || []).find((row) => row.id === pick.id);
-		const amount = Number(next?.amount);
-		if (!(amount > 0) || amount + 0.001 >= Number(pick.amount)) continue;
-		const fit = { key: pick.key, amount };
-		const index = pendingFits.findIndex((row) => row.key === pick.key);
-		if (index >= 0) pendingFits[index] = fit;
-		else pendingFits.push(fit);
+		noteFit(pick?.key, pick?.amount, next?.amount);
+		noteFit(pick?.key2, pick?.amount2, next?.amount2);
 	}
+}
+
+/** Records one size that had to come down. */
+function noteFit(key, asked, amount) {
+
+	if (!key) return;
+
+	const next = Number(amount);
+
+	if (!(next > 0) || next + 0.001 >= Number(asked)) return;
+	const fit = { key, amount: next };
+	const index = pendingFits.findIndex((row) => row.key === key);
+	if (index >= 0) pendingFits[index] = fit;
+	else pendingFits.push(fit);
 }
 
 /** Keeps a trim just inside the far side of the face. An exact fit is refused by the modeller. */
@@ -801,14 +810,74 @@ function pickedEdges(solid, picks, label, cap = true) {
 		}
 		point.delete();
 		if (!best) throw new Error(`${label} lost edge ${index + 1}. Pick it again in Properties.`);
-		const amount = cap ? capAmount(pick.amount, edgeRoom(solid, best.edge)) : Number(pick.amount);
-		used.push({ ...pick, amount });
-		for (const edge of circleRun(edges, best.edge)) {
-			if (!chosen.some((item) => item.edge.isSame(edge))) chosen.push({ edge, amount });
+		const room = edgeRoom(solid, best.edge);
+		const amount = cap ? capAmount(pick.amount, room) : Number(pick.amount);
+		const amount2 = pick.amount2 == null ? undefined : (cap ? capAmount(pick.amount2, room) : Number(pick.amount2));
+		const settled = { ...pick, amount, ...(amount2 == null ? {} : { amount2 }) };
+		used.push(settled);
+		const run = circleRun(edges, best.edge);
+		const closed = run.length > 1 || closedEdge(best.edge);
+		const config = trimConfig(solid, best.edge, settled, label, closed);
+		for (const edge of run) {
+			if (!chosen.some((item) => item.edge.isSame(edge))) chosen.push({ edge, config });
 		}
 	});
-	const apply = (edge) => chosen.find((item) => item.edge.isSame(edge))?.amount ?? null;
+	const apply = (edge) => chosen.find((item) => item.edge.isSame(edge))?.config ?? null;
 	return { apply, used };
+}
+
+/** True when the edge meets itself, so a taper would have to match at the join. */
+function closedEdge(edge) {
+	const ends = edgeEnds(edge);
+	return Math.hypot(ends[0][0] - ends[1][0], ends[0][1] - ends[1][1], ends[0][2] - ends[1][2]) < 0.05;
+}
+
+/** The replicad size for one pick: one number, two radii, or two chamfer distances. */
+function trimConfig(solid, edge, pick, label, closed) {
+	const amount = Number(pick.amount);
+	const amount2 = Number(pick.amount2);
+	if (pick.mode === 'edge' && label === 'Round' && amount2 > 0) {
+		if (closed && Math.abs(amount - amount2) > 0.001) throw new Error('Round needs the same radius at both ends of a closed edge');
+		const tangent = edge.tangentAt(0);
+		const span = Math.hypot(tangent.x, tangent.y, tangent.z) || 1;
+		const along = pick.along || [0, 0, 0];
+		const reach = Math.hypot(along[0], along[1], along[2]) || 1;
+		const aligned = (tangent.x * along[0] + tangent.y * along[1] + tangent.z * along[2]) / (span * reach) >= 0;
+		const start = pick.flip ? amount2 : amount;
+		const end = pick.flip ? amount : amount2;
+		return aligned ? [start, end] : [end, start];
+	}
+	if (pick.mode === 'side' && label === 'Chamfer' && amount2 > 0) {
+		const faces = solid.faces.filter((face) => face.edges.some((item) => item.isSame(edge)));
+		faces.sort((left, right) => left.center.x - right.center.x || left.center.y - right.center.y || left.center.z - right.center.z);
+		if (faces.length < 2) throw new Error('Chamfer needs two faces on that edge');
+		const chosen = faces[0];
+		const at = [chosen.center.x, chosen.center.y, chosen.center.z];
+		return {
+			distances: pick.flip ? [amount2, amount] : [amount, amount2],
+			selectedFace: (finder) => finder.when(({ element }) => {
+				const center = element.center;
+				return Math.hypot(center.x - at[0], center.y - at[1], center.z - at[2]) < 0.05;
+			}),
+		};
+	}
+	return amount;
+}
+
+/** The larger of the two sizes on a pick, used when a trim has to shrink. */
+function pickSize(row) {
+	return Math.max(Number(row.amount) || 0, Number(row.amount2) || 0);
+}
+
+/** Scales both sizes of a pick so a taper or a pair of chamfer faces keeps its proportion. */
+function scaledPick(row, size) {
+	const from = pickSize(row);
+	const scale = from > 0 ? size / from : 1;
+	return {
+		...row,
+		amount: Math.round(Number(row.amount) * scale * 1000) / 1000,
+		...(row.amount2 == null ? {} : { amount2: Math.round(Number(row.amount2) * scale * 1000) / 1000 }),
+	};
 }
 
 /** Lowers one edge until the trim builds, leaving the other edges at their own sizes. */
@@ -820,18 +889,18 @@ function relaxTrim(base, step, picks, label) {
 	const original = step.picks || [];
 	let index = -1;
 	for (let item = 0; item < rows.length; item++) {
-		const asked = Number(original[item]?.amount);
-		if (!(rows[item].amount + 0.001 < asked)) continue;
-		if (index < 0 || rows[item].amount > rows[index].amount) index = item;
+		const asked = Math.max(Number(original[item]?.amount) || 0, Number(original[item]?.amount2) || 0);
+		if (!(pickSize(rows[item]) + 0.001 < asked)) continue;
+		if (index < 0 || pickSize(rows[item]) > pickSize(rows[index])) index = item;
 	}
-	if (index < 0) index = rows.reduce((best, row, item) => (row.amount > rows[best].amount ? item : best), 0);
+	if (index < 0) index = rows.reduce((best, row, item) => (pickSize(row) > pickSize(rows[best]) ? item : best), 0);
 	let lo = 0.05;
-	let hi = rows[index].amount;
+	let hi = pickSize(rows[index]);
 	let best = null;
 	for (let count = 0; count < 8; count++) {
 		const mid = Math.round(((lo + hi) / 2) * 1000) / 1000;
 		if (!(mid > lo + 0.001) || !(mid < hi - 0.001)) break;
-		const next = rows.map((row, item) => (item === index ? { ...row, amount: mid } : row));
+		const next = rows.map((row, item) => (item === index ? scaledPick(row, mid) : row));
 		try {
 			const amountOf = pickedEdges(base, next, label, false);
 			const shape = step.op === 'fillet' ? base.fillet(amountOf.apply) : base.chamfer(amountOf.apply);
@@ -857,8 +926,8 @@ function scaleTrim(base, step, picks, label) {
 	let best = null;
 	for (let count = 0; count < 8; count++) {
 		const scale = (lo + hi) / 2;
-		const next = rows.map((row) => ({ ...row, amount: Math.round(row.amount * scale * 1000) / 1000 }));
-		if (next.some((row) => !(row.amount >= 0.05))) {
+		const next = rows.map((row) => scaledPick(row, pickSize(row) * scale));
+		if (next.some((row) => !(row.amount >= 0.05) || (row.amount2 != null && !(row.amount2 >= 0.05)))) {
 			hi = scale;
 			continue;
 		}

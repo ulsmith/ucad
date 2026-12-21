@@ -1,6 +1,6 @@
 import { expect, test } from '@jest/globals';
 import { editSketch } from '@/kernel/Sketch';
-import { applyCommand, createBlank, dropEdge, duplicateFeature, orderFeature, pasteCarried, pickEdge, removePart, shiftFeature } from '@/kernel/Part';
+import { applyCommand, createBlank, dropEdge, duplicateFeature, orderFeature, pasteCarried, pickEdge, removePart, setEdgeMode, shiftFeature } from '@/kernel/Part';
 import { partTree } from '@/kernel/partTree';
 import { RebuildError } from '@/kernel/RebuildError';
 import { identityPlacement } from '@/kernel/placementMath';
@@ -82,6 +82,31 @@ test('two edges that only share a corner can both be rounded', () => {
 	pickEdge(edged, { kind: 'fillet', body: edged.bodies[0].id, feature: fillet, at: [0, 0, 20], along: [0, 1, 0] });
 	const feature = edged.features.find((item) => item.id === fillet);
 	expect(feature && 'edges' in feature && feature.edges).toHaveLength(2);
+});
+
+test('an edge round keeps a second radius, and dropping the edge removes both sizes', () => {
+	const edged = applyCommand(part(), { command: 'cube' });
+	const fillet = pickEdge(edged, { kind: 'fillet', body: edged.bodies[0].id, at: [0, 0, 20], along: [1, 0, 0], amount: 1 });
+	pickEdge(edged, { kind: 'fillet', body: edged.bodies[0].id, feature: fillet, at: [0, 0, 20], along: [0, 1, 0], amount: 1 });
+	setEdgeMode(edged, fillet, 'e1', 'edge');
+	const feature = edged.features.find((item) => item.id === fillet);
+	expect(feature && 'edges' in feature && feature.edges?.[0]).toMatchObject({ mode: 'edge', amount2: `${fillet}.e1.b` });
+	expect(edged.parameters[`${fillet}.e1.b`]).toBe(1);
+	setEdgeMode(edged, fillet, 'e1', 'edge', true);
+	expect(feature && 'edges' in feature && feature.edges?.[0]).toMatchObject({ mode: 'edge', flip: true });
+	setEdgeMode(edged, fillet, 'e1', 'uniform');
+	expect(feature && 'edges' in feature && feature.edges?.[0].flip).toBeUndefined();
+	setEdgeMode(edged, fillet, 'e1', 'edge');
+	expect(() => setEdgeMode(edged, fillet, 'e1', 'side')).toThrow(/Uniform or Edge/);
+	dropEdge(edged, fillet, 'e1');
+	expect(edged.parameters[`${fillet}.e1`]).toBeUndefined();
+	expect(edged.parameters[`${fillet}.e1.b`]).toBeUndefined();
+	const chamfered = applyCommand(part(), { command: 'cube' });
+	const chamfer = pickEdge(chamfered, { kind: 'chamfer', body: chamfered.bodies[0].id, at: [0, 0, 20], along: [1, 0, 0], amount: 1 });
+	expect(() => setEdgeMode(chamfered, chamfer, 'e1', 'edge')).toThrow(/Uniform or Side/);
+	setEdgeMode(chamfered, chamfer, 'e1', 'side', true);
+	const cut = chamfered.features.find((item) => item.id === chamfer);
+	expect(cut && 'edges' in cut && cut.edges?.[0]).toMatchObject({ mode: 'side', flip: true, amount2: `${chamfer}.e1.b` });
 });
 
 test('a round on a nested cut accepts another edge named after the solid it was cut from', () => {

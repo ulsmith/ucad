@@ -149,6 +149,9 @@ export type EdgePick = {
 	at: [number, number, number];
 	along: [number, number, number];
 	amount: string;
+	mode?: 'uniform' | 'edge' | 'side';
+	amount2?: string;
+	flip?: boolean;
 };
 
 export type FilletFeature = {
@@ -338,6 +341,7 @@ export type Op =
 	| { type: 'offset'; feature: string; x: number; y: number; z: number; rx?: number; ry?: number; rz?: number; px?: number; py?: number; pz?: number }
 	| { type: 'edge'; kind: 'fillet' | 'chamfer'; body: string; feature?: string; target?: string; at: [number, number, number]; along: [number, number, number]; amount?: number }
 	| { type: 'unedge'; feature: string; edge: string }
+	| { type: 'edgemode'; feature: string; edge: string; mode: 'uniform' | 'edge' | 'side'; flip?: boolean }
 	| { type: 'shown'; revealed: string[]; concealed: string[]; folded?: string[] }
 	| { type: 'grids'; body: string; xy: boolean; xz: boolean; yz: boolean }
 	| { type: 'colour'; body: string; colour: string }

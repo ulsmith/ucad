@@ -1,6 +1,6 @@
 import { CadDocument, Feature, Op, Placement, PrintSettings } from '@/types/model';
 import { isPlacedSolid } from '@/kernel/Graph';
-import { applyCommand, dropEdge, duplicateFeature, orderFeature, PartCommand, pasteCarried, pickEdge, removePart, shiftFeature } from '@/kernel/Part';
+import { applyCommand, dropEdge, duplicateFeature, orderFeature, PartCommand, pasteCarried, pickEdge, removePart, setEdgeMode, shiftFeature } from '@/kernel/Part';
 import { orderInstances } from '@/kernel/Assembly';
 import { pullFace } from '@/kernel/Plate';
 import { editSketch } from '@/kernel/Sketch';
@@ -198,6 +198,10 @@ function applyStored(document: CadDocument, op: Op): CadDocument {
 	}
 	if (op.type === 'unedge') {
 		dropEdge(document, op.feature, op.edge);
+		return document;
+	}
+	if (op.type === 'edgemode') {
+		setEdgeMode(document, op.feature, op.edge, op.mode, op.flip);
 		return document;
 	}
 	if (op.type === 'shown') {
