@@ -1825,12 +1825,21 @@ async function applyStep(solid, step, tools, catalog) {
 		const temps = [];
 		const kind = step.op === 'diff' ? 'cut' : step.op === 'intersect' ? 'intersect' : 'fuse';
 		try {
-			for (const name of names) {
-				const piece = shapedPiece(tools, name);
-				if (!piece) throw new Error(`Cannot ${step.op} ${name}`);
-				const cut = booleanSolid(kind, next, piece);
-				if (next !== base) temps.push(next);
-				next = cut;
+			if (names.length > 1) {
+				const pieces = names.map((name) => {
+					const piece = shapedPiece(tools, name);
+					if (!piece) throw new Error(`Cannot ${step.op} ${name}`);
+					return piece;
+				});
+				next = booleanSolid(kind, base, pieces);
+			} else {
+				for (const name of names) {
+					const piece = shapedPiece(tools, name);
+					if (!piece) throw new Error(`Cannot ${step.op} ${name}`);
+					const cut = booleanSolid(kind, next, piece);
+					if (next !== base) temps.push(next);
+					next = cut;
+				}
 			}
 		} catch (error) {
 			for (const temp of temps) deleteShape(temp, new Set());
@@ -2118,6 +2127,35 @@ function meshOf(solid, catalog, quality = undefined) {
 	return withTiming('meshMs', () => meshOfTimed(solid, catalog, linear, angular));
 }
 
+/** Reads a meshed face as vertices and triangles. The viewport rebuilds normals itself. */
+function faceTriangles(face, index0, register) {
+	const location = register(new oc.TopLoc_Location_1());
+	const triangulation = register(oc.BRep_Tool.Triangulation(face.wrapped, location, 0));
+	if (!triangulation || triangulation.IsNull()) return null;
+	const transform = register(location.Transformation());
+	const tri = triangulation.get();
+	const vertices = [];
+	for (let index = 1; index <= tri.NbNodes(); index++) {
+		const point = register(register(tri.Node(index)).Transformed(transform));
+		vertices.push(point.X(), point.Y(), point.Z());
+	}
+	const trianglesIndexes = [];
+	const backward = face.orientation === 'backward';
+	for (let index = 1; index <= tri.NbTriangles(); index++) {
+		const triangle = register(tri.Triangle(index));
+		let a = triangle.Value(1);
+		let b = triangle.Value(2);
+		const c = triangle.Value(3);
+		if (backward) {
+			const swap = a;
+			a = b;
+			b = swap;
+		}
+		trianglesIndexes.push(a - 1 + index0, b - 1 + index0, c - 1 + index0);
+	}
+	return { vertices, trianglesIndexes };
+}
+
 function meshOfTimed(solid, catalog, linear, angular) {
 	const [register, cleanup] = localGC();
 	try {
@@ -2126,7 +2164,7 @@ function meshOfTimed(solid, catalog, linear, angular) {
 		const indices = [];
 		const groups = [];
 		for (const face of solid.faces) {
-			const tri = face.triangulation(positions.length / 3);
+			const tri = faceTriangles(face, positions.length / 3, register);
 			if (!tri) continue;
 			const start = indices.length;
 			indices.push(...tri.trianglesIndexes);
@@ -2180,8 +2218,9 @@ function placeSolid(shape, placement) {
 	}
 }
 
-/** Cuts, fuses, or intersects two solids. Operands are set first so the result is built once. */
+/** Cuts, fuses, or intersects a solid with one tool or several. Operands are set first so the result is built once. */
 function booleanSolid(kind, a, b, timed = true) {
+	const extras = Array.isArray(b) ? b : [b];
 	const run = () => {
 		const progress = new oc.Message_ProgressRange_1();
 		const maker = kind === 'cut'
@@ -2193,7 +2232,7 @@ function booleanSolid(kind, a, b, timed = true) {
 		const tools = new oc.TopTools_ListOfShape_1();
 		try {
 			args.Append_1(a.wrapped);
-			tools.Append_1(b.wrapped);
+			for (const extra of extras) tools.Append_1(extra.wrapped);
 			maker.SetArguments(args);
 			maker.SetTools(tools);
 			maker.SetNonDestructive(true);

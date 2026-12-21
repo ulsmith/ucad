@@ -318,6 +318,13 @@ test('the geometry worker threads, trims, and combines solids', async () => {
 		{ op: 'diff', name: 'diff-1', target: 'cube-1', tool: 'thread-4' },
 	]));
 	expect(tapped.bodies[0].indices.length).toBeGreaterThan(0);
+	const tappedMany = await built('part-thread', 'body-cuts', [
+		primitive('cube-1', 'cube'),
+		{ ...primitive('thread-5', 'thread', { ...screw, x: 6, y: 6 }), mode: 'tool' },
+		{ ...primitive('thread-6', 'thread', { ...screw, x: 14, y: 14 }), mode: 'tool' },
+		{ op: 'diff', name: 'diff-2', target: 'cube-1', tool: 'thread-5', tools: ['thread-5', 'thread-6'], inputs: ['cube-1', 'thread-5', 'thread-6'] },
+	]);
+	expect(tappedMany.bodies[0].indices.length).toBeGreaterThan(0);
 
 	const plate = rect(0, 0, 16, 10);
 	const rounded = await built('part-trim', 'body-1', chain([
