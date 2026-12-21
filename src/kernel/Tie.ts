@@ -87,15 +87,40 @@ export function solidLocked(document: CadDocument, id: string): boolean {
 	return (document.constraints || []).some((tie) => tie.type === 'lock' && tie.a === id);
 }
 
-/** Places tied solids after the sketches have solved. The first solid stays. */
-export function solveSolids(document: CadDocument): CadDocument {
+/** Places tied solids after the sketches have solved. Solids named in `drive` stay, and the others follow. */
+export function solveSolids(document: CadDocument, drive: string[] = []): CadDocument {
 	dropTiesFor(document, missingIds(document));
 	const ties = document.constraints || [];
 
 	if (!ties.length) return document;
 
+	if (!drive.length) {
+		for (let pass = 0; pass < 4; pass += 1) {
+			for (const tie of ties) applyOne(document, tie);
+		}
+
+		return document;
+	}
+
+	const held = new Set(drive);
+	for (const tie of ties) {
+		if (tie.type !== 'lock') continue;
+		applyOne(document, tie);
+		held.add(tie.a);
+	}
 	for (let pass = 0; pass < 4; pass += 1) {
-		for (const tie of ties) applyOne(document, tie);
+		for (const tie of ties) {
+			if (tie.type === 'lock') continue;
+			if (!held.has(tie.a) && !held.has(tie.b) && !solidLocked(document, tie.a) && !solidLocked(document, tie.b)) continue;
+			followTie(document, tie, held);
+		}
+	}
+	for (const tie of ties) {
+		if (tie.type === 'lock') continue;
+		if (held.has(tie.a) || held.has(tie.b) || solidLocked(document, tie.a) || solidLocked(document, tie.b)) continue;
+		applyOne(document, tie);
+		held.add(tie.a);
+		held.add(tie.b);
 	}
 
 	return document;
@@ -118,17 +143,75 @@ function applyOne(document: CadDocument, tie: SolidConstraint): void {
 
 	if (solidLocked(document, tie.b)) return;
 
+	moveTied(document, tie, tie.b);
+}
+
+/** Moves whichever solid is free so the edited solid can stay. A lock still wins. */
+function followTie(document: CadDocument, tie: SolidConstraint, held: Set<string>): void {
+	if (tie.type === 'lock') return;
+
+	requireTieSolid(document, tie.a);
+	requireTieSolid(document, tie.b);
+
+	const lockA = solidLocked(document, tie.a);
+	const lockB = solidLocked(document, tie.b);
+
+	if (lockA && lockB) return;
+
+	if (lockA) {
+		moveTied(document, tie, tie.b);
+		held.add(tie.b);
+
+		return;
+	}
+
+	if (lockB) {
+		moveTied(document, tie, tie.a);
+		held.add(tie.a);
+
+		return;
+	}
+
+	const holdA = held.has(tie.a);
+	const holdB = held.has(tie.b);
+
+	if (holdA && holdB) return;
+
+	if (holdB && !holdA) {
+		moveTied(document, tie, tie.a);
+		held.add(tie.a);
+
+		return;
+	}
+
+	if (holdA && !holdB) {
+		moveTied(document, tie, tie.b);
+		held.add(tie.b);
+
+		return;
+	}
+
+	moveTied(document, tie, tie.b);
+	held.add(tie.a);
+	held.add(tie.b);
+}
+
+/** Slides `move` so it sits on the other solid in this tie. */
+function moveTied(document: CadDocument, tie: Exclude<SolidConstraint, { type: 'lock' }>, move: string): void {
 	const first = solidBox(document, tie.a);
 	const second = solidBox(document, tie.b);
+	const other = move === tie.a ? second : first;
+	const current = move === tie.a ? first : second;
 
 	if (tie.type === 'centre' || tie.type === 'concentric') {
-		shiftSolid(document, tie.b, centreOf(first).x - centreOf(second).x, centreOf(first).y - centreOf(second).y, 0);
+		shiftSolid(document, move, centreOf(other).x - centreOf(current).x, centreOf(other).y - centreOf(current).y, 0);
 
 		return;
 	}
 
 	const gap = tie.type === 'offset' ? Number(document.parameters[tie.value]) || 0 : 0;
-	shiftSolid(document, tie.b, ...flushShift(first, second, tie.axis, gap));
+	if (move === tie.b) shiftSolid(document, move, ...flushShift(first, second, tie.axis, gap));
+	else shiftSolid(document, move, ...flushShift(second, first, tie.axis, gap));
 }
 
 /** How far to slide the second box so it sits flush, or at the stored gap. */

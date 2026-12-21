@@ -139,9 +139,9 @@ export function rebuildHits(): string[] {
 	return lastHits.slice();
 }
 
-export async function rebuild(document: CadDocument): Promise<{ document: CadDocument; step: string | null; changed: string[]; note?: string }> {
+export async function rebuild(document: CadDocument, drive: string[] = [], settle = false): Promise<{ document: CadDocument; step: string | null; changed: string[]; note?: string }> {
 	resetGeometryAsked();
-	const solved = prepare(document);
+	const solved = prepare(document, drive, settle);
 	const parameters = solved.parameters;
 	const faces: { id: string; feature: string; role: string }[] = [];
 	const edges: { id: string; feature: string; role: string }[] = [];
@@ -349,7 +349,7 @@ export async function shownBody(document: CadDocument, bodyId: string, hidden: s
 	return { positions: mesh?.positions || [], indices: mesh?.indices || [], groups: mesh?.groups || [], ...(mesh?.parts?.length ? { parts: mesh.parts } : {}) };
 }
 
-function prepare(document: CadDocument): CadDocument {
+function prepare(document: CadDocument, drive: string[] = [], settle = false): CadDocument {
 	const migrated = ensureBodies(document).document;
 	carryGroupPoses(migrated);
 	anchorCorners(migrated);
@@ -365,8 +365,8 @@ function prepare(document: CadDocument): CadDocument {
 	}
 	const prepared = ensureSketch(migrated);
 	const parameters = readParameters(prepared);
-	const solved = solveSketch({ ...prepared, parameters });
-	solveSolids(solved);
+	const solved = solveSketch({ ...prepared, parameters }, drive, settle);
+	solveSolids(solved, drive);
 	layoutRib(solved, parameters);
 	layoutSweep(solved, parameters);
 	layoutLoft(solved, parameters);

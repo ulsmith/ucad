@@ -55,6 +55,9 @@ type Page = HTMLElement & {
 	menu: string;
 	measuring: boolean;
 	sketching: boolean;
+	sketchId: string;
+	constraint: string;
+	selection: { points: string[]; entities: string[] };
 	edgePick: string;
 	tool: string;
 	toolOrder: string[];
@@ -131,8 +134,10 @@ type Page = HTMLElement & {
 	endMode: () => void;
 	finishSketch: () => void;
 	beginSketch: (id: string) => void;
+	startSketch: (plane: string) => void;
 	mirrorSketch: () => void;
 	addConstraint: (type: string) => void;
+	toggleSelect: (hit: { point?: string; entity?: string }) => void;
 	setTool: (tool: string) => void;
 	openGuide: () => void;
 	guideId: string;
@@ -641,12 +646,16 @@ test('an open part takes a sketch, a measure, and the panel menu', async () => {
 test('a saved toolbar keeps a new group in its usual place', async () => {
 	localStorage.setItem('cad-toolbar', JSON.stringify({ order: ['Sketch', 'Solids', 'Modify', 'Tools', 'Compound'], usage: {}, frequent: false }));
 	const page = await guestPage();
-	expect(page.toolOrder).toEqual(['Sketch', 'Constraints', 'Solids', 'Modify', 'Compound', 'Tools']);
+	expect(page.toolOrder).toEqual(['Sketch', 'Solids', 'Constraints', 'Modify', 'Compound', 'Tools']);
 	page.remove();
 	localStorage.setItem('cad-toolbar', JSON.stringify({ order: ['Tools', 'Sketch', 'Solids', 'Modify', 'Compound'], usage: {}, frequent: false, layout: 1 }));
 	const kept = await guestPage();
 	expect(kept.toolOrder[0]).toBe('Tools');
 	kept.remove();
+	localStorage.setItem('cad-toolbar', JSON.stringify({ order: ['Sketch', 'Constraints', 'Solids', 'Modify', 'Compound', 'Tools'], usage: {}, frequent: false, layout: 1 }));
+	const moved = await guestPage();
+	expect(moved.toolOrder).toEqual(['Sketch', 'Solids', 'Constraints', 'Modify', 'Compound', 'Tools']);
+	moved.remove();
 	localStorage.removeItem('cad-toolbar');
 });
 
@@ -829,6 +838,56 @@ test('a reply that drops the last solid constraint clears it on the page', async
 		delete cleared.constraints;
 		page.takeServer(part.id, cleared, true);
 		expect(page.document?.constraints).toBeUndefined();
+	} finally {
+		page.remove();
+	}
+});
+
+test('parallel takes two lines from the view or the object explorer, and End cancels it', async () => {
+	const page = await guestPage();
+	try {
+		const before = page.document?.id || '';
+		page.onAction({ detail: { action: 'new' } });
+		await until(() => {
+			const id = page.document?.id || '';
+			return id && id !== before;
+		});
+		page.startSketch('xy');
+		await until(() => page.sketching);
+		page.onSketch({ detail: { line: { x1: -20, y1: -8, x2: 20, y2: -8 } } });
+		await page.editChain;
+		page.onSketch({ detail: { line: { x1: -16, y1: 10, x2: 18, y2: 14 } } });
+		await page.editChain;
+		const sketch = (page.document?.features || []).find((feature) => feature.type === 'sketch') as SketchFeature;
+		expect(sketch.items?.map((item) => item.id)).toEqual(['line-1', 'line-2']);
+
+		page.setTool('line');
+		page.addConstraint('parallel');
+		expect(page.tool).toBe('select');
+		expect(page.constraint).toBe('parallel');
+		expect(page.status).toMatch(/Parallel needs two lines/);
+		page.endMode();
+		expect(page.sketching).toBe(true);
+		expect(page.constraint).toBe('');
+
+		page.addConstraint('equal');
+		page.toggleSelect({ point: 'line-1-p0' });
+		expect(page.selection.entities).toEqual(['line-1-e0']);
+		page.nudge(new KeyboardEvent('keydown', { key: 'Escape' }));
+		expect(page.sketching).toBe(true);
+		expect(page.constraint).toBe('');
+
+		page.selection = { points: [], entities: [] };
+		page.addConstraint('parallel');
+		page.pickPart(`${sketch.id}:line-1`);
+		expect(page.selection.entities).toEqual(['line-1-e0']);
+		page.pickPart(`${sketch.id}:line-2`);
+		await page.editChain;
+		await until(() => (page.document?.features || []).some((feature) => feature.type === 'sketch' && (feature as SketchFeature).constraints?.some((constraint) => constraint.type === 'parallel')));
+		const held = ((page.document?.features || []).find((feature) => feature.type === 'sketch') as SketchFeature).constraints || [];
+		expect(held.some((constraint) => constraint.type === 'parallel')).toBe(true);
+		expect(page.sketching).toBe(true);
+		expect(page.constraint).toBe('');
 	} finally {
 		page.remove();
 	}

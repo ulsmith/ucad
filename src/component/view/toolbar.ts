@@ -72,6 +72,7 @@ const icons = {
 } as Record<string, ReturnType<typeof svg>>;
 
 type ToolItem = { id: string; label: string; kind: string; tip: string };
+type ToolGroup = { label: string; items: ToolItem[] };
 
 const groups: { label: string; items: ToolItem[] }[] = [
 	{
@@ -87,6 +88,20 @@ const groups: { label: string; items: ToolItem[] }[] = [
 			{ id: 'polygon', label: 'Polygon', kind: 'tool', tip: 'Polygon with 6 sides. Change the sides in Properties' },
 			{ id: 'text', label: 'Text', kind: 'tool', tip: 'Letters on the sketch. Extrude them, then diff that solid to cut them into a shape' },
 			{ id: 'trim', label: 'Trim', kind: 'tool', tip: 'Cut away the piece of a line between two crossings' },
+		],
+	},
+	{
+		label: 'Solids',
+		items: [
+			{ id: 'cube', label: 'Cube', kind: 'command', tip: 'Cube' },
+			{ id: 'cylinder', label: 'Cylinder', kind: 'command', tip: 'Cylinder' },
+			{ id: 'tube', label: 'Tube', kind: 'command', tip: 'Tube' },
+			{ id: 'cone', label: 'Cone', kind: 'command', tip: 'Cone' },
+			{ id: 'sphere', label: 'Sphere', kind: 'command', tip: 'Sphere' },
+			{ id: 'torus', label: 'Torus', kind: 'command', tip: 'Torus' },
+			{ id: 'prism', label: 'Polygon prism', kind: 'command', tip: 'Polygon prism with 6 sides. Change the sides and radius in Properties' },
+			{ id: 'pyramid', label: 'Pyramid', kind: 'command', tip: 'Pyramid with 4 sides. Change the sides, radius, and height in Properties' },
+			{ id: 'thread', label: 'Thread', kind: 'command', tip: 'A screw. Pick a type and a cut depth, then diff it into a shape to cut a thread' },
 		],
 	},
 	{
@@ -109,20 +124,6 @@ const groups: { label: string; items: ToolItem[] }[] = [
 			{ id: 'gap', label: 'Offset', kind: 'solid-constraint', tip: 'Offset. Pick two solids. The first stays' },
 			{ id: 'coaxial', label: 'Concentric', kind: 'solid-constraint', tip: 'Concentric. Pick two round solids. The first stays' },
 			{ id: 'pin', label: 'Lock position', kind: 'solid-constraint', tip: 'Lock position. Pick a solid' },
-		],
-	},
-	{
-		label: 'Solids',
-		items: [
-			{ id: 'cube', label: 'Cube', kind: 'command', tip: 'Cube' },
-			{ id: 'cylinder', label: 'Cylinder', kind: 'command', tip: 'Cylinder' },
-			{ id: 'tube', label: 'Tube', kind: 'command', tip: 'Tube' },
-			{ id: 'cone', label: 'Cone', kind: 'command', tip: 'Cone' },
-			{ id: 'sphere', label: 'Sphere', kind: 'command', tip: 'Sphere' },
-			{ id: 'torus', label: 'Torus', kind: 'command', tip: 'Torus' },
-			{ id: 'prism', label: 'Polygon prism', kind: 'command', tip: 'Polygon prism with 6 sides. Change the sides and radius in Properties' },
-			{ id: 'pyramid', label: 'Pyramid', kind: 'command', tip: 'Pyramid with 4 sides. Change the sides, radius, and height in Properties' },
-			{ id: 'thread', label: 'Thread', kind: 'command', tip: 'A screw. Pick a type and a cut depth, then diff it into a shape to cut a thread' },
 		],
 	},
 	{
@@ -176,18 +177,18 @@ export function toolbarItemIds(): string[] {
 /** Icons kept on the bar before a group folds into its menu. Zero leaves the name and the arrow. */
 const shownFloor = 0;
 
-function fullest(): number {
-	return groups.reduce((max, group) => Math.max(max, group.items.length), shownFloor);
+function fullest(listed: ToolGroup[]): number {
+	return listed.reduce((max, group) => Math.max(max, group.items.length), shownFloor);
 }
 
 /** The same count for every group. A shorter group shows everything it has. */
-function shownCounts(count: number): number[] {
-	return groups.map((group) => Math.min(count, group.items.length));
+function shownCounts(listed: ToolGroup[], count: number): number[] {
+	return listed.map((group) => Math.min(count, group.items.length));
 }
 
-function barWidth(caps: number[]): number {
+function barWidth(listed: ToolGroup[], caps: number[]): number {
 	let total = 32;
-	groups.forEach((group, index) => {
+	listed.forEach((group, index) => {
 		if (index) total += 10;
 		total += 10;
 		if (group.label) total += 16 + group.label.length * 7;
@@ -198,9 +199,9 @@ function barWidth(caps: number[]): number {
 }
 
 /** One more icon on every group that still has one hidden. The last icon replaces that group's menu button. */
-function stepCost(count: number, icon: number, gap: number): number {
+function stepCost(listed: ToolGroup[], count: number, icon: number, gap: number): number {
 	let cost = 0;
-	groups.forEach((group) => {
+	listed.forEach((group) => {
 		if (group.items.length <= count) return;
 		cost += icon + gap;
 		if (count + 1 === group.items.length) cost -= icon + gap;
@@ -208,13 +209,13 @@ function stepCost(count: number, icon: number, gap: number): number {
 	return cost;
 }
 
-function widthAt(from: number, to: number, used: number, icon: number, gap: number): number {
+function widthAt(listed: ToolGroup[], from: number, to: number, used: number, icon: number, gap: number): number {
 	let width = used;
 	if (to >= from) {
-		for (let count = from; count < to; count += 1) width += stepCost(count, icon, gap);
+		for (let count = from; count < to; count += 1) width += stepCost(listed, count, icon, gap);
 		return width;
 	}
-	for (let count = from; count > to; count -= 1) width -= stepCost(count - 1, icon, gap);
+	for (let count = from; count > to; count -= 1) width -= stepCost(listed, count - 1, icon, gap);
 	return width;
 }
 
@@ -228,12 +229,13 @@ class CadToolbar extends CustomHTMLElement {
 		this.assembly = false;
 		this.constraint = '';
 		this.more = '';
-		this.caps = shownCounts(fullest());
-		this.capKey = '';
 		this.order = [];
 		this.usage = {};
 		this.frequent = false;
 		this.guide = '';
+		const listed = this.orderedGroups();
+		this.caps = shownCounts(listed, fullest(listed));
+		this.capKey = '';
 	}
 
 	static get observedProperties() {
@@ -411,32 +413,34 @@ class CadToolbar extends CustomHTMLElement {
 
 		const width = this.clientWidth;
 		if (!width) return;
+		const listed = this.orderedGroups();
+		const room = fullest(listed);
 		if (Math.abs(width - (this.fitWidth || 0)) > 0.5) {
 			this.fitWidth = width;
-			this.fitCeiling = fullest();
+			this.fitCeiling = room;
 		}
 		const rendered = this.sharedCount();
 		const used = this.usedWidth();
 		const step = this.iconStep();
 		let count = rendered;
 		if (used && step) {
-			if (used > width + 0.5) this.fitCeiling = Math.min(this.fitCeiling ?? fullest(), rendered - 1);
-			const ceiling = Math.max(shownFloor, Math.min(fullest(), this.fitCeiling ?? fullest()));
+			if (used > width + 0.5) this.fitCeiling = Math.min(this.fitCeiling ?? room, rendered - 1);
+			const ceiling = Math.max(shownFloor, Math.min(room, this.fitCeiling ?? room));
 			if (used > width + 0.5) {
-				while (count > shownFloor && widthAt(rendered, count, used, step.icon, step.gap) > width + 0.5) count -= 1;
+				while (count > shownFloor && widthAt(listed, rendered, count, used, step.icon, step.gap) > width + 0.5) count -= 1;
 			} else {
-				while (count < ceiling && widthAt(rendered, count + 1, used, step.icon, step.gap) <= width + 0.5) count += 1;
+				while (count < ceiling && widthAt(listed, rendered, count + 1, used, step.icon, step.gap) <= width + 0.5) count += 1;
 			}
 			count = Math.max(shownFloor, Math.min(count, ceiling));
 		} else {
-			count = fullest();
-			let guessed = shownCounts(count);
-			while (count > shownFloor && barWidth(guessed) > width) {
+			count = room;
+			let guessed = shownCounts(listed, count);
+			while (count > shownFloor && barWidth(listed, guessed) > width) {
 				count -= 1;
-				guessed = shownCounts(count);
+				guessed = shownCounts(listed, count);
 			}
 		}
-		const caps = shownCounts(count);
+		const caps = shownCounts(listed, count);
 		const key = caps.join(',');
 		if (key === this.capKey) return;
 		this.capKey = key;
@@ -445,7 +449,8 @@ class CadToolbar extends CustomHTMLElement {
 	}
 
 	sharedCount(): number {
-		const caps: number[] = this.caps || shownCounts(fullest());
+		const listed = this.orderedGroups();
+		const caps: number[] = this.caps || shownCounts(listed, fullest(listed));
 		return caps.reduce((max, count) => Math.max(max, count), shownFloor);
 	}
 
@@ -491,10 +496,15 @@ class CadToolbar extends CustomHTMLElement {
 	}
 
 	orderedItems(items: ToolItem[]): ToolItem[] {
-		if (!this.frequent) return items;
-		const pinned = items.filter((item) => item.kind === 'sketch');
+		const ready = items.filter((item) => {
+			if (item.kind === 'tool' || item.kind === 'sketch-constraint') return !!this.sketching;
+			if (item.kind === 'solid-constraint') return !this.sketching;
+			return true;
+		});
+		if (!this.frequent) return ready;
+		const pinned = ready.filter((item) => item.kind === 'sketch');
 		const usage = this.usage || {};
-		const sorted = items
+		const sorted = ready
 			.filter((item) => item.kind !== 'sketch')
 			.map((item, index) => ({ item, index, count: Number(usage[item.id]) || 0 }))
 			.sort((a, b) => b.count - a.count || a.index - b.index)

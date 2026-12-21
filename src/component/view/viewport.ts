@@ -14,7 +14,7 @@ import { axisSnap, describeMeasure, formatMeasure, roundMeasure } from '@/kernel
 import { boundsAt, compose, snapMove, unrotate } from './moveSnap';
 import { advanceSweep, arcCrown, arcPath, centerArc, circleHits, onUniformArc, sagittaOf, segmentCircleHits, uniformCircle } from '@/kernel/arcBend';
 import { curveSamples } from '@/kernel/curve';
-import { draggedSizes, itemEntities, itemOwning, itemPoints, joinedPointIds, layoutSketch, parseItemRef, polygonCorners } from '@/library/sketchItems';
+import { draggedSizes, isCombo, itemEntities, itemOwning, itemPoints, itemRef, joinedPointIds, layoutSketch, parseItemRef, polygonCorners } from '@/library/sketchItems';
 import '../common/context-menu';
 import { selectChoices } from '../common/context-menu';
 import { projectionName } from '@/service/projection';
@@ -144,6 +144,7 @@ class CadViewport extends CustomHTMLElement {
 		this.layer = null;
 		this.sketch = null;
 		this.sketching = false;
+		this.concealed = [];
 		this.tool = 'select';
 		this.selection = { points: [], entities: [] };
 		this.ends = [];
@@ -182,7 +183,7 @@ class CadViewport extends CustomHTMLElement {
 	}
 
 	static get observedProperties() {
-		return ['mesh', 'layer', 'sketch', 'sketching', 'sheets', 'drafts', 'tool', 'selection', 'ends', 'compassFade', 'revision', 'face', 'faceStart', 'faceTriangle', 'placements', 'bodies', 'features', 'parameters', 'ghosts', 'move', 'placer', 'picked', 'clip', 'measure', 'measuring', 'section', 'sectionAt', 'sectionAxis', 'edgePick', 'edgeFeature', 'edgeMarks', 'grids', 'company', 'documentId', 'assembly'];
+		return ['mesh', 'layer', 'sketch', 'sketching', 'sheets', 'drafts', 'tool', 'selection', 'ends', 'compassFade', 'revision', 'face', 'faceStart', 'faceTriangle', 'placements', 'bodies', 'features', 'parameters', 'ghosts', 'move', 'placer', 'picked', 'clip', 'measure', 'measuring', 'section', 'sectionAt', 'sectionAxis', 'edgePick', 'edgeFeature', 'edgeMarks', 'grids', 'company', 'documentId', 'assembly', 'concealed'];
 	}
 
 	static template(this: CadViewport) {
@@ -1136,6 +1137,7 @@ class CadViewport extends CustomHTMLElement {
 		const positions = [];
 		const selectedPositions = [];
 		for (const entity of sketch.entities) {
+			if (this.shapeHidden(sketch, entity.id)) continue;
 			if (entity.type !== 'circle' || entity.id !== 'preview-guide') continue;
 			const center = at(sketch, entity.center);
 			const ring = [];
@@ -1148,6 +1150,7 @@ class CadViewport extends CustomHTMLElement {
 			this.group.add(new THREE.Line(geometry, new THREE.LineBasicMaterial({ color: sceneColors().guide, transparent: true, opacity: 0.45 })));
 		}
 		for (const entity of sketch.entities) {
+			if (this.shapeHidden(sketch, entity.id)) continue;
 			if (entity.type === 'line' || entity.type === 'arc' || entity.type === 'curve') {
 				const samples = entity.type === 'arc' ? arcSamples(sketch, entity) : entity.type === 'curve' ? curveSamples(curveFit(sketch, entity), 24) : [at(sketch, entity.a), at(sketch, entity.b)];
 				const target = selectedEntities.has(entity.id) || entity.id === hover ? selectedPositions : positions;
@@ -1167,6 +1170,7 @@ class CadViewport extends CustomHTMLElement {
 			this.group.add(new THREE.LineSegments(geometry, new THREE.LineBasicMaterial({ color: sceneColors().accent })));
 		}
 		for (const entity of sketch.entities) {
+			if (this.shapeHidden(sketch, entity.id)) continue;
 			if (entity.type !== 'circle' || entity.id === 'preview-guide') continue;
 			const center = at(sketch, entity.center);
 			const ring = [];
@@ -1180,6 +1184,7 @@ class CadViewport extends CustomHTMLElement {
 			this.group.add(new THREE.Line(geometry, new THREE.LineBasicMaterial({ color: selected ? sceneColors().accent : (active ? sceneColors().sketchActive : sceneColors().sketch) })));
 		}
 		for (const point of sketch.points) {
+			if (this.shapeHidden(sketch, point.id)) continue;
 			const handle = active && this.tool === 'curve' && itemOwning(sketch, point.id)?.kind === 'curve';
 			const marked = selectedPoints.has(point.id) || handle;
 			const marker = new THREE.Mesh(
@@ -1641,6 +1646,13 @@ class CadViewport extends CustomHTMLElement {
 			const end = this.hitEnd(event, face);
 			const featureId = face?.id ? String(face.id).split('.')[0] : '';
 			const movable = featureId && (this.placements || []).some((item) => item.id === featureId);
+			if (editing && entity && tool === 'select') {
+				this.controls.enabled = false;
+				this.gesture = { kind: 'pick', entity, origin: point, current: point, ids: this.movedBy(entity), moved: false };
+				this.capture(event);
+				event.preventDefault();
+				return;
+			}
 			if (featureId && (!String(face.id).endsWith('.end') || movable)) {
 				this.controls.enabled = false;
 				this.gesture = {
@@ -3894,6 +3906,7 @@ class CadViewport extends CustomHTMLElement {
 		let best = null;
 		let bestDistance = 14;
 		for (const point of sketch.points) {
+			if (this.shapeHidden(sketch, point.id)) continue;
 			const screen = this.project(point.x, point.y);
 			const distance = Math.hypot(screen.x - cursor.x, screen.y - cursor.y);
 			if (distance < bestDistance) {
@@ -3917,6 +3930,7 @@ class CadViewport extends CustomHTMLElement {
 			}
 		};
 		for (const entity of sketch.entities) {
+			if (this.shapeHidden(sketch, entity.id)) continue;
 			if (entity.type === 'line' || entity.type === 'curve') {
 				const samples = entity.type === 'curve' ? curveSamples(curveFit(sketch, entity), 16) : [at(sketch, entity.a), at(sketch, entity.b)];
 				const limit = entity.type === 'curve' ? 16 : 10;
@@ -3935,6 +3949,16 @@ class CadViewport extends CustomHTMLElement {
 			}
 		}
 		return best;
+	}
+
+	/** True when this point or line belongs to a sketch shape the eye has hidden. */
+	shapeHidden(sketch, geometryId: string) {
+		const owner = itemOwning(sketch, geometryId);
+
+		if (!owner) return false;
+		const hidden = (id: string) => (this.concealed || []).includes(itemRef(sketch.id, id));
+		if (hidden(owner.id)) return true;
+		return (sketch.items || []).some((item) => isCombo(item) && hidden(item.id) && (item.target === owner.id || (item.tools || []).includes(owner.id)));
 	}
 }
 

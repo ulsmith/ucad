@@ -27,6 +27,18 @@ test('flush slides the second cube against the first', () => {
 	expect(document.constraints?.[0]).toMatchObject({ type: 'flush', a: 'cube-1', b: 'cube-2', axis: 'x' });
 });
 
+test('moving the second cube keeps that cube and the first follows', () => {
+	const document = cubes();
+	applyTie(document, { kind: 'flush', a: 'cube-1', b: 'cube-2' });
+	solveSolids(document);
+	document.parameters['cube-2.x'] = 10;
+	const moved = document.features.find((item) => item.id === 'cube-2');
+	if (moved && moved.type === 'cube') moved.x = 'cube-2.x';
+	solveSolids(document, ['cube-2']);
+	expect(worldX(document, 'cube-2')).toBe(10);
+	expect(worldX(document, 'cube-1')).toBe(-10);
+});
+
 test('flush uses the body placement of a cube that was dragged', () => {
 	const document = cubes();
 	const body = document.bodies.find((item) => item.features.includes('cube-2'));

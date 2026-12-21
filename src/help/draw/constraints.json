@@ -30,7 +30,7 @@
     {
       "title": "Coincident",
       "figure": "draw.svg",
-      "rule": "Coincident makes two points meet. Ends that snap together while drawing are joined the same way. Detach frees them.",
+      "rule": "Coincident makes two points meet. Ends that snap together while drawing are joined the same way. Detach frees them. The first point stays. The second shape moves and keeps its size.",
       "steps": [
         { "tool": "coincident", "text": "Start a sketch, then Constraints, Coincident. Click the two points." }
       ]
@@ -38,7 +38,7 @@
     {
       "title": "Horizontal",
       "figure": "draw.svg",
-      "rule": "Horizontal keeps a line level.",
+      "rule": "Horizontal keeps a line level. The length stays.",
       "steps": [
         { "tool": "horizontal", "text": "Constraints, Horizontal. Click the line." }
       ]
@@ -46,7 +46,7 @@
     {
       "title": "Vertical",
       "figure": "draw.svg",
-      "rule": "Vertical keeps a line upright.",
+      "rule": "Vertical keeps a line upright. The length stays.",
       "steps": [
         { "tool": "vertical", "text": "Constraints, Vertical. Click the line." }
       ]
@@ -54,7 +54,7 @@
     {
       "title": "Parallel",
       "figure": "draw.svg",
-      "rule": "Parallel keeps two lines running the same way.",
+      "rule": "Parallel keeps two lines running the same way. The first line stays. The second turns to match and keeps its length.",
       "steps": [
         { "tool": "parallel", "text": "Constraints, Parallel. Click the two lines." }
       ]
@@ -62,7 +62,7 @@
     {
       "title": "Perpendicular",
       "figure": "draw.svg",
-      "rule": "Perpendicular keeps two lines at a right angle.",
+      "rule": "Perpendicular keeps two lines at a right angle. The first line stays. The second turns square and keeps its length.",
       "steps": [
         { "tool": "perpendicular", "text": "Constraints, Perpendicular. Click the two lines." }
       ]
@@ -70,7 +70,7 @@
     {
       "title": "Tangent",
       "figure": "draw.svg",
-      "rule": "Tangent makes a line touch a circle, or two circles touch.",
+      "rule": "Tangent makes a line touch a circle, or two circles touch. The first stays. The second moves and keeps its size.",
       "steps": [
         { "tool": "tangent", "text": "Constraints, Tangent. Click the line and the circle, or two circles." }
       ]
@@ -78,7 +78,7 @@
     {
       "title": "Equal",
       "figure": "draw.svg",
-      "rule": "Equal makes two lines the same length, or two circles the same size.",
+      "rule": "Equal makes two lines the same length, or two circles the same size. The first stays. The second changes size to match.",
       "steps": [
         { "tool": "equal", "text": "Constraints, Equal. Click the two lines, or the two circles." }
       ]
@@ -102,7 +102,7 @@
     {
       "title": "Angle",
       "figure": "draw.svg",
-      "rule": "Angle sets the turn between two lines. Change the number in Properties.",
+      "rule": "Angle sets the turn between two lines. Change the number in Properties. The first line stays. The second turns and keeps its length.",
       "steps": [
         { "tool": "angle", "text": "Constraints, Angle. Click the two lines." }
       ]
@@ -110,7 +110,7 @@
     {
       "title": "Concentric",
       "figure": "draw.svg",
-      "rule": "Concentric shares one centre between circles or arcs.",
+      "rule": "Concentric shares one centre between circles or arcs. The first stays. The second moves and keeps its size.",
       "steps": [
         { "tool": "concentric", "text": "Constraints, Concentric. Click the two circles or arcs." }
       ]
@@ -126,7 +126,7 @@
     {
       "title": "Remove a constraint",
       "figure": "draw.svg",
-      "rule": "The object explorer lists each constraint under its sketch. Select one to change a size, or to Detach or Remove it.",
+      "rule": "Select a sketch shape or solid. Properties lists its constraints under Constraints, shut until you open it. The number is how many it holds. Click a name to highlight every shape it holds. Remove takes the constraint off every shape it holds.",
       "steps": [
         { "text": "Finish the sketch if you want. The list stays, and Remove still works." }
       ]

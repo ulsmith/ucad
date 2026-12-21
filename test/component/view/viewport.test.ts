@@ -548,3 +548,57 @@ test('an edge counts as picked only on the body that already rounds it', async (
 	expect(edgeTaken(features, bodies, 'body-2', line)).toBe(false);
 	expect(edgeTaken(features, bodies, 'body-1', [[0, 1, 0], [10, 1, 0]])).toBe(false);
 });
+
+test('while sketching, a click on a line picks the line even over a solid', async () => {
+	window.requestAnimationFrame = () => 1;
+	window.cancelAnimationFrame = () => undefined;
+	HTMLElement.prototype.setPointerCapture = () => undefined;
+	HTMLElement.prototype.releasePointerCapture = () => undefined;
+	HTMLElement.prototype.hasPointerCapture = () => false;
+	HTMLCanvasElement.prototype.getContext = (() => {
+		const context = new Proxy(
+			{},
+			{
+				get(_target, prop) {
+					if (prop === 'createImageData') return (width: number, height: number) => ({ width, height, data: new Uint8ClampedArray(width * height * 4) });
+					if (prop === 'measureText') return () => ({ width: 12 });
+					return () => undefined;
+				},
+				set() {
+					return true;
+				},
+			},
+		);
+		return context;
+	}) as unknown as typeof HTMLCanvasElement.prototype.getContext;
+
+	const view = await shown();
+	view.mesh = quad('cube-1.end');
+	view.bodies = [{ id: 'body-1', features: ['cube-1'], mesh: quad('cube-1.end'), placement }];
+	const sketch = {
+		id: 'sketch-1',
+		plane: 'xy',
+		points: [{ id: 'line-1-p0', x: -20, y: 0 }, { id: 'line-1-p1', x: 20, y: 0 }],
+		entities: [{ id: 'line-1-e0', type: 'line', a: 'line-1-p0', b: 'line-1-p1' }],
+	};
+	view.sketch = sketch;
+	view.sheets = [sketch];
+	view.sketching = true;
+	view.tool = 'select';
+	view.draw();
+	const canvas = view.shadowRoot?.querySelector('canvas.gl') as HTMLCanvasElement;
+	const mid = (view as unknown as { project: (x: number, y: number) => { x: number; y: number } }).project(0, 0);
+	const hits: Record<string, unknown>[] = [];
+	view.addEventListener('sketch', (event) => hits.push((event as CustomEvent).detail));
+	canvas.dispatchEvent(pointer('pointerdown', { button: 0, clientX: mid.x, clientY: mid.y }));
+	canvas.dispatchEvent(pointer('pointerup', { button: 0, clientX: mid.x, clientY: mid.y }));
+	expect(hits.some((detail) => (detail.select as { entity?: string } | undefined)?.entity === 'line-1-e0')).toBe(true);
+	view.sketch = { ...sketch, items: [{ id: 'line-1', kind: 'line' }] };
+	view.concealed = ['sketch-1:line-1'];
+	view.draw();
+	hits.length = 0;
+	canvas.dispatchEvent(pointer('pointerdown', { button: 0, clientX: mid.x, clientY: mid.y }));
+	canvas.dispatchEvent(pointer('pointerup', { button: 0, clientX: mid.x, clientY: mid.y }));
+	expect(hits.some((detail) => (detail.select as { entity?: string } | undefined)?.entity === 'line-1-e0')).toBe(false);
+	view.disconnected();
+});

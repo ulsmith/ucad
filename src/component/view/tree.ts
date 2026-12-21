@@ -2,7 +2,7 @@ import CustomHTMLElement from 'custom-web-component';
 import { html, svg } from 'lit-html';
 import { partTree } from '@/kernel/partTree';
 import { bodyFolder, combineId, hostId, isMovableSolid, parentChain, partHidden, partLocked, shiftChanges } from '@/library/localShape';
-import { closedItem, constraintName, constraintRef, isCombo, itemName, itemRef, nestedItems, parseItemRef } from '@/library/sketchItems';
+import { closedItem, isCombo, itemConstraints, itemName, itemRef, nestedItems, parseItemRef } from '@/library/sketchItems';
 import { Body, Feature, Instance, Joint, SketchItem, SolidConstraint } from '@/types/document';
 import { hideTip, showTip } from '@/library/tip';
 import '../common/context-menu';
@@ -15,7 +15,7 @@ import { ContextItem, selectChoices } from '../common/context-menu';
  */
 type Folder = { id: string; name: string };
 type Menu = { x: number; y: number; kind: string; id: string };
-type Row = { kind: 'folder' | 'body' | 'feature' | 'item' | 'constraint' | 'instance' | 'member' | 'joint'; id: string; name: string; type: string; depth: number; branch?: boolean; auto?: boolean; stale?: boolean; colour?: string };
+type Row = { kind: 'folder' | 'body' | 'feature' | 'item' | 'constraint' | 'instance' | 'member' | 'joint'; id: string; name: string; type: string; depth: number; branch?: boolean; auto?: boolean; stale?: boolean; colour?: string; holds?: number };
 
 class CadTree extends CustomHTMLElement {
 	constructor() {
@@ -26,6 +26,7 @@ class CadTree extends CustomHTMLElement {
 		this.folders = [];
 		this.face = '';
 		this.selected = '';
+		this.heldShow = [];
 		this.clip = '';
 		this.edit = '';
 		this.menu = null;
@@ -52,7 +53,7 @@ class CadTree extends CustomHTMLElement {
 	}
 
 	static get observedProperties() {
-		return ['features', 'bodies', 'instances', 'joints', 'ties', 'sources', 'folders', 'face', 'selected', 'picked', 'clip', 'edit', 'revealed', 'concealed', 'folded', 'muted', 'rollback', 'assembly'];
+		return ['features', 'bodies', 'instances', 'joints', 'ties', 'sources', 'folders', 'face', 'selected', 'picked', 'heldShow', 'clip', 'edit', 'revealed', 'concealed', 'folded', 'muted', 'rollback', 'assembly'];
 	}
 
 	static template(this: CadTree) {
@@ -109,6 +110,17 @@ class CadTree extends CustomHTMLElement {
 				.chip { width: 8px; height: 8px; flex: none; border-radius: 2px; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.28); }
 				.icon svg { width: 16px; height: 16px; }
 				.label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+				.tally {
+					flex: none;
+					min-width: 16px;
+					padding: 0 5px;
+					border-radius: 8px;
+					background: var(--cad-hover);
+					color: var(--cad-muted);
+					font-size: 11px;
+					line-height: 16px;
+					text-align: center;
+				}
 				button.eye {
 					width: 18px;
 					height: 18px;
@@ -121,7 +133,7 @@ class CadTree extends CustomHTMLElement {
 					cursor: pointer;
 				}
 				button.eye.live { color: var(--cad-accent); }
-				span.hold { margin-left: auto; display: grid; }
+				span.hold { margin-left: auto; display: flex; align-items: center; gap: 4px; }
 				button.eye:disabled { cursor: default; pointer-events: none; }
 				button.eye svg { width: 16px; height: 16px; }
 				input.name {
@@ -143,11 +155,14 @@ class CadTree extends CustomHTMLElement {
 						const locked = partLocked(row.id, this.features || [], this.bodies || [], this.revealed || [], this.concealed || []);
 						const inInstance = ((this.instances || []) as Instance[]).some((item) => row.id === item.id || row.id.startsWith(`${item.id}:`));
 						const assemblyHidden = inInstance && (this.concealed || []).some((item) => item === row.id || row.id.startsWith(`${item}:`));
-						const hidden = locked ? false : assemblyHidden || partHidden(row.id, this.features || [], this.bodies || [], this.revealed || [], this.concealed || []);
+						const hidden = locked ? false : assemblyHidden || this.rowHidden(row.id);
 						const marks = new Set<string>(this.picked || []);
 						if (this.selected) marks.add(this.selected);
+						for (const id of this.heldShow || []) marks.add(id);
 						const quiet = mutedIds.has(row.id) ? 'muted' : held.has(row.id) ? 'rolled' : '';
 						const note = mutedIds.has(row.id) ? ' · muted' : held.has(row.id) ? ' · later' : '';
+						const showEye = row.kind !== 'constraint' && row.kind !== 'joint' && !(row.kind === 'member' && row.type !== 'body');
+						const eye = !showEye && !row.holds ? '' : html`<span class="hold" @pointerenter=${(event: PointerEvent) => { if (locked) showTip(event.currentTarget as HTMLElement, 'Shown with the parent'); }} @pointerleave=${() => hideTip()}>${row.holds ? html`<span class="tally" title=${`${row.holds} constraint${row.holds === 1 ? '' : 's'}`} aria-label=${`${row.holds} constraint${row.holds === 1 ? '' : 's'}`}>${row.holds}</span>` : ''}${showEye ? html`<button class=${locked || hidden ? 'eye' : 'eye live'} type="button" ?disabled=${locked} aria-label=${locked ? 'Shown with parent' : hidden ? (row.kind === 'item' ? 'Show shape' : 'Show part') : (row.kind === 'item' ? 'Hide shape' : 'Hide part')} @click=${(event: Event) => this.reveal(row.id, event)}>${eyeGlyph(locked ? 'locked' : hidden ? 'hidden' : 'shown')}</button>` : ''}</span>`;
 						return html`
 						<li
 							class=${[marks.has(row.id) ? 'picked' : '', hidden ? 'hidden' : '', quiet, this.rollback === row.id ? 'stop' : '', this.dragId === row.id ? 'ghost' : '', this.shiftInto === row.id ? 'drop' : ''].filter(Boolean).join(' ')}
@@ -170,7 +185,7 @@ class CadTree extends CustomHTMLElement {
 							${this.editing === row.id ? html`
 								<input class="name" data-name=${row.name} @click=${(event: Event) => event.stopPropagation()} @keydown=${(event: KeyboardEvent) => this.onNameKey(event)} @blur=${(event: FocusEvent) => this.commitName(event)} />
 							` : html`<span class="label">${row.name}${row.stale ? ' · newer' : ''}${note}</span>`}
-							${row.kind === 'item' || row.kind === 'constraint' || row.kind === 'joint' || (row.kind === 'member' && row.type !== 'body') ? '' : html`<span class="hold" @pointerenter=${(event: PointerEvent) => { if (locked) showTip(event.currentTarget as HTMLElement, 'Shown with the parent'); }} @pointerleave=${() => hideTip()}><button class=${locked || hidden ? 'eye' : 'eye live'} type="button" ?disabled=${locked} aria-label=${locked ? 'Shown with parent' : hidden ? 'Show part' : 'Hide part'} @click=${(event: Event) => this.reveal(row.id, event)}>${eyeGlyph(locked ? 'locked' : hidden ? 'hidden' : 'shown')}</button></span>`}
+							${eye}
 						</li>
 					`;
 					})}
@@ -419,6 +434,11 @@ class CadTree extends CustomHTMLElement {
 	}
 
 	rowHidden(id: string) {
+		const item = parseItemRef(id);
+		if (item) {
+			if ((this.concealed || []).includes(id) || (this.concealed || []).includes(item.sketch)) return true;
+			return partHidden(item.sketch, this.features || [], this.bodies || [], this.revealed || [], this.concealed || []);
+		}
 		return partHidden(id, this.features || [], this.bodies || [], this.revealed || [], this.concealed || []);
 	}
 
@@ -532,7 +552,7 @@ class CadTree extends CustomHTMLElement {
 			items.push(...this.exportChoices());
 			return items;
 		}
-		if (menu.kind === 'item') return [...compound, { id: 'delete', label: 'Delete', hint: 'Del' }];
+		if (menu.kind === 'item') return [...compound, hidden(menu.id), { id: 'delete', label: 'Delete', hint: 'Del' }];
 		if (menu.kind === 'constraint') return [{ id: 'delete', label: 'Delete', hint: 'Del' }];
 		if (menu.kind === 'folder') return [{ id: 'rename', label: 'Rename' }, paste, hidden(menu.id), { id: 'delete', label: 'Delete', hint: 'Del' }, ...this.exportChoices()];
 		if (menu.kind === 'body') {
@@ -921,25 +941,21 @@ function designRows(features: Feature[], bodies: Body[], folders: Folder[], coll
 			})
 			: features.filter((item) => parentOf.get(item.id) === feature.id);
 		const items = feature.type === 'sketch' ? feature.items || [] : [];
-		const held = feature.type === 'sketch' ? (feature.constraints || []).filter((constraint) => constraint.id) : [];
 		rows.push({
 			kind: 'feature',
 			id: idOf(feature.id),
 			name: feature.name || feature.id,
 			type: feature.type,
 			depth: level,
-			branch: children.length > 0 || items.length > 0 || held.length > 0,
+			branch: children.length > 0 || items.length > 0,
 			auto: parentOf.has(feature.id),
 		});
-		if (!children.length && !items.length && !held.length) return;
+		if (!children.length && !items.length) return;
 		if (collapsed?.has(idOf(feature.id))) {
 			for (const child of children) hideBranch(child, features, parentOf, placed);
 			return;
 		}
 		if (items.length) emitItems(feature, level + 1);
-		for (const constraint of held) {
-			rows.push({ kind: 'constraint', id: idOf(constraintRef(feature.id, String(constraint.id))), name: constraintName(constraint), type: constraint.type, depth: level + 1, auto: true });
-		}
 		for (const child of children) emit(child, level + 1);
 	};
 	const emitItems = (sketch: Feature, level: number) => {
@@ -950,7 +966,7 @@ function designRows(features: Feature[], bodies: Body[], folders: Folder[], coll
 			const operands = isCombo(item)
 				? [item.target, ...(item.tools || [])].map((part) => items.find((entry) => entry.id === part)).filter((entry): entry is SketchItem => !!entry)
 				: [];
-			rows.push({ kind: 'item', id, name: itemName(item), type: item.kind, depth: itemLevel, branch: operands.length > 0, auto: true });
+			rows.push({ kind: 'item', id, name: itemName(item), type: item.kind, depth: itemLevel, branch: operands.length > 0, auto: true, holds: itemConstraints(sketch, item.id).length || undefined });
 			if (collapsed?.has(id)) return;
 			for (const operand of operands) walk(operand, itemLevel + 1);
 		};
@@ -1027,12 +1043,6 @@ function browserRows(features: Feature[], bodies: Body[], folders: Folder[], col
 		const right = instances.find((item) => item.id === joint.b);
 		rows.push({ kind: 'joint', id: joint.id, name: `${left?.name || joint.a} · ${right?.name || joint.b}`, type: 'joint', depth: 0, auto: false });
 	}
-	for (const tie of ties) {
-		const first = features.find((item) => item.id === tie.a);
-		const second = tie.b ? features.find((item) => item.id === tie.b) : undefined;
-		const name = tie.type === 'lock' ? `Lock position · ${first?.name || tie.a}` : `${constraintName(tie)} · ${first?.name || tie.a} · ${second?.name || tie.b}`;
-		rows.push({ kind: 'constraint', id: tie.id, name, type: tie.type, depth: 0, auto: false });
-	}
 	const emit = (feature: Feature, depth: number) => {
 		if (placed.has(feature.id)) return;
 		placed.add(feature.id);
@@ -1044,25 +1054,23 @@ function browserRows(features: Feature[], bodies: Body[], folders: Folder[], col
 			})
 			: features.filter((item) => parentOf.get(item.id) === feature.id);
 		const items = feature.type === 'sketch' ? feature.items || [] : [];
-		const held = feature.type === 'sketch' ? (feature.constraints || []).filter((constraint) => constraint.id) : [];
+		const heldTies = ties.filter((tie) => tie.a === feature.id || tie.b === feature.id);
 		rows.push({
 			kind: 'feature',
 			id: feature.id,
 			name: feature.name || feature.id,
 			type: feature.type,
 			depth,
-			branch: children.length > 0 || items.length > 0 || held.length > 0,
+			branch: children.length > 0 || items.length > 0,
 			auto: parentOf.has(feature.id),
+			holds: heldTies.length || undefined,
 		});
-		if (!children.length && !items.length && !held.length) return;
+		if (!children.length && !items.length) return;
 		if (collapsed?.has(feature.id)) {
 			for (const child of children) hideBranch(child, features, parentOf, placed);
 			return;
 		}
 		if (items.length) emitItems(feature, depth + 1);
-		for (const constraint of held) {
-			rows.push({ kind: 'constraint', id: constraintRef(feature.id, String(constraint.id)), name: constraintName(constraint), type: constraint.type, depth: depth + 1, auto: true });
-		}
 		for (const child of children) emit(child, depth + 1);
 	};
 	const emitItems = (sketch: Feature, depth: number) => {
@@ -1073,7 +1081,7 @@ function browserRows(features: Feature[], bodies: Body[], folders: Folder[], col
 			const operands = isCombo(item)
 				? [item.target, ...(item.tools || [])].map((part) => items.find((entry) => entry.id === part)).filter((entry): entry is SketchItem => !!entry)
 				: [];
-			rows.push({ kind: 'item', id, name: itemName(item), type: item.kind, depth: level, branch: operands.length > 0, auto: true });
+			rows.push({ kind: 'item', id, name: itemName(item), type: item.kind, depth: level, branch: operands.length > 0, auto: true, holds: itemConstraints(sketch, item.id).length || undefined });
 			if (collapsed?.has(id)) return;
 			for (const operand of operands) walk(operand, level + 1);
 		};

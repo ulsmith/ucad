@@ -636,25 +636,46 @@ test('the tree drags a body and lists an inserted part', async () => {
 	tree.remove();
 });
 
-test('constraints sit under a sketch, and a solid tie sits on the part', async () => {
+test('a sketch shape shows how many constraints it holds, and can be hidden', async () => {
 	const tree = document.createElement('cad-tree') as Tree;
 	document.body.appendChild(tree);
 	await paint();
 	tree.assembly = false;
 	tree.features = [
-		feature('sketch-1', 'sketch', { name: 'Profile', constraints: [{ id: 'c-1', type: 'horizontal', line: 'bottom' }] }),
+		feature('sketch-1', 'sketch', {
+			name: 'Profile',
+			items: [{ id: 'line-1', kind: 'line', name: 'Edge' }, { id: 'line-2', kind: 'line', name: 'Side' }],
+			constraints: [
+				{ id: 'c-1', type: 'horizontal', line: 'line-1-e0' },
+				{ id: 'c-2', type: 'parallel', a: 'line-1-e0', b: 'line-2-e0' },
+			],
+		}),
 		feature('cube-1', 'cube', { name: 'Block' }),
 		feature('cube-2', 'cube', { name: 'Peg' }),
 	];
 	tree.bodies = [];
 	tree.ties = [{ id: 'tie-1', type: 'flush', a: 'cube-1', b: 'cube-2' }];
 	await paint();
-	expect(tree.shadowRoot?.textContent).toMatch(/Horizontal/);
-	expect(tree.shadowRoot?.textContent).toMatch(/Flush/);
-	expect(menu(tree, 'constraint', 'sketch-1#c-1').map((item) => item.id)).toEqual(['delete']);
-	const removed: string[] = [];
-	tree.addEventListener('remove', (event) => removed.push((event as CustomEvent).detail.id));
-	tree.act('delete');
-	expect(removed).toContain('sketch-1#c-1');
+	const ids = [...(tree.shadowRoot?.querySelectorAll('li') || [])].map((row) => (row as HTMLElement).dataset.id);
+	expect(ids).not.toContain('sketch-1#c-1');
+	expect(ids).not.toContain('tie-1');
+	const line = row(tree, 'sketch-1:line-1');
+	expect(line.querySelector('.tally')?.textContent).toBe('2');
+	expect(row(tree, 'sketch-1:line-2').querySelector('.tally')?.textContent).toBe('1');
+	expect(row(tree, 'cube-1').querySelector('.tally')?.textContent).toBe('1');
+	expect(line.querySelector('button.eye')?.getAttribute('aria-label')).toBe('Hide shape');
+	expect(menu(tree, 'item', 'sketch-1:line-1').some((item) => item.id === 'hide')).toBe(true);
+	const revealed: string[] = [];
+	tree.addEventListener('reveal', (event) => revealed.push((event as CustomEvent).detail.id));
+	(line.querySelector('button.eye') as HTMLButtonElement).click();
+	expect(revealed).toContain('sketch-1:line-1');
+	tree.concealed = ['sketch-1:line-1'];
+	await paint();
+	expect(row(tree, 'sketch-1:line-1').classList.contains('hidden')).toBe(true);
+	expect(row(tree, 'sketch-1:line-1').querySelector('button.eye')?.getAttribute('aria-label')).toBe('Show shape');
+	tree.heldShow = ['sketch-1:line-1', 'sketch-1:line-2'];
+	await paint();
+	expect(row(tree, 'sketch-1:line-1').classList.contains('picked')).toBe(true);
+	expect(row(tree, 'sketch-1:line-2').classList.contains('picked')).toBe(true);
 	tree.remove();
 });

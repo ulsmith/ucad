@@ -5,7 +5,7 @@ import { formatMeasure } from '@/kernel/measure';
 import { matchThreadSize, threadSizes } from '@/kernel/threadSizes';
 import { posedSketchFrame, sketchPose } from '@/kernel/sketchPose';
 import { fieldMark, shareFields, SharedField, SharedInput, SharedKind } from './sharedFields';
-import { closedItem, constraintLabel, constraintName, findConstraint, findItem, isCombo, itemAngle, itemFields, itemKey, itemLength, itemName, kindName, nestedItems, ownedBy, readField } from '@/library/sketchItems';
+import { closedItem, constraintHosts, constraintLabel, constraintName, findConstraint, findItem, isCombo, itemAngle, itemConstraints, itemFields, itemKey, itemLength, itemName, itemRef, kindName, nestedItems, ownedBy, readField } from '@/library/sketchItems';
 import { CadDocument, Feature, SketchItem } from '@/types/document';
 import { hideTip, showTip } from '@/library/tip';
 import '../common/field';
@@ -67,11 +67,12 @@ class CadProperties extends CustomHTMLElement {
 		this.playSeconds = 3;
 		this.edgeMarks = [];
 		this.openPose = ['position'];
+		this.openHeld = false;
 		this.locked = '';
 	}
 
 	static get observedProperties() {
-		return ['document', 'selected', 'picked', 'error', 'live', 'openPose', 'people', 'owner', 'playSeconds', 'edgeMarks', 'locked'];
+		return ['document', 'selected', 'picked', 'error', 'live', 'openPose', 'openHeld', 'people', 'owner', 'playSeconds', 'edgeMarks', 'locked'];
 	}
 
 	static template(this: CadProperties) {
@@ -82,7 +83,7 @@ class CadProperties extends CustomHTMLElement {
 		const instance = document?.instances?.find((item) => item.id === this.selected);
 		const joint = document?.joints?.find((item) => item.id === this.selected);
 		const held = findConstraint(document, this.selected);
-		const tied = document?.constraints?.find((item) => item.id === this.selected);
+		const tied = document?.constraints?.find((item) => item.id === this.selected || String(this.selected || '').startsWith(`${item.id}@`));
 		const part = findItem(document, this.selected);
 		const fields = feature ? selectionFields(document, feature) : body ? placementFields(body.id) : instance ? instanceFields(instance.id) : [];
 		const sizes = fields.filter(([, , key]) => !positionField(key));
@@ -98,6 +99,7 @@ class CadProperties extends CustomHTMLElement {
 				h2:first-child { margin-top: 0; }
 				.fold-row { display: flex; align-items: center; gap: 6px; margin: 14px 0 8px; }
 				.fold-row button.fold { flex: none; width: auto; margin: 0; }
+				.fold-row .tally { margin-left: auto; }
 				button.fold {
 					display: flex;
 					align-items: center;
@@ -117,6 +119,31 @@ class CadProperties extends CustomHTMLElement {
 				}
 				button.fold:hover { color: var(--cad-text); }
 				button.fold .twist { width: 14px; flex: none; }
+				.tally {
+					flex: none;
+					min-width: 16px;
+					padding: 0 5px;
+					border-radius: 8px;
+					background: var(--cad-hover);
+					color: var(--cad-muted);
+					font-size: 11px;
+					line-height: 16px;
+					text-align: center;
+					letter-spacing: 0;
+					text-transform: none;
+				}
+				.held-row { display: flex; align-items: center; gap: 6px; margin: 0 0 6px; }
+				.held-row button {
+					background: transparent;
+					color: var(--cad-text);
+					border: 1px solid var(--cad-border);
+					border-radius: 4px;
+					padding: 4px 8px;
+					font: inherit;
+					font-size: 12px;
+					cursor: pointer;
+				}
+				.held-row button.name { flex: 1; min-width: 0; padding: 4px 0; border: 0; text-align: left; }
 				p.error { color: var(--cad-error); }
 				p.note { margin: 0 0 8px; color: var(--cad-muted); font-size: 12px; }
 				p.note cad-help { margin-left: 8px; }
@@ -214,6 +241,7 @@ class CadProperties extends CustomHTMLElement {
 				<h2>${feature ? featureTitle(feature) : body ? 'Body' : instance ? 'Part' : 'Selection'}${feature ? featureHelp(feature) : ''}</h2>
 				${feature ? html`<p class="note">${feature.name || feature.id}</p>` : body ? html`<p class="note">${body.name || body.id}</p>` : instance ? html`<p class="note">${instance.name || instance.id}</p>${heldNote(document, instance.id)}<p class="note">Position, turn, and colour stay in this assembly. Open the part to change its shape.</p>` : html`<p class="note">${grouped(document, this.selected) ? 'That is a group. Pick a part to edit its size.' : 'Select a part to see its size.'}</p>`}
 			`}
+			${feature && feature.type !== 'sketch' ? this.tieFold(document as CadDocument, feature.id) : ''}
 			${feature?.type === 'sketch' && fields.length ? html`<h2>Dimensions</h2>` : ''}
 			${feature?.type === 'thread' ? this.threadChoices(feature) : ''}
 			${feature && (feature.type === 'cylinder' || feature.type === 'sphere' || feature.type === 'cone' || feature.type === 'tube') ? this.ovalChoice(feature) : ''}
@@ -457,6 +485,7 @@ class CadProperties extends CustomHTMLElement {
 
 	propertyChanged(name?: string) {
 		if (name === 'selected' || name === 'document') this.keepEdgeMarks();
+		if (name === 'selected') this.openHeld = false;
 		this.updateTemplate();
 	}
 
@@ -485,9 +514,11 @@ class CadProperties extends CustomHTMLElement {
 				${size ? html`<dt>Size</dt><dd>${size}</dd>` : ''}
 				<dt>Constraints</dt><dd>${constraints.length ? `${constraints.length}${sketch.free === 0 ? ', fully defined' : ''}` : 'None yet. Add them from the Constraints menu.'}</dd>
 			</dl>
-			${constraints.length ? html`<div class="choices">${constraints.map((constraint) => html`
-				<button type="button" @click=${() => this.pickConstraint(sketch.id, String(constraint.id || ''))}>${constraintName(constraint, document.parameters || {})}</button>
-			`)}</div>` : ''}
+			${constraints.map((constraint) => html`
+				<div class="held-row">
+					<button class="name" type="button" @click=${() => this.showHeld(sketch.id, String(constraint.id || ''))}>${constraintName(constraint, document.parameters || {})}</button>
+				</div>
+			`)}
 			<dl class="facts">
 				<dt>Used by</dt><dd>${users.length ? users.map((item) => item.name || item.id).join(', ') : 'Nothing yet'}</dd>
 			</dl>
@@ -523,12 +554,6 @@ class CadProperties extends CustomHTMLElement {
 				<button type="button" @click=${() => this.dropHeld('', tie.id)}>Remove</button>
 			</div>
 		`;
-	}
-
-	/** Selects a sketch constraint from the sketch summary. */
-	pickConstraint(sketchId: string, constraintId: string) {
-		if (!constraintId) return;
-		this.dispatchEvent(new CustomEvent('select', { detail: { id: `${sketchId}#${constraintId}` }, bubbles: true }));
 	}
 
 	/** Asks the workspace to remove the selected constraint. */
@@ -594,7 +619,67 @@ class CadProperties extends CustomHTMLElement {
 				return html`<cad-field .label=${label} .name=${key} .unit=${unit} .hint=${hint || ''} .type=${'number'} .step=${step(unit)} .value=${String(readField(parameters, sketch.id, item.id, field))} @field=${(event: CustomEvent) => this.parameter(event)}></cad-field>`;
 			})}
 			${angle === null ? '' : html`<cad-field .label=${'Angle'} .name=${`turn:${sketch.id}:${item.id}`} .unit=${'°'} .type=${'number'} .step=${'1'} .value=${String(angle)} @field=${(event: CustomEvent) => this.parameter(event)}></cad-field>`}
+			${this.heldFold(itemConstraints(sketch, item.id).map((constraint) => ({
+				id: String(constraint.id),
+				name: constraintName(constraint, parameters),
+				sketch: sketch.id,
+				drop: constraint.type === 'coincident' ? 'Detach' : 'Remove',
+			})))}
 		`;
+	}
+
+	/** Solid constraints on this feature, collapsed until opened. */
+	tieFold(document: CadDocument, featureId: string) {
+		const ties = (document.constraints || []).filter((tie) => tie.a === featureId || tie.b === featureId);
+		return this.heldFold(ties.map((tie) => ({
+			id: tie.id,
+			name: tie.type === 'lock' ? 'Lock position' : constraintLabel(tie.type),
+			sketch: '',
+			drop: 'Remove',
+		})));
+	}
+
+	/** Constraints on the selection. The list stays shut until the title is opened. */
+	heldFold(rows: { id: string; name: string; sketch: string; drop: string }[]) {
+		if (!rows.length) return '';
+		const open = !!this.openHeld;
+		return html`
+			<div class="fold-row">
+				<button class="fold" type="button" aria-expanded=${open ? 'true' : 'false'} aria-label=${open ? 'Collapse Constraints' : 'Expand Constraints'} @click=${() => this.toggleHeld()}>
+					<span class="twist">${open ? '▾' : '▸'}</span>Constraints
+				</button>
+				<cad-help .subject=${'Constraints'} .text=${'Rules that hold this shape or solid. The number is how many it has. Click a name to highlight every shape it holds. Remove takes the constraint off every shape it holds.'}></cad-help>
+				<span class="tally">${rows.length}</span>
+			</div>
+			${open ? rows.map((row) => html`
+				<div class="held-row">
+					<button class="name" type="button" @click=${() => this.showHeld(row.sketch, row.id)}>${row.name}</button>
+					<button type="button" @click=${() => this.dropHeld(row.sketch, row.id)}>${row.drop}</button>
+				</div>
+			`) : ''}
+		`;
+	}
+
+	/** Opens or shuts the constraints list on the selected shape or solid. */
+	toggleHeld() {
+		this.openHeld = !this.openHeld;
+	}
+
+	/** Highlights every shape a constraint holds, without leaving the current properties. */
+	showHeld(sketchId: string, id: string) {
+		const document = this.document as CadDocument | null;
+		if (!document || !id) return;
+		let ids: string[] = [];
+		if (sketchId) {
+			const sketch = document.features?.find((feature) => feature.id === sketchId);
+			const constraint = sketch?.constraints?.find((item) => item.id === id);
+			if (sketch && constraint) ids = constraintHosts(sketch, constraint).map((itemId) => itemRef(sketch.id, itemId));
+		} else {
+			const tie = document.constraints?.find((item) => item.id === id);
+			if (tie) ids = [tie.a, tie.b].filter(Boolean) as string[];
+		}
+		if (!ids.length) return;
+		this.dispatchEvent(new CustomEvent('hold', { detail: { ids }, bubbles: true }));
 	}
 
 	parameter(event: CustomEvent) {
@@ -989,6 +1074,9 @@ function selectionFields(document: CadDocument | null, feature?: Feature): [stri
 		for (const constraint of feature.constraints || []) {
 			if (typeof constraint.value === 'string') push(constraint.value, constraint.type === 'angle' ? 'Angle' : constraint.b ? 'Distance' : 'Diameter', constraint.value, constraint.type === 'angle' ? '°' : 'mm');
 		}
+	}
+	for (const tie of document.constraints || []) {
+		if (tie.type === 'offset' && (tie.a === feature.id || tie.b === feature.id)) push(tie.value, 'Gap', tie.value);
 	}
 	const oval = (feature.type === 'cylinder' || feature.type === 'sphere' || feature.type === 'cone' || feature.type === 'tube') && Number(document.parameters[`${feature.id}.oval`]) > 0;
 	for (const [name, label] of shapeLabels(feature.type)) {

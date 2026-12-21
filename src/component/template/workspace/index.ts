@@ -18,7 +18,7 @@ import { dropDocumentOps, dropOp, enqueueOp, queuedDocumentIds, queuedOps } from
 import { applyPoint, carryPlacement, composePlacements, fastenedIds, hingePlacement, placementMatrix } from '@/kernel/placementMath';
 import { arcPath } from '@/kernel/arcBend';
 import { curveSamples } from '@/kernel/curve';
-import { closedItem, draftShape, findItem, itemAngle, itemFields, itemName, itemOwning, itemRef, layoutSketch, parseConstraintRef, parseItemRef } from '@/library/sketchItems';
+import { closedItem, draftShape, findItem, itemAngle, itemEntities, itemFields, itemName, itemOwning, itemPoints, itemRef, layoutSketch, parseConstraintRef, parseItemRef } from '@/library/sketchItems';
 import { applyProjection, projectionName } from '@/service/projection';
 import { applyTheme, themeName } from '@/library/theme';
 import { hideTip, showTip } from '@/library/tip';
@@ -209,6 +209,7 @@ class CadWorkspace extends CustomHTMLElement {
 		this.log = [];
 		this.selected = '';
 		this.picked = [];
+		this.heldShow = [];
 		this.activeBody = '';
 		this.clip = '';
 		this.clips = [];
@@ -280,7 +281,7 @@ class CadWorkspace extends CustomHTMLElement {
 	}
 
 	static get observedProperties() {
-		return ['document', 'documents', 'tabs', 'user', 'consent', 'error', 'status', 'tool', 'selection', 'face', 'faceStart', 'faceTriangle', 'revision', 'menu', 'selected', 'picked', 'clip', 'editId', 'moveId', 'placer', 'revealed', 'concealed', 'folded', 'ghosts', 'shownParts', 'partials', 'sketchId', 'sketching', 'drafts', 'measuring', 'measurePoints', 'measureText', 'sectionAt', 'sectionMin', 'sectionMax', 'sectionAxis', 'recent', 'chooser', 'fileAsk', 'panelSheet', 'inserting', 'naming', 'library', 'shelf', 'libraryPick', 'libraryFolder', 'libraryParent', 'libraryOpen', 'libraryMenu', 'libraryDraft', 'libraryMode', 'filePlace', 'fileIntent', 'computerFiles', 'computerFolders', 'computerRoot', 'computerKind', 'computerAccess', 'pickingFolder', 'driveFiles', 'driveFolders', 'driveRoot', 'driveAccess', 'pickingDrive', 'planeAsk', 'closeAsk', 'live', 'constraint', 'leftPanels', 'rightPanels', 'hiddenPanels', 'leftWidth', 'rightWidth', 'panelHeights', 'toolOrder', 'toolUsage', 'toolFrequent', 'commsOpen', 'log', 'edgePick', 'edgeFeature', 'edgeMarks', 'light', 'parallel', 'drawing', 'people', 'partOwner', 'company', 'signing', 'offline', 'conflict', 'guideId', 'guidePage', 'guideStep', 'tour', 'working', 'workingLabel', 'narrow', 'drawer', 'compoundPick', 'compoundAnchor', 'welcome', 'welcomeStay'];
+		return ['document', 'documents', 'tabs', 'user', 'consent', 'error', 'status', 'tool', 'selection', 'face', 'faceStart', 'faceTriangle', 'revision', 'menu', 'selected', 'picked', 'heldShow', 'clip', 'editId', 'moveId', 'placer', 'revealed', 'concealed', 'folded', 'ghosts', 'shownParts', 'partials', 'sketchId', 'sketching', 'drafts', 'measuring', 'measurePoints', 'measureText', 'sectionAt', 'sectionMin', 'sectionMax', 'sectionAxis', 'recent', 'chooser', 'fileAsk', 'panelSheet', 'inserting', 'naming', 'library', 'shelf', 'libraryPick', 'libraryFolder', 'libraryParent', 'libraryOpen', 'libraryMenu', 'libraryDraft', 'libraryMode', 'filePlace', 'fileIntent', 'computerFiles', 'computerFolders', 'computerRoot', 'computerKind', 'computerAccess', 'pickingFolder', 'driveFiles', 'driveFolders', 'driveRoot', 'driveAccess', 'pickingDrive', 'planeAsk', 'closeAsk', 'live', 'constraint', 'leftPanels', 'rightPanels', 'hiddenPanels', 'leftWidth', 'rightWidth', 'panelHeights', 'toolOrder', 'toolUsage', 'toolFrequent', 'commsOpen', 'log', 'edgePick', 'edgeFeature', 'edgeMarks', 'light', 'parallel', 'drawing', 'people', 'partOwner', 'company', 'signing', 'offline', 'conflict', 'guideId', 'guidePage', 'guideStep', 'tour', 'working', 'workingLabel', 'narrow', 'drawer', 'compoundPick', 'compoundAnchor', 'welcome', 'welcomeStay'];
 	}
 
 	static template(this: CadWorkspace) {
@@ -511,7 +512,8 @@ class CadWorkspace extends CustomHTMLElement {
 				.placer=${this.placer}
 				.clip=${this.clip || ''}
 				.assembly=${this.isAssembly()}
-				.picked=${this.picked || []}
+				.picked=${[...new Set([...(this.picked || []), ...(this.heldShow || [])])]}
+				.concealed=${this.concealed || []}
 				.measure=${this.measurePoints || []}
 				.measuring=${this.measuring}
 				.edgePick=${this.edgePick || ''}
@@ -1941,7 +1943,7 @@ class CadWorkspace extends CustomHTMLElement {
 		const revealed = new Set<string>(this.revealed || []);
 		const concealed = new Set<string>(this.concealed || []);
 		const view = { revealed: [...revealed], concealed: [...concealed] };
-		const ids = this.chosenIds(id).filter((each) => document.features.some((feature) => feature.id === each) || bodies.some((body) => body.id === each));
+		const ids = this.chosenIds(id).filter((each) => document.features.some((feature) => feature.id === each) || bodies.some((body) => body.id === each) || !!parseItemRef(each));
 		const targets = ids.length ? ids : [id];
 		const wantHidden = !partHidden(id, document.features, bodies, [...revealed], [...concealed]);
 		let changed = false;
@@ -2035,6 +2037,7 @@ class CadWorkspace extends CustomHTMLElement {
 		}
 	}
 
+	/** Ends the waiting command. A constraint cancels first, then a sketch, then the other modes. */
 	endMode() {
 		if (this.compoundPick) {
 			const anchor = String(this.compoundAnchor || '');
@@ -2045,6 +2048,14 @@ class CadWorkspace extends CustomHTMLElement {
 				this.selected = anchor;
 			}
 			this.status = this.kernelNote();
+
+			return;
+		}
+		if (this.constraint) {
+			this.constraint = '';
+			this.live = '';
+			this.tool = 'select';
+			this.status = this.sketching ? this.sketchHint() : this.kernelNote();
 
 			return;
 		}
@@ -2436,14 +2447,14 @@ class CadWorkspace extends CustomHTMLElement {
 			${hold(`Hide ${name}`, html`<button type="button" aria-label=${`Hide ${name}`} @click=${() => this.togglePanel(id)}>${panelIcons.hide}</button>`)}
 		</div>`;
 		const body = id === 'parts'
-			? html`<cad-tree .assembly=${this.isAssembly(document)} .features=${document?.features || []} .bodies=${document?.bodies || []} .instances=${document?.instances || []} .joints=${document?.joints || []} .ties=${document?.constraints || []} .sources=${this.sourceVersions()} .folders=${document?.folders || []} .face=${this.face} .selected=${this.selected} .picked=${this.picked || []} .clip=${this.clip || ''} .edit=${this.editId || ''} .revealed=${this.revealed || []} .concealed=${this.concealed || []} .folded=${this.folded || []} .muted=${document?.muted || []} .rollback=${document?.rollback || ''} @fold=${(event: CustomEvent) => this.foldPart(String(event.detail.id || ''))} @select=${(event: CustomEvent) => this.onTreeSelect(event.detail)} @sketchstart=${(event: CustomEvent) => this.beginSketch(String(event.detail.id || ''))} @compound=${(event: CustomEvent) => this.combine(event.detail.command)} @command=${(event: CustomEvent) => this.runCommand(event.detail.command)} @rename=${(event: CustomEvent) => this.renamePart(event.detail)} @copy=${(event: CustomEvent) => this.copyIds(this.chosenIds(String(event.detail.id || '')))} @paste=${(event: CustomEvent) => this.pastePart(event.detail.folder || '', event.detail.into || '')} @newbody=${() => this.newBody()} @insert=${() => this.beginInsert()} @newpart=${() => { void this.addAssemblyPart(); }} @exportstl=${(event: CustomEvent) => { void this.exportClicked(String(event.detail.kind || 'stl'), String(event.detail.scope || ''), String(event.detail.id || '')); }} @update=${(event: CustomEvent) => { void this.updateInstance(String(event.detail.id || '')); }} @fasten=${(event: CustomEvent) => this.fastenParts(String(event.detail.a || ''), String(event.detail.b || ''))} @unfasten=${(event: CustomEvent) => this.unfasten(String(event.detail.id || ''))} @open=${(event: CustomEvent) => this.openTab(String(event.detail.id || ''))} @file=${(event: CustomEvent) => this.filePart(event.detail)} @reveal=${(event: CustomEvent) => this.toggleReveal(event.detail.id)} @preview=${(event: CustomEvent) => this.previewPart(String(event.detail.id || ''))} @drag=${(event: CustomEvent) => this.beginMove(event.detail.id)} @remove=${(event: CustomEvent) => this.removeAsked(event.detail)} @order=${(event: CustomEvent) => { void this.orderPart(event.detail); }} @mute=${(event: CustomEvent) => { void this.mutePart(String(event.detail.id || '')); }} @rollback=${(event: CustomEvent) => { void this.rollPart(String(event.detail.id || '')); }} @shift=${(event: CustomEvent) => { void this.sendArrange({ type: 'shift', feature: event.detail.feature, into: event.detail.into }); }}></cad-tree>`
+			? html`<cad-tree .assembly=${this.isAssembly(document)} .features=${document?.features || []} .bodies=${document?.bodies || []} .instances=${document?.instances || []} .joints=${document?.joints || []} .ties=${document?.constraints || []} .sources=${this.sourceVersions()} .folders=${document?.folders || []} .face=${this.face} .selected=${this.selected} .picked=${this.picked || []} .heldShow=${this.heldShow || []} .clip=${this.clip || ''} .edit=${this.editId || ''} .revealed=${this.revealed || []} .concealed=${this.concealed || []} .folded=${this.folded || []} .muted=${document?.muted || []} .rollback=${document?.rollback || ''} @fold=${(event: CustomEvent) => this.foldPart(String(event.detail.id || ''))} @select=${(event: CustomEvent) => this.onTreeSelect(event.detail)} @sketchstart=${(event: CustomEvent) => this.beginSketch(String(event.detail.id || ''))} @compound=${(event: CustomEvent) => this.combine(event.detail.command)} @command=${(event: CustomEvent) => this.runCommand(event.detail.command)} @rename=${(event: CustomEvent) => this.renamePart(event.detail)} @copy=${(event: CustomEvent) => this.copyIds(this.chosenIds(String(event.detail.id || '')))} @paste=${(event: CustomEvent) => this.pastePart(event.detail.folder || '', event.detail.into || '')} @newbody=${() => this.newBody()} @insert=${() => this.beginInsert()} @newpart=${() => { void this.addAssemblyPart(); }} @exportstl=${(event: CustomEvent) => { void this.exportClicked(String(event.detail.kind || 'stl'), String(event.detail.scope || ''), String(event.detail.id || '')); }} @update=${(event: CustomEvent) => { void this.updateInstance(String(event.detail.id || '')); }} @fasten=${(event: CustomEvent) => this.fastenParts(String(event.detail.a || ''), String(event.detail.b || ''))} @unfasten=${(event: CustomEvent) => this.unfasten(String(event.detail.id || ''))} @open=${(event: CustomEvent) => this.openTab(String(event.detail.id || ''))} @file=${(event: CustomEvent) => this.filePart(event.detail)} @reveal=${(event: CustomEvent) => this.toggleReveal(event.detail.id)} @preview=${(event: CustomEvent) => this.previewPart(String(event.detail.id || ''))} @drag=${(event: CustomEvent) => this.beginMove(event.detail.id)} @remove=${(event: CustomEvent) => this.removeAsked(event.detail)} @order=${(event: CustomEvent) => { void this.orderPart(event.detail); }} @mute=${(event: CustomEvent) => { void this.mutePart(String(event.detail.id || '')); }} @rollback=${(event: CustomEvent) => { void this.rollPart(String(event.detail.id || '')); }} @shift=${(event: CustomEvent) => { void this.sendArrange({ type: 'shift', feature: event.detail.feature, into: event.detail.into }); }}></cad-tree>`
 			: id === 'orientation'
 				? html`<cad-orientation .turning=${this.canTurn()} @compass=${(event: CustomEvent) => this.pickCompass(event.detail)} @turn=${(event: CustomEvent) => this.turnFromPanel(event.detail)} @nudge=${(event: CustomEvent) => this.nudgeFromPanel(event.detail)} @center=${() => this.centerFromPanel()}></cad-orientation>`
 				: id === 'section'
 					? html`<cad-section .at=${this.sectionAt} .min=${this.sectionMin} .max=${this.sectionMax} .axis=${this.sectionAxis || 'z'} @section=${(event: CustomEvent) => this.setSection(event.detail)}></cad-section>`
 					: id === 'help'
 						? html`<cad-guides .guideId=${this.guideId || ''} .page=${this.guidePage || 0} .step=${this.guideStep || 0} .tour=${this.tour || 'stopped'} @open=${(event: CustomEvent) => this.showGuide(String(event.detail.id || ''), Number(event.detail.page) || 0)} @back=${() => this.closeGuide()} @tour=${(event: CustomEvent) => this.setGuideTour(String(event.detail.tour || ''))} @turn=${(event: CustomEvent) => this.turnGuide(Number(event.detail.delta) || 0)} @part=${() => { void this.openGuidePart(); }}></cad-guides>`
-						: html`<cad-properties .document=${this.inspector().document} .selected=${this.inspector().selected} .picked=${this.inspector().picked} .locked=${this.partInspectLocked()} .live=${this.live || ''} .people=${this.people || []} .owner=${!!this.partOwner} @select=${(event: CustomEvent) => this.onTreeSelect(event.detail)} @drop=${(event: CustomEvent) => this.dropConstraint(event.detail)} @parameter=${(event: CustomEvent) => this.changeParameter(event.detail.name, event.detail.value)} @shared=${(event: CustomEvent) => this.applyShared(event.detail.names, String(event.detail.value ?? ''), String(event.detail.label || ''), Number(event.detail.count) || 0)} @parameters=${(event: CustomEvent) => this.changeParameters(event.detail.names, event.detail.value, event.detail.label)} @grids=${(event: CustomEvent) => this.setBodyGrids(String(event.detail.id || ''), String(event.detail.plane || ''), !!event.detail.on)} @colour=${(event: CustomEvent) => this.setBodyColour(String(event.detail.id || ''), String(event.detail.colour || ''), String(event.detail.name || ''))} @edgepick=${(event: CustomEvent) => this.beginEdge(event.detail.kind, event.detail.feature || '')} @unedge=${(event: CustomEvent) => { void this.sendEdge({ type: 'unedge', feature: event.detail.feature, edge: event.detail.edge }); }} @edgemode=${(event: CustomEvent) => { void this.sendEdge({ type: 'edgemode', feature: event.detail.feature, edge: event.detail.edge, mode: event.detail.mode, ...(event.detail.flip === undefined ? {} : { flip: !!event.detail.flip }) }); }} @remove=${(event: CustomEvent) => this.removeAsked(event.detail)} @configurations=${(event: CustomEvent) => { void this.applyConfigurations(event.detail); }} @share=${(event: CustomEvent) => { void this.sharePart(String(event.detail.email || ''), !!event.detail.remove); }} @hinge=${(event: CustomEvent) => this.onHinge(event.detail)} @edgemarks=${(event: CustomEvent) => { this.edgeMarks = event.detail.ids || []; }}></cad-properties>`;
+						: html`<cad-properties .document=${this.inspector().document} .selected=${this.inspector().selected} .picked=${this.inspector().picked} .locked=${this.partInspectLocked()} .live=${this.live || ''} .people=${this.people || []} .owner=${!!this.partOwner} @select=${(event: CustomEvent) => this.onTreeSelect(event.detail)} @hold=${(event: CustomEvent) => this.showHeld(event.detail)} @drop=${(event: CustomEvent) => this.dropConstraint(event.detail)} @parameter=${(event: CustomEvent) => this.changeParameter(event.detail.name, event.detail.value)} @shared=${(event: CustomEvent) => this.applyShared(event.detail.names, String(event.detail.value ?? ''), String(event.detail.label || ''), Number(event.detail.count) || 0)} @parameters=${(event: CustomEvent) => this.changeParameters(event.detail.names, event.detail.value, event.detail.label)} @grids=${(event: CustomEvent) => this.setBodyGrids(String(event.detail.id || ''), String(event.detail.plane || ''), !!event.detail.on)} @colour=${(event: CustomEvent) => this.setBodyColour(String(event.detail.id || ''), String(event.detail.colour || ''), String(event.detail.name || ''))} @edgepick=${(event: CustomEvent) => this.beginEdge(event.detail.kind, event.detail.feature || '')} @unedge=${(event: CustomEvent) => { void this.sendEdge({ type: 'unedge', feature: event.detail.feature, edge: event.detail.edge }); }} @edgemode=${(event: CustomEvent) => { void this.sendEdge({ type: 'edgemode', feature: event.detail.feature, edge: event.detail.edge, mode: event.detail.mode, ...(event.detail.flip === undefined ? {} : { flip: !!event.detail.flip }) }); }} @remove=${(event: CustomEvent) => this.removeAsked(event.detail)} @configurations=${(event: CustomEvent) => { void this.applyConfigurations(event.detail); }} @share=${(event: CustomEvent) => { void this.sharePart(String(event.detail.email || ''), !!event.detail.remove); }} @hinge=${(event: CustomEvent) => this.onHinge(event.detail)} @edgemarks=${(event: CustomEvent) => { this.edgeMarks = event.detail.ids || []; }}></cad-properties>`;
 		const height = shownPanelHeight(id, visible, this.panelHeights || {});
 		return html`<section class=${height ? 'panel set' : 'panel'} data-panel=${id} style=${height ? `--panel-height:${height}px` : ''}>${bar}${body}</section>`;
 	}
@@ -3588,6 +3599,12 @@ class CadWorkspace extends CustomHTMLElement {
 		}
 		if (detail.ids?.length) {
 			const ids = detail.ids.map((item) => this.resolvePickId(item));
+			if (this.waitingSketchConstraint()) {
+				for (const id of ids) this.holdConstraintPick(id);
+				this.addConstraint(String(this.constraint));
+
+				return;
+			}
 			if (this.compoundPick) {
 				const anchor = String(this.compoundAnchor || '');
 				const rest = ids.filter((id) => id !== anchor);
@@ -3601,6 +3618,7 @@ class CadWorkspace extends CustomHTMLElement {
 			const held = parseConstraintRef(this.selected);
 			if (held) this.sketchId = held.sketch;
 			if (this.compoundPick) this.noteCompound();
+			this.heldShow = [];
 
 			return;
 		}
@@ -3612,6 +3630,7 @@ class CadWorkspace extends CustomHTMLElement {
 		this.compoundAnchor = '';
 		this.picked = [];
 		this.selected = '';
+		this.heldShow = [];
 		this.face = '';
 		this.faceStart = null;
 		this.faceTriangle = null;
@@ -3623,10 +3642,17 @@ class CadWorkspace extends CustomHTMLElement {
 
 		if (!id) return;
 
+		this.heldShow = [];
 		id = this.resolvePickId(id);
 
 		if (this.waitingTie()) {
 			this.pickTieSolid(id);
+			this.addConstraint(String(this.constraint));
+
+			return;
+		}
+		if (this.waitingSketchConstraint()) {
+			this.holdConstraintPick(id);
 			this.addConstraint(String(this.constraint));
 
 			return;
@@ -4252,6 +4278,7 @@ class CadWorkspace extends CustomHTMLElement {
 		if (tool !== 'select') {
 			this.compoundPick = '';
 			this.compoundAnchor = '';
+			this.constraint = '';
 			this.stopMove();
 		}
 		this.tool = tool;
@@ -4421,7 +4448,13 @@ class CadWorkspace extends CustomHTMLElement {
 		else if (detail.status) this.status = detail.status;
 	}
 
+	/** Adds or removes a sketch pick, then finishes a waiting constraint when the picks are enough. */
 	toggleSelect(hit: { point?: string; entity?: string }) {
+		const sketch = this.sketchFeature();
+		if (hit.point && !hit.entity && sketch && this.constraintUsesEntity(String(this.constraint || ''))) {
+			const entity = this.constraintEntityAt(sketch, hit.point);
+			if (entity) hit = { entity };
+		}
 		const selection = {
 			points: [...(this.selection?.points || [])],
 			entities: [...(this.selection?.entities || [])],
@@ -4441,7 +4474,6 @@ class CadWorkspace extends CustomHTMLElement {
 			else selection.entities.shift();
 		}
 		this.selection = selection;
-		const sketch = this.sketchFeature();
 		const owner = itemOwning(sketch, String(hit.entity || hit.point || ''));
 		if (sketch && owner) {
 			const ref = itemRef(sketch.id, owner.id);
@@ -4477,6 +4509,9 @@ class CadWorkspace extends CustomHTMLElement {
 
 		if (!sketch) return;
 		this.constraint = type;
+		this.tool = 'select';
+		this.live = '';
+		this.sketchAnchor = null;
 		const points = this.selection?.points || [];
 		const entities = (this.selection?.entities || []).map((id: string) => sketch.entities?.find((entity) => entity.id === id)).filter(Boolean);
 		const lines = entities.filter((entity) => entity.type === 'line');
@@ -4577,6 +4612,106 @@ class CadWorkspace extends CustomHTMLElement {
 		return type === 'flush' || type === 'centre' || type === 'gap' || type === 'coaxial' || type === 'pin';
 	}
 
+	/** True while a sketch constraint is waiting for its picks. */
+	waitingSketchConstraint() {
+		return !!this.constraint && !!this.sketching && !this.waitingTie();
+	}
+
+	/** True when the waiting constraint wants lines or circles, not points. */
+	constraintUsesEntity(type: string) {
+		return type === 'horizontal' || type === 'vertical' || type === 'equal' || type === 'tangent' || type === 'angle' || type === 'parallel' || type === 'perpendicular' || type === 'concentric' || type === 'diameter';
+	}
+
+	/**
+	 * The one line or circle that owns this point, when the waiting constraint can use it.
+	 * @returns The entity id, or an empty string when the point is shared or unused.
+	 */
+	constraintEntityAt(sketch: Feature, pointId: string) {
+		const type = String(this.constraint || '');
+		const found = (sketch.entities || []).filter((entity) => {
+			if (entity.type === 'line') return entity.a === pointId || entity.b === pointId;
+			if (entity.type === 'circle') return entity.center === pointId;
+			if (entity.type === 'arc') return entity.a === pointId || entity.b === pointId;
+			return false;
+		}).filter((entity) => {
+			if (type === 'diameter') return entity.type === 'circle';
+			if (type === 'concentric') return entity.type === 'circle' || entity.type === 'arc';
+			if (type === 'tangent' || type === 'equal') return entity.type === 'line' || entity.type === 'circle';
+			return entity.type === 'line';
+		});
+
+		return found.length === 1 ? found[0].id : '';
+	}
+
+	/**
+	 * Geometry on this item that the waiting constraint can take.
+	 * @returns The points and entities to add, or null when the view still needs a click.
+	 */
+	constraintItemPicks(sketch: Feature, itemId: string) {
+		const type = String(this.constraint || '');
+		const entities = itemEntities(sketch, itemId).map((id) => sketch.entities?.find((entity) => entity.id === id)).filter((entity): entity is NonNullable<typeof entity> => !!entity);
+		const lines = entities.filter((entity) => entity.type === 'line');
+		const circles = entities.filter((entity) => entity.type === 'circle');
+		const rounds = entities.filter((entity) => entity.type === 'circle' || entity.type === 'arc');
+		if (type === 'horizontal' || type === 'vertical' || type === 'parallel' || type === 'perpendicular' || type === 'angle' || type === 'distance') {
+			return lines.length === 1 ? { points: [] as string[], entities: [lines[0].id] } : null;
+		}
+		if (type === 'equal') {
+			const usable = [...lines, ...circles];
+			return usable.length === 1 ? { points: [] as string[], entities: [usable[0].id] } : null;
+		}
+		if (type === 'diameter') return circles.length === 1 ? { points: [] as string[], entities: [circles[0].id] } : null;
+		if (type === 'concentric') return rounds.length === 1 ? { points: [] as string[], entities: [rounds[0].id] } : null;
+		if (type === 'tangent') {
+			const usable = [...lines, ...circles];
+			return usable.length === 1 ? { points: [] as string[], entities: [usable[0].id] } : null;
+		}
+		if (type === 'lock') {
+			if (lines.length === 1) return { points: [] as string[], entities: [lines[0].id] };
+			if (circles.length === 1) return { points: [] as string[], entities: [circles[0].id] };
+			const points = itemPoints(sketch, itemId);
+			return points.length === 1 ? { points, entities: [] as string[] } : null;
+		}
+
+		return null;
+	}
+
+	/** Adds a sketch item to the waiting constraint, keeping the earlier picks. */
+	holdConstraintPick(id: string) {
+		const sketch = this.sketchFeature();
+		const ref = parseItemRef(id);
+
+		if (!sketch || !ref || ref.sketch !== sketch.id) return;
+
+		const picks = this.constraintItemPicks(sketch, ref.item);
+
+		if (!picks) return;
+
+		const selection = {
+			points: [...(this.selection?.points || [])],
+			entities: [...(this.selection?.entities || [])],
+		};
+		for (const point of picks.points) {
+			const index = selection.points.indexOf(point);
+			if (index >= 0) selection.points.splice(index, 1);
+			else selection.points.push(point);
+		}
+		for (const entity of picks.entities) {
+			const index = selection.entities.indexOf(entity);
+			if (index >= 0) selection.entities.splice(index, 1);
+			else selection.entities.push(entity);
+		}
+		while (selection.points.length + selection.entities.length > 2) {
+			if (selection.points.length) selection.points.shift();
+			else selection.entities.shift();
+		}
+		this.selection = selection;
+		const owners = [...selection.entities, ...selection.points].map((entry) => itemOwning(sketch, entry)?.id).filter(Boolean);
+		this.picked = [...new Set(owners.map((item) => itemRef(sketch.id, String(item))))];
+		this.selected = this.picked[this.picked.length - 1] || itemRef(sketch.id, ref.item);
+		this.sketchId = sketch.id;
+	}
+
 	/** The dropped solid or extrude a pick names, including a body that holds only one. */
 	tieSolidId(id: string) {
 		const document = this.document as CadDocument | null;
@@ -4664,6 +4799,13 @@ class CadWorkspace extends CustomHTMLElement {
 		const kind = type === 'gap' ? 'offset' : type === 'coaxial' ? 'concentric' : type;
 		this.constraint = '';
 		void this.sendArrange({ type: 'tie', kind, a: ids[0], b: ids[1] });
+	}
+
+	/** Highlights the shapes a constraint holds, without changing the properties selection. */
+	showHeld(detail: { ids?: string[] }) {
+		const ids = (detail?.ids || []).map((id) => String(id || '')).filter(Boolean);
+		if (!ids.length) return;
+		this.heldShow = ids;
 	}
 
 	/** Removes a sketch constraint or a solid constraint. */
@@ -5548,6 +5690,14 @@ class CadWorkspace extends CustomHTMLElement {
 			event.preventDefault();
 			this.stopMove();
 			this.status = this.kernelNote();
+			return;
+		}
+		if (this.constraint) {
+			event.preventDefault();
+			this.constraint = '';
+			this.tool = 'select';
+			this.live = '';
+			this.status = this.sketching ? this.sketchHint() : this.kernelNote();
 			return;
 		}
 		if (this.tool && this.tool !== 'select') {
@@ -8029,6 +8179,8 @@ class CadWorkspace extends CustomHTMLElement {
 			...(document.bodies || []).map((body) => body.id),
 			...(document.folders || []).map((folder) => folder.id),
 			...(document.features || []).flatMap((feature) => (feature.items || []).map((item) => itemRef(feature.id, item.id))),
+			...(document.features || []).flatMap((feature) => (feature.constraints || []).flatMap((constraint) => constraint.id ? [`${feature.id}#${constraint.id}`] : [])),
+			...(document.constraints || []).map((tie) => tie.id),
 			...(document.instances || []).flatMap((instance) => {
 				const prefix = `${instance.id}:`;
 				const features = instance.features || [];
@@ -8038,6 +8190,7 @@ class CadWorkspace extends CustomHTMLElement {
 					...(instance.bodies || []).flatMap((body) => [`${prefix}${body.id}`, ...(body.features || []).map((featureId) => `${prefix}${featureId}`)]),
 					...features.map((feature) => `${prefix}${feature.id}`),
 					...features.flatMap((feature) => (feature.items || []).map((item) => `${prefix}${itemRef(feature.id, item.id)}`)),
+					...features.flatMap((feature) => (feature.constraints || []).flatMap((constraint) => constraint.id ? [`${prefix}${feature.id}#${constraint.id}`] : [])),
 				];
 			}),
 			...(document.joints || []).map((joint) => joint.id),
@@ -8933,6 +9086,10 @@ function readToolbar(): ToolbarPrefs {
 		let order = tidyToolOrder(saved.order);
 		if (saved.layout !== 1) {
 			order = settledOrder(order);
+			writeToolbar({ order, usage, frequent });
+		}
+		if (order.join() === 'Sketch,Constraints,Solids,Modify,Compound,Tools') {
+			order = toolbarLabels();
 			writeToolbar({ order, usage, frequent });
 		}
 		return { order, usage, frequent };

@@ -76,6 +76,26 @@ test('the toolbar reports the tool that was pressed', async () => {
 	bar.remove();
 });
 
+test('the toolbar hides sketch tools and the constraints that are not ready', async () => {
+	const bar = await shown('cad-toolbar');
+	const tool = (id: string) => bar.shadowRoot?.querySelector(`[data-tool="${id}"]`);
+	expect(tool('sketch')).toBeTruthy();
+	expect(tool('line')).toBeNull();
+	expect(tool('coincident')).toBeNull();
+	expect(tool('flush')).toBeTruthy();
+	bar.sketching = true;
+	await paint();
+	expect(tool('line')).toBeTruthy();
+	expect(tool('coincident')).toBeTruthy();
+	expect(tool('flush')).toBeNull();
+	bar.sketching = false;
+	await paint();
+	expect(tool('line')).toBeNull();
+	expect(tool('coincident')).toBeNull();
+	expect(tool('flush')).toBeTruthy();
+	bar.remove();
+});
+
 test('the merge icon is a joined outline, unlike diff', async () => {
 	const bar = await shown('cad-toolbar');
 	const merge = bar.shadowRoot?.querySelector('[data-tool="merge"] path')?.getAttribute('d') || '';
@@ -136,7 +156,7 @@ test('a sideways swipe leaves the groups, and a one second hold moves one', asyn
 	window.dispatchEvent(new PointerEvent('pointermove', { clientX: 400, clientY: 20, pointerId: 8, bubbles: true }));
 	expect(groups[3].style.marginLeft).not.toBe('');
 	window.dispatchEvent(new PointerEvent('pointerup', { clientX: 400, clientY: 20, pointerId: 8, bubbles: true }));
-	expect(orders).toEqual([['Constraints', 'Solids', 'Sketch', 'Modify', 'Compound', 'Tools']]);
+	expect(orders).toEqual([['Solids', 'Constraints', 'Sketch', 'Modify', 'Compound', 'Tools']]);
 	expect(bar.shadowRoot?.querySelector('.group.ghost')).toBeNull();
 	bar.remove();
 });

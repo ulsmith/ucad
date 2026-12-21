@@ -1,4 +1,4 @@
-import { Body, CadDocument, Mesh, Op, PlacementInput, PrintSettings, Pull, SketchEdit } from '@/types/model';
+import { Body, CadDocument, Mesh, Op, PlacementInput, PrintSettings, Pull, SketchEdit, SketchFeature } from '@/types/model';
 import { applyOp, arranges, changesGeometry, inverse, placementOf } from '@/kernel/Ops';
 import { createBlank, PartCommand } from '@/kernel/Part';
 import { assemblyBodies, buildInstance, createAssembly, isAssembly, refreshInstance } from '@/kernel/Assembly';
@@ -6,6 +6,7 @@ import { crossBodyDiff, ensureBodies } from '@/kernel/Migrate';
 import { applyPoint, composePlacements, identityPlacement, isIdentityPlacement } from '@/kernel/placementMath';
 import { compoundBodies } from '@/kernel/Geometry';
 import { compoundDocument, createBlend, createBracket, createHook, createPlate, fuseDocument, meshToStl, RebuildError, rebuild, refillAssemblyMeshes, shownBody, sliceMesh, solidPlan } from '@/kernel/Plate';
+import { itemOwning } from '@/kernel/SketchItems';
 
 export class CommitError extends Error {
 	status: number;
@@ -131,7 +132,7 @@ export async function commitDocument(document: CadDocument, ops: Op[], expected:
 	} else {
 		if (isAssembly(stored)) throw new CommitError('An assembly has no features to rebuild', 400);
 		try {
-			const built = await rebuild(stored);
+			const built = await rebuild(stored, driveOf(stored, ops), settleOf(ops));
 			built.document.version = version;
 			built.document.updated = next.updated;
 			clearSlice(built.document);
@@ -173,7 +174,71 @@ export async function replayDocument(document: CadDocument, op: Op, version: num
 		}
 		throw new CommitError('An assembly has no features to rebuild', 400);
 	}
-	return rebuilt(next, version);
+	return rebuilt(next, version, driveOf(next, [op]), settleOf([op]));
+}
+
+/** Item refs and solid ids named by these edits. Rebuild holds those, and constrained partners follow. */
+export function driveOf(document: CadDocument, ops: Op[]): string[] {
+	const ids = new Set<string>();
+	for (const op of ops) {
+		if (op.type === 'set') addSetDrive(document, op.name, ids);
+		if (op.type === 'offset') ids.add(op.feature);
+		if (op.type === 'sketch') addSketchDrive(document, op.edit, ids);
+		if (op.type === 'tie' && op.a && !op.remove) ids.add(op.a);
+	}
+	return [...ids];
+}
+
+/** A size or pose parameter names the item or solid that should drive. */
+function addSetDrive(document: CadDocument, name: string, ids: Set<string>): void {
+	const item = /^([^.]+)\.([^.]+)\.[^.]+$/.exec(name);
+	if (item) {
+		const sketch = document.features.find((feature): feature is SketchFeature => feature.id === item[1] && feature.type === 'sketch');
+		if (sketch?.items?.some((entry) => entry.id === item[2])) {
+			ids.add(`${sketch.id}:${item[2]}`);
+			return;
+		}
+	}
+	const solid = /^([^.]+)\./.exec(name);
+	if (solid && document.features.some((feature) => feature.id === solid[1] && feature.type !== 'sketch')) ids.add(solid[1]);
+}
+
+/** A drag, shift, or turn names the sketch item that should drive. */
+function addSketchDrive(document: CadDocument, edit: SketchEdit, ids: Set<string>): void {
+	const sketch = document.features.find((feature): feature is SketchFeature => feature.type === 'sketch' && (!edit.sketch || feature.id === edit.sketch));
+
+	if (!sketch) return;
+	if (edit.drag) {
+		const owner = itemOwning(sketch, edit.drag.point);
+		if (owner) ids.add(`${sketch.id}:${owner.id}`);
+	}
+	if (edit.shift) {
+		for (const point of edit.shift.points) {
+			const owner = itemOwning(sketch, point.id);
+			if (owner) ids.add(`${sketch.id}:${owner.id}`);
+		}
+	}
+	if (edit.turn) ids.add(`${sketch.id}:${edit.turn.item}`);
+	if (edit.constraint) addConstraintDrive(sketch, edit.constraint, ids);
+}
+
+/** The first pick of a new constraint is the driver. */
+function addConstraintDrive(sketch: SketchFeature, constraint: NonNullable<SketchEdit['constraint']>, ids: Set<string>): void {
+	const first = 'line' in constraint && constraint.line
+		? constraint.line
+		: 'point' in constraint && constraint.point
+			? constraint.point
+			: 'a' in constraint
+				? constraint.a
+				: '';
+	const owner = first ? itemOwning(sketch, first) : undefined;
+
+	if (owner) ids.add(`${sketch.id}:${owner.id}`);
+}
+
+/** True when a new constraint should settle, keeping sizes the constraint does not own. */
+function settleOf(ops: Op[]): boolean {
+	return ops.some((op) => (op.type === 'sketch' && !!op.edit.constraint) || (op.type === 'tie' && !op.remove));
 }
 
 export function updateOps(document: CadDocument, parameters: Record<string, number>, sketch?: SketchEdit, pull?: Pull, print?: Partial<PrintSettings>, placement?: PlacementInput): Op[] {
@@ -275,9 +340,9 @@ async function assemblyStep(document: CadDocument, read: (id: string) => Promise
 	return built.step;
 }
 
-async function rebuilt(document: CadDocument, version: number): Promise<CadDocument> {
+async function rebuilt(document: CadDocument, version: number, drive: string[] = [], settle = false): Promise<CadDocument> {
 	try {
-		const built = await rebuild(document);
+		const built = await rebuild(document, drive, settle);
 		built.document.version = version;
 		built.document.updated = new Date().toISOString();
 		clearSlice(built.document);

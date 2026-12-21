@@ -1,5 +1,5 @@
 import { expect, test } from '@jest/globals';
-import { closedItem, constraintLabel, constraintName, constraintRef, draftShape, draggedSizes, findConstraint, findItem, isCombo, itemAngle, itemEntities, itemFields, itemKey, itemLength, itemName, itemOwning, itemPoints, itemRef, joinedPointIds, kindName, layoutSketch, nestedItems, ownedBy, parseConstraintRef, parseItemRef, readField } from '@/library/sketchItems';
+import { closedItem, constraintHosts, constraintLabel, constraintName, constraintRef, draftShape, draggedSizes, findConstraint, findItem, isCombo, itemAngle, itemConstraints, itemEntities, itemFields, itemKey, itemLength, itemName, itemOwning, itemPoints, itemRef, joinedPointIds, kindName, layoutSketch, nestedItems, ownedBy, parseConstraintRef, parseItemRef, readField } from '@/library/sketchItems';
 
 const line = { id: 'line-1', kind: 'line' };
 const arc = { id: 'arc-1', kind: 'arc' };
@@ -81,6 +81,9 @@ test('a reference names the sketch and the item', () => {
 	expect(constraintName({ type: 'distance', value: 8 })).toBe('Diameter 8 mm');
 	expect(constraintName({ type: 'angle', value: 45 })).toBe('Angle 45°');
 	expect(findConstraint({ features: [{ ...sketch(), constraints: [{ id: 'c-1', type: 'horizontal', line: 'line-1-e0' }] }] } as never, 'sketch-1#c-1')?.constraint.id).toBe('c-1');
+	const held = { ...sketch(), constraints: [{ id: 'c-1', type: 'parallel', a: 'line-1-e0', b: 'missing' }] };
+	expect(constraintHosts(held, held.constraints[0])).toEqual(['line-1']);
+	expect(itemConstraints(held, 'line-1').map((constraint) => constraint.id)).toEqual(['c-1']);
 	expect(findConstraint(null, 'sketch-1#c-1')).toBeNull();
 });
 

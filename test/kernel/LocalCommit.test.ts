@@ -1,8 +1,9 @@
 import { expect, test } from '@jest/globals';
 import { setGeometryTransport } from '@/kernel/Geometry';
-import { CommitError, commitDocument, exportStep, exportStl, featureOp, hiddenMesh, importPart, importSolid, insertPart, makePart, partName, replayDocument, replyIsFull, updateInstance, updateOps } from '@/kernel/LocalCommit';
+import { CommitError, commitDocument, driveOf, exportStep, exportStl, featureOp, hiddenMesh, importPart, importSolid, insertPart, makePart, partName, replayDocument, replyIsFull, updateInstance, updateOps } from '@/kernel/LocalCommit';
 import { createAssembly } from '@/kernel/Assembly';
 import { applyCommand, createBlank } from '@/kernel/Part';
+import { editSketch } from '@/kernel/Sketch';
 import { identityPlacement } from '@/kernel/placementMath';
 
 const mesh = { positions: [0, 0, 0, 1, 0, 0, 0, 1, 0], indices: [0, 1, 2], groups: [] };
@@ -39,6 +40,24 @@ test('names, feature ops, and update ops describe the edit', () => {
 		{ type: 'print', print: { layerHeight: 0.3 } },
 	]);
 	expect(() => updateOps(document, {})).toThrow(CommitError);
+});
+
+test('a size or pose edit names the item or solid that should drive', () => {
+	let document = applyCommand(createBlank('part-1', 'Part'), { command: 'sketch' });
+	document = applyCommand(document, { command: 'cube' });
+	const sketch = document.features.find((feature) => feature.type === 'sketch');
+	if (sketch && sketch.type === 'sketch') sketch.items = [{ id: 'line-1', kind: 'line' }];
+	expect(driveOf(document, [{ type: 'set', name: `${sketch?.id}.line-1.x2`, value: 12 }])).toEqual([`${sketch?.id}:line-1`]);
+	expect(driveOf(document, [{ type: 'set', name: 'cube-1.width', value: 30 }])).toEqual(['cube-1']);
+	expect(driveOf(document, [{ type: 'offset', feature: 'cube-1', x: 4, y: 0, z: 0 }])).toEqual(['cube-1']);
+	expect(driveOf(document, [{ type: 'tie', kind: 'flush', a: 'cube-1', b: 'cube-2' }])).toEqual(['cube-1']);
+});
+
+test('a new sketch constraint names the first pick as the driver', () => {
+	let document = applyCommand(createBlank('part-1', 'Part'), { command: 'sketch' });
+	const sketch = document.features.find((feature) => feature.type === 'sketch');
+	document = editSketch(document, { sketch: sketch?.id, line: { x1: 0, y1: 0, x2: 10, y2: 0 } });
+	expect(driveOf(document, [{ type: 'sketch', edit: { sketch: sketch?.id, constraint: { type: 'horizontal', line: 'line-1-e0' } } }])).toEqual([`${sketch?.id}:line-1`]);
 });
 
 test('a title commits and replays without a rebuild', async () => {

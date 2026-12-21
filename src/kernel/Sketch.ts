@@ -19,6 +19,7 @@ import { curveSamples } from '@/kernel/curve';
 
 type LoopPoint = { x: number; y: number; sagitta?: number; bias?: number };
 type Curve = SketchLine | SketchArc | SketchCurve;
+type KeepSize = { lines: { id: string; length: number }[]; circles: { id: string; radius: number }[]; arcs: { id: string; sagitta: number }[] };
 
 export function sketchReady(document: CadDocument): boolean {
 	const sketch = document.features.find((feature) => feature.type === 'sketch');
@@ -159,14 +160,21 @@ function drawItem(document: CadDocument, edit: SketchEdit, sketchId?: string) {
 	}
 }
 
-export function solveSketch(document: CadDocument): CadDocument {
+/**
+ * Solves each sketch. Items named in `drive` keep the sizes just edited, and the rest follow.
+ * `settle` is set when a constraint was just added, so a one-line rule can still turn that line.
+ */
+export function solveSketch(document: CadDocument, drive: string[] = [], settle = false): CadDocument {
+	const heldDrive = new Set(drive);
 	for (const feature of document.features) {
 		if (feature.type !== 'sketch') continue;
 		layoutItems(feature, document.parameters);
-		const held = [...rigidPointIds(feature)].map((id) => feature.points.find((item) => item.id === id)).filter((item): item is SketchPoint => !!item && !item.fixed);
+		const driving = [...heldDrive].some((id) => id.startsWith(`${feature.id}:`));
+		if (driving) followSketch(feature, heldDrive, document.parameters, settle);
+		const held = [...rigidPointIds(feature), ...drivePointIds(feature, heldDrive)].map((id) => feature.points.find((item) => item.id === id)).filter((item): item is SketchPoint => !!item && !item.fixed);
 		for (const item of held) item.fixed = true;
 		try {
-			solveOne(feature, document.parameters);
+			solveOne(feature, document.parameters, heldDrive, driving ? keepSizes(feature, heldDrive) : undefined);
 			feature.free = freedomOf(feature, document.parameters);
 		} finally {
 			for (const item of held) item.fixed = false;
@@ -176,18 +184,430 @@ export function solveSketch(document: CadDocument): CadDocument {
 	return document;
 }
 
-function solveOne(sketch: SketchFeature, parameters: Parameters) {
+/** Points of the items being edited, so those items stay as the driver. */
+function drivePointIds(sketch: SketchFeature, drive: Set<string>): string[] {
+	const ids: string[] = [];
+	for (const point of sketch.points) {
+		const owner = itemOwning(sketch, point.id);
+		if (owner && drive.has(`${sketch.id}:${owner.id}`)) ids.push(point.id);
+	}
+	return ids;
+}
+
+/** Moves slave items so each constraint holds, keeping sizes that constraint does not own. */
+function followSketch(sketch: SketchFeature, drive: Set<string>, parameters: Parameters, settle: boolean): void {
+
+	if (!usesItems(sketch)) return;
+
+	const held = new Set(drive);
+	for (const constraint of sketch.constraints) {
+		if (constraint.type !== 'lock') continue;
+		if (constraint.point) holdGeometry(sketch, constraint.point, held);
+		if (constraint.line) holdGeometry(sketch, constraint.line, held);
+	}
+	for (let pass = 0; pass < 4; pass++) {
+		for (const constraint of sketch.constraints) followOne(sketch, constraint, held, parameters, settle);
+	}
+}
+
+/** Applies one constraint by moving the free side. */
+function followOne(sketch: SketchFeature, constraint: SketchConstraint, held: Set<string>, parameters: Parameters, settle: boolean): void {
+
+	if (constraint.type === 'lock') return;
+
+	if (constraint.type === 'horizontal' || constraint.type === 'vertical') {
+		followHeldLine(sketch, constraint.line, held, settle, () => levelLine(sketch, lineOf(sketch, constraint.line), constraint.type === 'horizontal'));
+
+		return;
+	}
+	if (constraint.type === 'distance' && !constraint.b) {
+		followHeldLine(sketch, constraint.a, held, settle, () => {
+			requireCircle(sketch, constraint.a).radius = measure(constraint.value, parameters) / 2;
+		});
+
+		return;
+	}
+	if (constraint.type === 'coincident') {
+		followPair(sketch, constraint.a, constraint.b, held, (slave, master) => meetPoint(sketch, slave, master));
+
+		return;
+	}
+	if (constraint.type === 'distance' && constraint.b) {
+		followPair(sketch, constraint.a, constraint.b, held, (slave, master) => placeDistance(sketch, slave, master, measure(constraint.value, parameters)));
+
+		return;
+	}
+	if (constraint.type === 'equal') {
+		followPair(sketch, constraint.a, constraint.b, held, (slave, master) => matchSize(sketch, slave, master));
+
+		return;
+	}
+	if (constraint.type === 'parallel' || constraint.type === 'perpendicular') {
+		followPair(sketch, constraint.a, constraint.b, held, (slave, master) => aimLine(sketch, lineOf(sketch, slave), lineOf(sketch, master), constraint.type === 'perpendicular'));
+
+		return;
+	}
+	if (constraint.type === 'angle') {
+		followPair(sketch, constraint.a, constraint.b, held, (slave, master) => {
+			const turn = (measure(constraint.value, parameters) * Math.PI) / 180;
+			const masterLine = lineOf(sketch, master);
+			const slaveLine = lineOf(sketch, slave);
+			const angle = slave === constraint.b ? angleOf(sketch, masterLine) + turn : angleOf(sketch, masterLine) - turn;
+			aimAlong(sketch, slaveLine, Math.cos(angle), Math.sin(angle));
+		});
+
+		return;
+	}
+	if (constraint.type === 'concentric') {
+		followPair(sketch, constraint.a, constraint.b, held, (slave, master) => shareCenter(sketch, slave, master));
+
+		return;
+	}
+	if (constraint.type === 'tangent') followPair(sketch, constraint.a, constraint.b, held, (slave, master) => touch(sketch, slave, master));
+}
+
+/** Turns or resizes a one-item line or circle, unless an edit is holding it. */
+function followHeldLine(sketch: SketchFeature, id: string, held: Set<string>, settle: boolean, apply: () => void): void {
+	const owner = itemOwning(sketch, id);
+
+	if (owner && rigid(owner)) return;
+
+	if (geometryHeld(sketch, id, held) && !settle) return;
+
+	apply();
+	holdGeometry(sketch, id, held);
+}
+
+/** Moves the free side of a two-item constraint. The first pick stays when neither side is held. */
+function followPair(sketch: SketchFeature, a: string, b: string, held: Set<string>, move: (slave: string, master: string) => void): void {
+	const holdA = geometryHeld(sketch, a, held);
+	const holdB = geometryHeld(sketch, b, held);
+	if (holdA && holdB) return;
+
+	if (holdB && !holdA) {
+		move(a, b);
+		holdGeometry(sketch, a, held);
+
+		return;
+	}
+	move(b, a);
+	holdGeometry(sketch, a, held);
+	holdGeometry(sketch, b, held);
+}
+
+/** True when this point or entity belongs to a driven, locked, or rigid item. */
+function geometryHeld(sketch: SketchFeature, geometryId: string, held: Set<string>): boolean {
+	const owner = itemOwning(sketch, geometryId);
+
+	if (owner && rigid(owner)) return true;
+
+	if (owner && held.has(`${sketch.id}:${owner.id}`)) return true;
+
+	const points = itemPoints(sketch, geometryId);
+	return points.length > 0 && points.every((item) => item.fixed);
+}
+
+/** Marks the item that owns this point or entity as already placed. */
+function holdGeometry(sketch: SketchFeature, geometryId: string, held: Set<string>): void {
+	const owner = itemOwning(sketch, geometryId);
+	if (owner) held.add(`${sketch.id}:${owner.id}`);
+}
+
+/** Points of the item that owns this geometry, or the point itself. */
+function itemPoints(sketch: SketchFeature, geometryId: string): SketchPoint[] {
+	const owner = itemOwning(sketch, geometryId);
+
+	if (!owner) {
+		const found = sketch.points.find((item) => item.id === geometryId);
+
+		if (found) return [found];
+
+		const entity = sketch.entities.find((item) => item.id === geometryId);
+
+		if (!entity) return [];
+
+		if (entity.type === 'circle') return [point(sketch, entity.center)];
+
+		if (entity.type === 'curve') return entity.points.map((id) => point(sketch, id));
+
+		return [point(sketch, entity.a), point(sketch, entity.b)];
+	}
+	return sketch.points.filter((item) => itemOwning(sketch, item.id)?.id === owner.id);
+}
+
+/** Slides a whole item, unless a lock or a rigid shape holds one of its points. */
+function shiftItem(sketch: SketchFeature, geometryId: string, dx: number, dy: number): boolean {
+	const owner = itemOwning(sketch, geometryId);
+	if (owner && rigid(owner)) return false;
+
+	const points = itemPoints(sketch, geometryId);
+
+	if (!points.length || points.some((item) => item.fixed)) return false;
+
+	for (const item of points) {
+		item.x += dx;
+		item.y += dy;
+	}
+	return true;
+}
+
+/** Moves the slave point onto the master, sliding the slave item when it can. */
+function meetPoint(sketch: SketchFeature, slaveId: string, masterId: string): void {
+	const slave = point(sketch, slaveId);
+	const master = point(sketch, masterId);
+	if (shiftItem(sketch, slaveId, master.x - slave.x, master.y - slave.y)) return;
+
+	if (slave.fixed) return;
+
+	slave.x = master.x;
+	slave.y = master.y;
+}
+
+/** Moves the slave point so it sits at `gap` from the master. */
+function placeDistance(sketch: SketchFeature, slaveId: string, masterId: string, gap: number): void {
+	const slave = point(sketch, slaveId);
+	const master = point(sketch, masterId);
+	if (slave.fixed) return;
+
+	let dx = slave.x - master.x;
+	let dy = slave.y - master.y;
+	let span = Math.hypot(dx, dy);
+	if (span < 1e-9) {
+		dx = 1;
+		dy = 0;
+		span = 1;
+	}
+	slave.x = master.x + (dx / span) * gap;
+	slave.y = master.y + (dy / span) * gap;
+}
+
+/** Makes the slave the same length, radius, or sagitta as the master. */
+function matchSize(sketch: SketchFeature, slaveId: string, masterId: string): void {
+	const slave = requireEntity(sketch, slaveId);
+	const master = requireEntity(sketch, masterId);
+	if (slave.type === 'line' && master.type === 'line') {
+		scaleLine(sketch, slave, lengthOf(sketch, master));
+
+		return;
+	}
+	if (slave.type === 'circle' && master.type === 'circle') {
+		slave.radius = master.radius;
+
+		return;
+	}
+	if (slave.type === 'arc' && master.type === 'arc') slave.sagitta = (Math.sign(slave.sagitta) || 1) * Math.abs(master.sagitta);
+}
+
+/** Turns the slave line to the master direction, or square to it, and keeps the slave length. */
+function aimLine(sketch: SketchFeature, slave: SketchLine, master: SketchLine, square: boolean): void {
+	const a = point(sketch, master.a);
+	const b = point(sketch, master.b);
+	let dx = b.x - a.x;
+	let dy = b.y - a.y;
+	if (square) {
+		const start = point(sketch, slave.a);
+		const end = point(sketch, slave.b);
+		const plus = (end.x - start.x) * -dy + (end.y - start.y) * dx;
+		const minus = (end.x - start.x) * dy + (end.y - start.y) * -dx;
+		if (plus >= minus) {
+			dx = -(b.y - a.y);
+			dy = b.x - a.x;
+		} else {
+			dx = b.y - a.y;
+			dy = -(b.x - a.x);
+		}
+	}
+	aimAlong(sketch, slave, dx, dy);
+}
+
+/** Points a line along `dx, dy` and keeps its length. */
+function aimAlong(sketch: SketchFeature, line: SketchLine, dx: number, dy: number): void {
+	const start = point(sketch, line.a);
+	const end = point(sketch, line.b);
+	const length = Math.hypot(end.x - start.x, end.y - start.y);
+	const span = Math.hypot(dx, dy) || 1;
+	let ux = dx / span;
+	let uy = dy / span;
+	if ((end.x - start.x) * ux + (end.y - start.y) * uy < 0) {
+		ux = -ux;
+		uy = -uy;
+	}
+	if (!end.fixed) {
+		end.x = start.x + ux * length;
+		end.y = start.y + uy * length;
+
+		return;
+	}
+
+	if (start.fixed) return;
+
+	start.x = end.x - ux * length;
+	start.y = end.y - uy * length;
+}
+
+/** Makes a line level or upright and keeps its length. */
+function levelLine(sketch: SketchFeature, line: SketchLine, horizontal: boolean): void {
+	const start = point(sketch, line.a);
+	const end = point(sketch, line.b);
+	const length = Math.hypot(end.x - start.x, end.y - start.y);
+	if (horizontal) {
+		const sign = end.x - start.x < 0 ? -1 : 1;
+		if (!end.fixed) {
+			end.x = start.x + sign * length;
+			end.y = start.y;
+
+			return;
+		}
+
+		if (start.fixed) return;
+
+		start.x = end.x - sign * length;
+		start.y = end.y;
+
+		return;
+	}
+	const sign = end.y - start.y < 0 ? -1 : 1;
+	if (!end.fixed) {
+		end.x = start.x;
+		end.y = start.y + sign * length;
+
+		return;
+	}
+
+	if (start.fixed) return;
+
+	start.x = end.x;
+	start.y = end.y - sign * length;
+}
+
+/** Sets a line to `length` and keeps its direction. */
+function scaleLine(sketch: SketchFeature, line: SketchLine, length: number): void {
+	const start = point(sketch, line.a);
+	const end = point(sketch, line.b);
+	const dx = end.x - start.x;
+	const dy = end.y - start.y;
+	const span = Math.hypot(dx, dy);
+	if (span < 1e-9) return;
+
+	if (!end.fixed) {
+		end.x = start.x + (dx / span) * length;
+		end.y = start.y + (dy / span) * length;
+
+		return;
+	}
+
+	if (start.fixed) return;
+
+	start.x = end.x - (dx / span) * length;
+	start.y = end.y - (dy / span) * length;
+}
+
+/** Slides the slave so its centre sits on the master centre, and keeps its size. */
+function shareCenter(sketch: SketchFeature, slaveId: string, masterId: string): void {
+	const slave = roundCenter(sketch, slaveId);
+	const master = roundCenter(sketch, masterId);
+	shiftItem(sketch, slaveId, master.x - slave.x, master.y - slave.y);
+}
+
+/** Moves the slave so it touches the master, and keeps both sizes. */
+function touch(sketch: SketchFeature, slaveId: string, masterId: string): void {
+	const slave = requireEntity(sketch, slaveId);
+	const master = requireEntity(sketch, masterId);
+	if (slave.type === 'circle' && master.type === 'line') {
+		sitOnLine(sketch, slave, master);
+
+		return;
+	}
+	if (slave.type === 'line' && master.type === 'circle') {
+		slideToCircle(sketch, slave, master);
+
+		return;
+	}
+	if (slave.type === 'circle' && master.type === 'circle') sitOnCircle(sketch, slave, master);
+}
+
+/** Moves a circle centre so the circle touches the line, and keeps the radius. */
+function sitOnLine(sketch: SketchFeature, circle: Extract<SketchEntity, { type: 'circle' }>, line: SketchLine): void {
+	const center = point(sketch, circle.center);
+	if (center.fixed) return;
+
+	const start = point(sketch, line.a);
+	const end = point(sketch, line.b);
+	const dx = end.x - start.x;
+	const dy = end.y - start.y;
+	const span = Math.hypot(dx, dy) || 1e-9;
+	const signed = ((center.y - start.y) * dx - (center.x - start.x) * dy) / span;
+	const side = Math.sign(signed) || 1;
+	const nx = -dy / span;
+	const ny = dx / span;
+	const shift = side * circle.radius - signed;
+	center.x += nx * shift;
+	center.y += ny * shift;
+}
+
+/** Slides a line so it touches the circle, and keeps the line length and direction. */
+function slideToCircle(sketch: SketchFeature, line: SketchLine, circle: Extract<SketchEntity, { type: 'circle' }>): void {
+	const start = point(sketch, line.a);
+	const end = point(sketch, line.b);
+	const center = point(sketch, circle.center);
+	const dx = end.x - start.x;
+	const dy = end.y - start.y;
+	const span = Math.hypot(dx, dy) || 1e-9;
+	const signed = ((center.y - start.y) * dx - (center.x - start.x) * dy) / span;
+	const side = Math.sign(signed) || 1;
+	const nx = -dy / span;
+	const ny = dx / span;
+	shiftItem(sketch, line.id, nx * (signed - side * circle.radius), ny * (signed - side * circle.radius));
+}
+
+/** Moves a circle so it touches the other circle, and keeps both radii. */
+function sitOnCircle(sketch: SketchFeature, slave: Extract<SketchEntity, { type: 'circle' }>, master: Extract<SketchEntity, { type: 'circle' }>): void {
+	const from = point(sketch, master.center);
+	const to = point(sketch, slave.center);
+	let dx = to.x - from.x;
+	let dy = to.y - from.y;
+	let span = Math.hypot(dx, dy);
+	if (span < 1e-9) {
+		dx = 1;
+		dy = 0;
+		span = 1;
+	}
+	const external = slave.radius + master.radius;
+	const internal = Math.abs(slave.radius - master.radius);
+	const want = Math.abs(span - external) <= Math.abs(span - internal) ? external : internal;
+	shiftItem(sketch, slave.id, from.x + (dx / span) * want - to.x, from.y + (dy / span) * want - to.y);
+}
+
+/** Sizes a driven solve should keep on items that are not the driver. */
+function keepSizes(sketch: SketchFeature, drive: Set<string>): KeepSize {
+	const keep: KeepSize = { lines: [], circles: [], arcs: [] };
+	if (!usesItems(sketch)) return keep;
+
+	for (const entity of sketch.entities) {
+		const owner = itemOwning(sketch, entity.id);
+
+		if (owner && drive.has(`${sketch.id}:${owner.id}`)) continue;
+
+		if (owner && rigid(owner)) continue;
+		if (entity.type === 'line') keep.lines.push({ id: entity.id, length: lengthOf(sketch, entity) });
+		if (entity.type === 'circle') keep.circles.push({ id: entity.id, radius: entity.radius });
+		if (entity.type === 'arc') keep.arcs.push({ id: entity.id, sagitta: entity.sagitta });
+	}
+	return keep;
+}
+
+function solveOne(sketch: SketchFeature, parameters: Parameters, drive: Set<string>, keep?: KeepSize) {
 	applyLocks(sketch);
 	applyDrivers(sketch, parameters);
 	const locked = placeCentered(sketch, parameters);
 	try {
-		const variables = collectVariables(sketch);
+		const variables = collectVariables(sketch, drive);
 		if (!variables.length) return;
 		let lambda = 1e-2;
-		let error = residualSize(sketch, parameters);
+		let error = residualSize(sketch, parameters, keep);
 		for (let iteration = 0; iteration < 60; iteration++) {
 			if (error < 1e-4) return;
-			const { residuals, jacobian } = differentiate(sketch, parameters, variables);
+			const { residuals, jacobian } = differentiate(sketch, parameters, variables, keep);
 			const step = levenberg(jacobian, residuals, lambda);
 			if (!step) {
 				lambda = Math.min(lambda * 4, 1e6);
@@ -196,7 +616,7 @@ function solveOne(sketch: SketchFeature, parameters: Parameters) {
 			const snapshot = takeSnapshot(sketch);
 			applyStep(sketch, variables, step);
 			applyDrivers(sketch, parameters);
-			const next = residualSize(sketch, parameters);
+			const next = residualSize(sketch, parameters, keep);
 			if (next < error) {
 				error = next;
 				lambda = Math.max(lambda * 0.3, 1e-6);
@@ -930,37 +1350,43 @@ function applyLocks(sketch: SketchFeature) {
 	}
 }
 
-function collectVariables(sketch: SketchFeature): Variable[] {
+function collectVariables(sketch: SketchFeature, drive: Set<string> = new Set()): Variable[] {
 	const variables: Variable[] = [];
 	for (const item of sketch.points) {
 		if (item.fixed) continue;
 		variables.push({ kind: 'x', point: item.id }, { kind: 'y', point: item.id });
 	}
 	const driven = drivenCircles(sketch);
+	const heldArcs = new Set<string>();
+	for (const item of sketch.items || []) {
+		if (!drive.has(`${sketch.id}:${item.id}`)) continue;
+		driven.add(`${item.id}-e0`);
+		heldArcs.add(`${item.id}-e0`);
+	}
 	const mentioned = mentionedEntities(sketch);
 	for (const entity of sketch.entities) {
 		if (entity.type === 'circle' && !driven.has(entity.id) && mentioned.has(entity.id)) variables.push({ kind: 'radius', circle: entity.id });
-		if (entity.type === 'arc' && mentioned.has(entity.id)) variables.push({ kind: 'sagitta', arc: entity.id });
+		if (entity.type === 'arc' && mentioned.has(entity.id) && !heldArcs.has(entity.id)) variables.push({ kind: 'sagitta', arc: entity.id });
 	}
 	return variables;
 }
 
 type Variable = { kind: 'x'; point: string } | { kind: 'y'; point: string } | { kind: 'radius'; circle: string } | { kind: 'sagitta'; arc: string };
 
-function differentiate(sketch: SketchFeature, parameters: Parameters, variables: Variable[]) {
-	const residuals = evaluate(sketch, parameters);
+function differentiate(sketch: SketchFeature, parameters: Parameters, variables: Variable[], keep?: KeepSize) {
+	const residuals = evaluate(sketch, parameters, keep);
 	const jacobian = residuals.map(() => Array(variables.length).fill(0));
 	const snapshot = takeSnapshot(sketch);
 	for (let column = 0; column < variables.length; column++) {
 		applyStep(sketch, [variables[column]], [1e-6]);
-		const shifted = evaluate(sketch, parameters);
+		const shifted = evaluate(sketch, parameters, keep);
 		for (let row = 0; row < shifted.length; row++) jacobian[row][column] = (shifted[row] - residuals[row]) / 1e-6;
 		restoreSnapshot(sketch, snapshot);
 	}
 	return { residuals, jacobian };
 }
 
-function evaluate(sketch: SketchFeature, parameters: Parameters): number[] {
+function evaluate(sketch: SketchFeature, parameters: Parameters, keep?: KeepSize): number[] {
 	const residuals: number[] = [];
 	for (const constraint of sketch.constraints) {
 		if (constraint.type === 'horizontal') residuals.push(point(sketch, lineOf(sketch, constraint.line).b).y - point(sketch, lineOf(sketch, constraint.line).a).y);
@@ -998,6 +1424,14 @@ function evaluate(sketch: SketchFeature, parameters: Parameters): number[] {
 			const a = roundCenter(sketch, constraint.a);
 			const b = roundCenter(sketch, constraint.b);
 			residuals.push(a.x - b.x, a.y - b.y);
+		}
+	}
+	if (keep) {
+		for (const line of keep.lines) residuals.push(lengthOf(sketch, lineOf(sketch, line.id)) - line.length);
+		for (const circle of keep.circles) residuals.push(requireCircle(sketch, circle.id).radius - circle.radius);
+		for (const arc of keep.arcs) {
+			const entity = requireEntity(sketch, arc.id);
+			if (entity.type === 'arc') residuals.push(entity.sagitta - arc.sagitta);
 		}
 	}
 	return residuals;
@@ -1169,8 +1603,8 @@ function restoreSnapshot(sketch: SketchFeature, snapshot: Snapshot) {
 	}
 }
 
-function residualSize(sketch: SketchFeature, parameters: Parameters): number {
-	return Math.max(0, ...evaluate(sketch, parameters).map((value) => Math.abs(value)));
+function residualSize(sketch: SketchFeature, parameters: Parameters, keep?: KeepSize): number {
+	return Math.max(0, ...evaluate(sketch, parameters, keep).map((value) => Math.abs(value)));
 }
 
 function chain(entities: Curve[]): Curve[] {

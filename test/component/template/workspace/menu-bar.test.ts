@@ -55,6 +55,32 @@ test('the menu bar sends file, sketch, and view actions', async () => {
 	bar.remove();
 });
 
+test('sketch and constraint menu items stay visible and dim when they cannot be used', async () => {
+	const bar = await shown('cad-menu-bar');
+	const menu = (label: string) => [...(bar.shadowRoot?.querySelectorAll('cad-menu') || [])].find((item) => (item as HTMLElement & { label?: string }).label === label) as HTMLElement;
+	const command = (label: string, name: string) => [...(menu(label)?.querySelectorAll('button') || [])].find((button) => button.textContent === name) as HTMLButtonElement;
+	bar.menu = 'sketch';
+	await paint();
+	expect(command('Sketch', 'Line')?.disabled).toBe(true);
+	bar.menu = 'constraints';
+	await paint();
+	expect(command('Constraints', 'Coincident')?.disabled).toBe(true);
+	expect(command('Constraints', 'Flush')?.disabled).toBe(false);
+	bar.sketching = true;
+	bar.menu = 'sketch';
+	await paint();
+	expect(command('Sketch', 'Line')?.disabled).toBe(false);
+	bar.menu = 'constraints';
+	await paint();
+	expect(command('Constraints', 'Coincident')?.disabled).toBe(false);
+	expect(command('Constraints', 'Flush')?.disabled).toBe(true);
+	const coincident = command('Constraints', 'Coincident') as HTMLButtonElement;
+	const cube = command('Solids', 'Cube') as HTMLButtonElement;
+	expect(getComputedStyle(coincident).display).toBe(getComputedStyle(cube).display);
+	expect(getComputedStyle(coincident).borderTopWidth).toBe(getComputedStyle(cube).borderTopWidth);
+	bar.remove();
+});
+
 test('a narrow menu bar shows what fits and opens the rest', async () => {
 	const bar = await shown('cad-menu-bar');
 	const row = bar.shadowRoot?.querySelector('.row') as HTMLElement;

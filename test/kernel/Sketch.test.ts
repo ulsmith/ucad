@@ -175,6 +175,171 @@ test('dropping a lock frees the point it held', () => {
 	expect(sketchOf(document).points.find((point) => point.id === 'line-1-p1')?.fixed).toBeFalsy();
 });
 
+/** Length of a sketch line from its stored ends. */
+function lineLength(document: CadDocument, id: string): number {
+	return Math.hypot(document.parameters[`sketch-1.${id}.x2`] - document.parameters[`sketch-1.${id}.x1`], document.parameters[`sketch-1.${id}.y2`] - document.parameters[`sketch-1.${id}.y1`]);
+}
+
+/** Direction cross product of two sketch lines, near zero when they are parallel. */
+function lineCross(document: CadDocument, a: string, b: string): number {
+	const ax = document.parameters[`sketch-1.${a}.x2`] - document.parameters[`sketch-1.${a}.x1`];
+	const ay = document.parameters[`sketch-1.${a}.y2`] - document.parameters[`sketch-1.${a}.y1`];
+	const bx = document.parameters[`sketch-1.${b}.x2`] - document.parameters[`sketch-1.${b}.x1`];
+	const by = document.parameters[`sketch-1.${b}.y2`] - document.parameters[`sketch-1.${b}.y1`];
+	return ax * by - ay * bx;
+}
+
+test('adding parallel keeps the first line and the second length', () => {
+	let document = drawing();
+	const sketch = sketchOf(document).id;
+	document = editSketch(document, { sketch, line: { x1: 0, y1: 0, x2: 20, y2: 2 } });
+	document = editSketch(document, { sketch, line: { x1: 0, y1: 8, x2: 12, y2: 10 } });
+	document = editSketch(document, { sketch, constraint: { type: 'parallel', a: 'line-1-e0', b: 'line-2-e0' } });
+	document = solveSketch(document, ['sketch-1:line-1'], true);
+	expect(document.parameters['sketch-1.line-1.x2']).toBe(20);
+	expect(document.parameters['sketch-1.line-1.y2']).toBe(2);
+	expect(lineLength(document, 'line-2')).toBeCloseTo(Math.hypot(12, 2));
+	expect(lineCross(document, 'line-1', 'line-2')).toBeCloseTo(0);
+});
+
+test('editing a parallel driver keeps the slave length', () => {
+	let document = drawing();
+	const sketch = sketchOf(document).id;
+	document = editSketch(document, { sketch, line: { x1: 0, y1: 0, x2: 20, y2: 2 } });
+	document = editSketch(document, { sketch, line: { x1: 0, y1: 8, x2: 12, y2: 10 } });
+	document = editSketch(document, { sketch, constraint: { type: 'parallel', a: 'line-1-e0', b: 'line-2-e0' } });
+	document = solveSketch(document, ['sketch-1:line-1'], true);
+	const before = lineLength(document, 'line-2');
+	document.parameters['sketch-1.line-1.x2'] = 36;
+	document.parameters['sketch-1.line-1.y2'] = 10;
+	document = solveSketch(document, ['sketch-1:line-1']);
+	expect(document.parameters['sketch-1.line-1.x2']).toBe(36);
+	expect(document.parameters['sketch-1.line-1.y2']).toBe(10);
+	expect(lineLength(document, 'line-2')).toBeCloseTo(before);
+	expect(lineCross(document, 'line-1', 'line-2')).toBeCloseTo(0);
+	document.parameters['sketch-1.line-1.x2'] = 8;
+	document.parameters['sketch-1.line-1.y2'] = -4;
+	document = solveSketch(document, ['sketch-1:line-1']);
+	expect(lineLength(document, 'line-2')).toBeCloseTo(before);
+	expect(lineCross(document, 'line-1', 'line-2')).toBeCloseTo(0);
+});
+
+test('adding horizontal keeps the line length', () => {
+	let document = drawing();
+	const sketch = sketchOf(document).id;
+	document = editSketch(document, { sketch, line: { x1: 0, y1: 0, x2: 10, y2: 4 } });
+	document = editSketch(document, { sketch, constraint: { type: 'horizontal', line: 'line-1-e0' } });
+	document = solveSketch(document, ['sketch-1:line-1'], true);
+	expect(document.parameters['sketch-1.line-1.y1']).toBeCloseTo(document.parameters['sketch-1.line-1.y2']);
+	expect(lineLength(document, 'line-1')).toBeCloseTo(Math.hypot(10, 4));
+});
+
+test('a perpendicular slave keeps its length when the driver turns', () => {
+	let document = drawing();
+	const sketch = sketchOf(document).id;
+	document = editSketch(document, { sketch, line: { x1: 0, y1: 0, x2: 10, y2: 0 } });
+	document = editSketch(document, { sketch, line: { x1: 0, y1: 6, x2: 0, y2: 14 } });
+	document = editSketch(document, { sketch, constraint: { type: 'perpendicular', a: 'line-1-e0', b: 'line-2-e0' } });
+	document = solveSketch(document, ['sketch-1:line-1'], true);
+	const before = lineLength(document, 'line-2');
+	document.parameters['sketch-1.line-1.x2'] = 8;
+	document.parameters['sketch-1.line-1.y2'] = 6;
+	document = solveSketch(document, ['sketch-1:line-1']);
+	expect(lineLength(document, 'line-2')).toBeCloseTo(before);
+	const ax = document.parameters['sketch-1.line-1.x2'] - document.parameters['sketch-1.line-1.x1'];
+	const ay = document.parameters['sketch-1.line-1.y2'] - document.parameters['sketch-1.line-1.y1'];
+	const bx = document.parameters['sketch-1.line-2.x2'] - document.parameters['sketch-1.line-2.x1'];
+	const by = document.parameters['sketch-1.line-2.y2'] - document.parameters['sketch-1.line-2.y1'];
+	expect(ax * bx + ay * by).toBeCloseTo(0);
+});
+
+test('an angle slave keeps its length when the driver turns', () => {
+	let document = drawing();
+	const sketch = sketchOf(document).id;
+	document = editSketch(document, { sketch, line: { x1: 0, y1: 0, x2: 10, y2: 0 } });
+	document = editSketch(document, { sketch, line: { x1: 0, y1: 6, x2: 8, y2: 10 } });
+	document = editSketch(document, { sketch, constraint: { type: 'angle', a: 'line-1-e0', b: 'line-2-e0', value: 30 } });
+	document = solveSketch(document, ['sketch-1:line-1'], true);
+	const before = lineLength(document, 'line-2');
+	document.parameters['sketch-1.line-1.y2'] = 4;
+	document = solveSketch(document, ['sketch-1:line-1']);
+	expect(lineLength(document, 'line-2')).toBeCloseTo(before);
+});
+
+test('a coincident slave keeps its length when the driver moves', () => {
+	let document = drawing();
+	const sketch = sketchOf(document).id;
+	document = editSketch(document, { sketch, line: { x1: 0, y1: 0, x2: 10, y2: 0 } });
+	document = editSketch(document, { sketch, line: { x1: 12, y1: 4, x2: 20, y2: 8 } });
+	document = editSketch(document, { sketch, constraint: { type: 'coincident', a: 'line-1-p1', b: 'line-2-p0' } });
+	document = solveSketch(document, ['sketch-1:line-1'], true);
+	const before = lineLength(document, 'line-2');
+	document.parameters['sketch-1.line-1.x2'] = 14;
+	document.parameters['sketch-1.line-1.y2'] = 3;
+	document = solveSketch(document, ['sketch-1:line-1']);
+	expect(document.parameters['sketch-1.line-2.x1']).toBeCloseTo(14);
+	expect(document.parameters['sketch-1.line-2.y1']).toBeCloseTo(3);
+	expect(lineLength(document, 'line-2')).toBeCloseTo(before);
+});
+
+test('a concentric slave keeps its radius when the driver moves', () => {
+	let document = drawing();
+	const sketch = sketchOf(document).id;
+	document = editSketch(document, { sketch, circle: { x: 2, y: 2, radius: 4 } });
+	document = editSketch(document, { sketch, circle: { x: 10, y: 3, radius: 2 } });
+	document = editSketch(document, { sketch, constraint: { type: 'concentric', a: 'circle-1-e0', b: 'circle-2-e0' } });
+	document = solveSketch(document, ['sketch-1:circle-1'], true);
+	document.parameters['sketch-1.circle-1.x'] = 5;
+	document.parameters['sketch-1.circle-1.y'] = 4;
+	document = solveSketch(document, ['sketch-1:circle-1']);
+	expect(document.parameters['sketch-1.circle-2.x']).toBeCloseTo(5);
+	expect(document.parameters['sketch-1.circle-2.y']).toBeCloseTo(4);
+	expect(document.parameters['sketch-1.circle-2.radius']).toBeCloseTo(2);
+});
+
+test('an equal circle slave changes size to match the driver', () => {
+	let document = drawing();
+	const sketch = sketchOf(document).id;
+	document = editSketch(document, { sketch, circle: { x: 2, y: 2, radius: 4 } });
+	document = editSketch(document, { sketch, circle: { x: 12, y: 3, radius: 2 } });
+	document = editSketch(document, { sketch, constraint: { type: 'equal', a: 'circle-1-e0', b: 'circle-2-e0' } });
+	document = solveSketch(document, ['sketch-1:circle-1'], true);
+	expect(document.parameters['sketch-1.circle-1.radius']).toBeCloseTo(4);
+	expect(document.parameters['sketch-1.circle-2.radius']).toBeCloseTo(4);
+	document.parameters['sketch-1.circle-1.radius'] = 7;
+	document = solveSketch(document, ['sketch-1:circle-1']);
+	expect(document.parameters['sketch-1.circle-2.radius']).toBeCloseTo(7);
+});
+
+test('a tangent circle keeps its radius when the driver line moves', () => {
+	let document = drawing();
+	const sketch = sketchOf(document).id;
+	document = editSketch(document, { sketch, line: { x1: 1, y1: 2, x2: 13, y2: 2 } });
+	document = editSketch(document, { sketch, circle: { x: 4, y: 7, radius: 2 } });
+	document = editSketch(document, { sketch, constraint: { type: 'tangent', a: 'line-1-e0', b: 'circle-1-e0' } });
+	document = solveSketch(document, ['sketch-1:line-1'], true);
+	document.parameters['sketch-1.line-1.y1'] = 3;
+	document.parameters['sketch-1.line-1.y2'] = 3;
+	document = solveSketch(document, ['sketch-1:line-1']);
+	expect(document.parameters['sketch-1.circle-1.radius']).toBeCloseTo(2);
+	expect(document.parameters['sketch-1.circle-1.y']).toBeCloseTo(5);
+});
+
+test('editing one equal line keeps that line and the other follows', () => {
+	let document = drawing();
+	const sketch = sketchOf(document).id;
+	document = editSketch(document, { sketch, line: { x1: 0, y1: 0, x2: 10, y2: 0 } });
+	document = editSketch(document, { sketch, line: { x1: 0, y1: 6, x2: 8, y2: 6 } });
+	document = editSketch(document, { sketch, constraint: { type: 'equal', a: 'line-1-e0', b: 'line-2-e0' } });
+	document = solveSketch(document);
+	document.parameters['sketch-1.line-1.x2'] = 16;
+	document = solveSketch(document, ['sketch-1:line-1']);
+	expect(document.parameters['sketch-1.line-1.x1']).toBe(0);
+	expect(document.parameters['sketch-1.line-1.x2']).toBe(16);
+	const line2 = Math.hypot(document.parameters['sketch-1.line-2.x2'] - document.parameters['sketch-1.line-2.x1'], document.parameters['sketch-1.line-2.y2'] - document.parameters['sketch-1.line-2.y1']);
+	expect(line2).toBeCloseTo(16);
+});
+
 test('dropping a plate distance leaves the shared width', () => {
 	const plate = createPlate('plate-1', 'Plate');
 	const next = editSketch(structuredClone(plate), { sketch: 'sketch-1', drop: { constraint: 'd-width' } });

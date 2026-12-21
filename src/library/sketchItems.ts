@@ -155,6 +155,22 @@ export function itemOwning(sketch: Feature | null | undefined, geometryId: strin
 	return (sketch?.items || []).find((item) => !isCombo(item) && ownedBy(item.id, geometryId));
 }
 
+/** Sketch items that own the geometry a constraint holds. */
+export function constraintHosts(sketch: Feature, constraint: { line?: string; a?: string; b?: string; point?: string }): string[] {
+	const ids: string[] = [];
+	for (const geometry of [constraint.line, constraint.a, constraint.b, constraint.point]) {
+		if (!geometry) continue;
+		const owner = itemOwning(sketch, geometry);
+		if (owner && !ids.includes(owner.id)) ids.push(owner.id);
+	}
+	return ids;
+}
+
+/** Constraints assigned to one sketch item. */
+export function itemConstraints(sketch: Feature, itemId: string) {
+	return (sketch.constraints || []).filter((constraint) => constraint.id && constraintHosts(sketch, constraint).includes(itemId));
+}
+
 export function itemPoints(sketch: Feature, itemId: string): string[] {
 	return (sketch.points || []).filter((point) => ownedBy(itemId, point.id)).map((point) => point.id);
 }
