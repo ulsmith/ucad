@@ -3445,7 +3445,7 @@ class CadWorkspace extends CustomHTMLElement {
 		return body?.placement || { x: 0, y: 0, z: 0, rx: 0, ry: 0, rz: 0 };
 	}
 
-	/** Hover ghosts a member. A selected node ghosts only while it is not drawn, and the ghost stays after hover leaves. */
+	/** Hover ghosts the node under the pointer. A selected node ghosts only while it is not drawn, and the ghost stays after hover leaves. */
 	ghostIds() {
 		const document = this.shapeDocument();
 		if (!document) return [];

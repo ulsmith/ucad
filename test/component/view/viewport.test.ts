@@ -492,6 +492,53 @@ test('a clean empty workspace click clears the selection', async () => {
 	view.disconnected();
 });
 
+test('selection paint stays visible through another solid', async () => {
+	window.requestAnimationFrame = () => 1;
+	window.cancelAnimationFrame = () => undefined;
+	HTMLCanvasElement.prototype.getContext = (() => {
+		const context = new Proxy(
+			{},
+			{
+				get(_target, prop) {
+					if (prop === 'createImageData') return (width: number, height: number) => ({ width, height, data: new Uint8ClampedArray(width * height * 4) });
+					if (prop === 'measureText') return () => ({ width: 12 });
+					return () => undefined;
+				},
+				set() {
+					return true;
+				},
+			},
+		);
+		return context;
+	}) as unknown as typeof HTMLCanvasElement.prototype.getContext;
+
+	const view = await shown();
+	view.mesh = quad('cube-1.end');
+	view.bodies = [{ id: 'body-1', features: ['cube-1'], mesh: quad('cube-1.end'), placement }];
+	view.features = [{ id: 'cube-1' }];
+	view.picked = ['cube-1'];
+	view.draw();
+	const marks: { depthTest?: boolean }[] = [];
+	const holders = (view as unknown as { bodyObjects: Map<string, { traverse: (visit: (object: { userData?: { kind?: string }; material?: { depthTest?: boolean } }) => void) => void }> }).bodyObjects;
+	for (const holder of holders.values()) {
+		holder.traverse((object) => {
+			if (object.userData?.kind === 'highlight' && object.material) marks.push(object.material);
+		});
+	}
+	expect(marks.length).toBeGreaterThan(0);
+	expect(marks.every((material) => material.depthTest === false)).toBe(true);
+	view.face = 'cube-1.end';
+	view.draw();
+	const faces: { depthTest?: boolean }[] = [];
+	for (const holder of holders.values()) {
+		holder.traverse((object) => {
+			if (object.userData?.kind === 'highlight' && object.material) faces.push(object.material);
+		});
+	}
+	expect(faces.every((material) => material.depthTest === false)).toBe(true);
+	view.disconnected();
+});
+
 test('an edge counts as picked only on the body that already rounds it', async () => {
 	const { edgeTaken } = await import('@/component/view/viewport');
 	const line = [[0, 0, 0], [10, 0, 0]];

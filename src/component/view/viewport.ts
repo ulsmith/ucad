@@ -4173,6 +4173,7 @@ function highlightMaterial() {
 		transparent: true,
 		opacity: 0.55,
 		depthWrite: false,
+		depthTest: false,
 		polygonOffset: true,
 		polygonOffsetFactor: -2,
 		polygonOffsetUnits: -2,
@@ -4186,6 +4187,7 @@ function selectionMaterial() {
 		transparent: true,
 		opacity: 0.34,
 		depthWrite: false,
+		depthTest: false,
 		polygonOffset: true,
 		polygonOffsetFactor: -1,
 		polygonOffsetUnits: -1,
@@ -4199,6 +4201,7 @@ function selectionEdges(mesh, indices) {
 	geometry.setIndex(indices);
 	const edges = new THREE.LineSegments(new THREE.EdgesGeometry(geometry, 20), new THREE.LineBasicMaterial({
 		color: 0xc45c12,
+		depthTest: false,
 		polygonOffset: true,
 		polygonOffsetFactor: -3,
 		polygonOffsetUnits: -3,
@@ -4267,6 +4270,7 @@ function selectionShape(feature, parameters) {
 	mark.userData.kind = 'highlight';
 	const edges = new THREE.LineSegments(new THREE.EdgesGeometry(geometry, 20), new THREE.LineBasicMaterial({
 		color: 0xc45c12,
+		depthTest: false,
 		polygonOffset: true,
 		polygonOffsetFactor: -3,
 		polygonOffsetUnits: -3,
