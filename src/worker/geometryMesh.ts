@@ -83,7 +83,7 @@ export function meshOfTimed(solid, catalog, linear, angular) {
 				offset += count;
 			}
 		}
-		return { positions, indices, groups };
+		return { positions, indices, groups: mergeFaceGroups(positions, indices, groups) };
 	} finally {
 		try {
 			oc.BRepTools.Clean(solid.wrapped, true);
@@ -92,6 +92,82 @@ export function meshOfTimed(solid, catalog, linear, angular) {
 		}
 		cleanup();
 	}
+}
+
+/** Joins coplanar groups that share an edge, so a boolean split still picks as one face. */
+function mergeFaceGroups(positions, indices, groups) {
+	if (groups.length < 2) return groups;
+
+	const parent = groups.map((_, index) => index);
+	const find = (index) => {
+		let cursor = index;
+		while (parent[cursor] !== cursor) {
+			parent[cursor] = parent[parent[cursor]];
+			cursor = parent[cursor];
+		}
+		return cursor;
+	};
+	const unite = (left, right) => {
+		const a = find(left);
+		const b = find(right);
+		if (a !== b) parent[b] = a;
+	};
+	const pointKey = (vertex) => `${Math.round(positions[vertex * 3] * 100)},${Math.round(positions[vertex * 3 + 1] * 100)},${Math.round(positions[vertex * 3 + 2] * 100)}`;
+	const samples = groups.map((group) => sampleGroup(positions, indices, group.start, group.count));
+	const edges = new Map();
+	groups.forEach((group, ordinal) => {
+		const end = group.start + group.count;
+		for (let index = group.start; index + 2 < end; index += 3) {
+			const corners = [indices[index], indices[index + 1], indices[index + 2]];
+			for (const pair of [[corners[0], corners[1]], [corners[1], corners[2]], [corners[2], corners[0]]]) {
+				const left = pointKey(pair[0]);
+				const right = pointKey(pair[1]);
+				const key = left < right ? `${left}|${right}` : `${right}|${left}`;
+				const list = edges.get(key) || [];
+				list.push(ordinal);
+				edges.set(key, list);
+			}
+		}
+	});
+	for (const list of edges.values()) {
+		for (let i = 0; i < list.length; i++) {
+			for (let j = i + 1; j < list.length; j++) {
+				const left = samples[list[i]];
+				const right = samples[list[j]];
+				if (!left || !right || left.type !== 'PLANE' || right.type !== 'PLANE') continue;
+				if (groups[list[i]].id !== groups[list[j]].id) continue;
+				const dot = left.nx * right.nx + left.ny * right.ny + left.nz * right.nz;
+				if (dot < 0.985) continue;
+				const gap = Math.abs((left.x - right.x) * left.nx + (left.y - right.y) * left.ny + (left.z - right.z) * left.nz);
+				if (gap > 0.05) continue;
+				unite(list[i], list[j]);
+			}
+		}
+	}
+	const buckets = new Map();
+	groups.forEach((group, ordinal) => {
+		const root = find(ordinal);
+		const list = buckets.get(root) || [];
+		list.push(group);
+		buckets.set(root, list);
+	});
+
+	if (buckets.size === groups.length) return groups;
+
+	const nextIndices = [];
+	const nextGroups = [];
+	for (const list of buckets.values()) {
+		const start = nextIndices.length;
+		let count = 0;
+		for (const group of list) {
+			for (let index = group.start; index < group.start + group.count; index++) nextIndices.push(indices[index]);
+			count += group.count;
+		}
+		nextGroups.push({ id: list[0].id, start, count });
+	}
+	indices.length = 0;
+	indices.push(...nextIndices);
+	return nextGroups;
 }
 
 /** Cuts, fuses, or intersects a solid with one tool or several. Operands are set first so the result is built once. */
@@ -114,7 +190,8 @@ export function booleanSolid(kind, a, b, timed = true) {
 			maker.SetNonDestructive(true);
 			maker.Build(progress);
 			try {
-				maker.SimplifyResult(true, true, 1e-3);
+				// Face unify can crack a bore when the cutter matches the tube and another solid overlaps the hole.
+				maker.SimplifyResult(true, false, 1e-3);
 			} catch {
 				// The boolean result is already built. Simplify is only a cleanup.
 			}

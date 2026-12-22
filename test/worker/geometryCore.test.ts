@@ -688,3 +688,44 @@ test('a round can taper along an edge, and a chamfer can use two distances', asy
 		{ op: 'fillet', name: 'fillet-1', radius: 0.4, picks: [{ id: 'e1', at: [8, 0, 20], along: [0, 1, 0], amount: 0.4, amount2: 0.8, mode: 'edge' }], owner: 'cyl-1' },
 	]))).rejects.toThrow(/same radius at both ends/);
 }, 120000);
+
+/** Counts hole-wall edges that belong to only one triangle. */
+function holeWallCracks(mesh: { positions: number[]; indices: number[] }, cx: number, cy: number, radius: number) {
+	const edges = new Map<string, number>();
+	const key = (a: number, b: number) => (a < b ? `${a}:${b}` : `${b}:${a}`);
+	for (let index = 0; index < mesh.indices.length; index += 3) {
+		const tri = [mesh.indices[index], mesh.indices[index + 1], mesh.indices[index + 2]];
+		for (const [a, b] of [[tri[0], tri[1]], [tri[1], tri[2]], [tri[2], tri[0]]]) edges.set(key(a, b), (edges.get(key(a, b)) || 0) + 1);
+	}
+	let cracks = 0;
+	for (const [edge, count] of edges) {
+		if (count !== 1) continue;
+		const [ia, ib] = edge.split(':').map(Number);
+		const ax = mesh.positions[ia * 3];
+		const ay = mesh.positions[ia * 3 + 1];
+		const az = mesh.positions[ia * 3 + 2];
+		const bx = mesh.positions[ib * 3];
+		const by = mesh.positions[ib * 3 + 1];
+		const bz = mesh.positions[ib * 3 + 2];
+		const ra = Math.hypot(ax - cx, ay - cy);
+		const rb = Math.hypot(bx - cx, by - cy);
+		if (Math.abs(ra - radius) > 0.25 || Math.abs(rb - radius) > 0.25) continue;
+		if (Math.abs(az - bz) < 0.2 || Math.hypot(ax - bx, ay - by) < 0.2) continue;
+		cracks += 1;
+	}
+	return cracks;
+}
+
+test('a cut matching a tube bore stays closed when a cube overlaps the hole', async () => {
+	await import('@/worker/geometry');
+	const cut = await built('part-bore', 'body-1', chain([
+		primitive('cylinder-12', 'cylinder', { radius: 7, height: 6, x: 17, y: 10, z: 42 }),
+		{ ...primitive('tube-6', 'tube', { radius: 13, inner: 4, height: 2, x: 17, y: 10, z: 48 }), mode: 'tool' },
+		{ ...primitive('cube-12', 'cube', { width: 10, depth: 26, height: 2, x: 7, y: -3, z: 48 }), mode: 'tool' },
+		{ op: 'merge', name: 'merge-9', target: 'cylinder-12', tool: 'tube-6', tools: ['tube-6', 'cube-12'] },
+		{ ...primitive('cylinder-11', 'cylinder', { radius: 4, height: 8, x: 17, y: 10, z: 42 }), mode: 'tool' },
+		{ op: 'diff', name: 'diff-9', target: 'merge-9', tool: 'cylinder-11' },
+	]));
+	expect(cut.bodies[0].indices.length).toBeGreaterThan(0);
+	expect(holeWallCracks(cut.bodies[0], 17, 10, 4)).toBe(0);
+}, 120000);
