@@ -130,6 +130,47 @@ test('files open, save, rename, and close a part on this computer', async () => 
 	}
 });
 
+test('files close other tabs and close every tab, asking when a tab is unsaved', async () => {
+	const page = await guestPage();
+	try {
+		const first = await seedCube(page);
+		page.onAction({ detail: { action: 'new' } });
+		await settled(page);
+		const second = page.document?.id || '';
+		expect((page.tabs as { id: string }[]).map((tab) => tab.id)).toEqual([first.id, second]);
+		await page.closeOtherTabs(first.id);
+		await settled(page);
+		expect((page.tabs as { id: string }[]).map((tab) => tab.id)).toEqual([first.id]);
+		expect(page.document?.id).toBe(first.id);
+		page.onAction({ detail: { action: 'new' } });
+		await settled(page);
+		await page.openTab(first.id);
+		await settled(page);
+		page.touchPart();
+		await page.closeAllTabs();
+		await settled(page);
+		expect(page.closeAsk).toBe(first.id);
+		page.dismissCloseAsk();
+		expect(page.closeAsk).toBe('');
+		expect((page.tabs as { id: string }[]).length).toBe(2);
+		await page.closeAllTabs();
+		await settled(page);
+		expect(page.closeAsk).toBe(first.id);
+		await page.closeTab(first.id, true);
+		await settled(page);
+		expect(page.tabs).toEqual([]);
+		expect(page.document).toBeNull();
+		await page.closeOtherTabs('');
+		await page.closeOtherTabs('missing');
+		await page.closeAllTabs();
+		await settled(page);
+		expect(page.status).toBe('No part open');
+	} finally {
+		await settled(page);
+		page.remove();
+	}
+});
+
 type DriveEnv = { VITE_API_URL: string; VITE_GOOGLE_CLIENT_ID: string; VITE_GOOGLE_API_KEY: string; VITE_GOOGLE_APP_ID: string };
 type StoredDrive = { id: string; name: string; mimeType: string; parents: string[]; body: string };
 

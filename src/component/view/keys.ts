@@ -107,7 +107,8 @@ export class CadKeys extends CustomHTMLElement {
 		}
 		if (this.page.closeAsk) {
 			event.preventDefault();
-			this.page.closeAsk = '';
+			if (typeof this.page.dismissCloseAsk === 'function') this.page.dismissCloseAsk();
+			else this.page.closeAsk = '';
 			return;
 		}
 		if (this.page.edgePick && !this.page.sketching) {

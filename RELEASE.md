@@ -7,6 +7,8 @@
 - Add full proper constraints management system with both sketch and solid constraints.
 - Realign the architecture of the scaffolding, templates and workspaces to be more modular and easier to extend.
 - bug with cut out on specific part
+- orientation panel buttons should nto grow or shrink with object when resizing,
+- add right click tab menu to do thing like cloass all, closer others on part and assembly tabs
 
 # 0.0.10
 

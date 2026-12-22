@@ -21,6 +21,8 @@ export class CadFiles extends CustomHTMLElement {
 		super();
 		this.setAttribute('data-component', 'CadViewFiles');
 		this.page = null;
+		this.closeQueue = [];
+		this.closeKeep = '';
 	}
 
 	static template() {
@@ -372,36 +374,115 @@ export class CadFiles extends CustomHTMLElement {
 		this.page.folded = [...(document.folded || [])];
 	}
 
+	/** Close a tab, asking first when it has unsaved changes. */
 	async closeTab(id: string, sure = false) {
 		if (!sure && id && isDirty(id)) {
 			this.page.closeAsk = id;
+
 			return;
 		}
-		return this.page.trackFile('Closing…', () => this.page.closeTabNow(id));
+		const batch = !!(this.closeQueue || []).length || !!this.closeKeep;
+		await this.page.trackFile('Closing…', () => this.page.closeTabNow(id));
+
+		if (!batch) return;
+		this.closeQueue = (this.closeQueue || []).filter((item: string) => item !== id);
+		await this.page.trackFile('Closing…', () => this.drainCloseQueue());
 	}
 
+	/** Remove a tab and open the kept tab, or the last remaining tab. */
 	async closeTabNow(id: string) {
 		if (this.page.closeAsk === id) this.page.closeAsk = '';
 		const tabs = (this.page.tabs || []).filter((tab) => tab.id !== id);
 		this.page.tabs = tabs;
 		if (this.page.document?.id !== id) {
 			this.page.storeTabs();
+
 			return;
 		}
 		await this.page.flushWork();
+
 		if (this.page.document?.id !== id) return;
 		this.page.dropPosePreview();
 		this.page.stopMotion();
 		this.page.document = null;
 		this.page.releaseView();
 		if (tabs.length) {
-			await this.page.openTab(tabs[tabs.length - 1].id, true);
+			const keep = this.closeKeep && tabs.some((tab: { id: string }) => tab.id === this.closeKeep) ? this.closeKeep : tabs[tabs.length - 1].id;
+			await this.page.openTab(keep, true);
 			if (!this.page.document) this.page.storeTabs();
 		} else {
 			this.page.storeTabs();
 			this.page.status = 'No part open';
 			this.page.watchLive();
 		}
+	}
+
+	/** Close every tab except the one that was right-clicked. */
+	async closeOtherTabs(id: string) {
+
+		if (!id || !(this.page.tabs || []).some((tab: { id: string }) => tab.id === id)) return;
+
+		this.closeKeep = id;
+		await this.closeTabs((this.page.tabs || []).filter((tab: { id: string }) => tab.id !== id).map((tab: { id: string }) => tab.id));
+	}
+
+	/** Close every open tab. */
+	async closeAllTabs() {
+		this.closeKeep = '';
+		await this.closeTabs((this.page.tabs || []).map((tab: { id: string }) => tab.id));
+	}
+
+	/** Close the listed tabs, asking once for each unsaved part. */
+	async closeTabs(ids: string[]) {
+		if (!ids.length) {
+			await this.finishCloseKeep();
+
+			return;
+		}
+		const active = this.page.document?.id || '';
+		const dirty = ids.filter((item) => isDirty(item));
+		const clean = ids.filter((item) => !isDirty(item));
+		this.closeQueue = [...dirty.filter((item) => item !== active), ...dirty.filter((item) => item === active), ...clean.filter((item) => item !== active), ...clean.filter((item) => item === active)];
+		await this.page.trackFile('Closing…', () => this.drainCloseQueue());
+	}
+
+	/** Close the next queued tab, or ask when that tab is unsaved. */
+	async drainCloseQueue() {
+		while ((this.closeQueue || []).length) {
+			const id = this.closeQueue[0];
+			if (!(this.page.tabs || []).some((tab: { id: string }) => tab.id === id)) {
+				this.closeQueue.shift();
+				continue;
+			}
+			if (isDirty(id)) {
+				this.page.closeAsk = id;
+
+				return;
+			}
+			this.closeQueue.shift();
+			await this.closeTabNow(id);
+		}
+		await this.finishCloseKeep();
+	}
+
+	/** After Close others, show the tab that was kept. */
+	async finishCloseKeep() {
+		const keep = this.closeKeep;
+		this.closeKeep = '';
+		this.closeQueue = [];
+
+		if (!keep || this.page.document?.id === keep) return;
+
+		if (!(this.page.tabs || []).some((tab: { id: string }) => tab.id === keep)) return;
+
+		await this.page.openTab(keep, true);
+	}
+
+	/** Leave the unsaved tab open and stop a Close others or Close all run. */
+	dismissCloseAsk() {
+		this.page.closeAsk = '';
+		this.closeQueue = [];
+		this.closeKeep = '';
 	}
 
 	closeAskName(): string {

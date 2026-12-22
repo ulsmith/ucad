@@ -87,3 +87,20 @@ test('document tabs cancel a rename and show each place glyph', async () => {
 	tabs.remove();
 });
 
+test('document tabs ask for a menu on right-click', async () => {
+	const tabs = await shown('cad-document-tabs') as HTMLElement & { tabs: unknown[]; active: string };
+	const menus: { id: string; x: number; y: number }[] = [];
+	tabs.addEventListener('tab-menu', (event) => menus.push((event as CustomEvent).detail));
+	tabs.tabs = [
+		{ id: 'a', name: 'Bracket', place: 'disk', kind: 'part' },
+		{ id: 'b', name: 'Asm', place: 'cloud', kind: 'assembly' },
+	];
+	tabs.active = 'a';
+	await new Promise((resolve) => setTimeout(resolve, 20));
+	const root = tabs.shadowRoot as ShadowRoot;
+	const row = root.querySelector('.tab') as HTMLElement;
+	row.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 24, clientY: 18 }));
+	expect(menus).toEqual([{ id: 'a', x: 24, y: 18 }]);
+	tabs.remove();
+});
+

@@ -7,6 +7,7 @@ import { hideTip, showTip } from '@/library/tip';
  *
  * One tab per open part or assembly. The name is edited from the pencil, then saved.
  * Names shrink to the icons before the strip scrolls. Drag a tab to reorder it.
+ * Right-click a tab to close it, close the others, or close every tab.
  */
 class CadDocumentTabs extends CustomHTMLElement {
 	constructor() {
@@ -71,7 +72,7 @@ class CadDocumentTabs extends CustomHTMLElement {
 				}
 			</style>
 			${tabs.map((tab) => html`
-				<div class="tab ${tab.id === this.active ? 'active' : ''} ${this.editingId === tab.id ? 'renaming' : ''} ${this.dragId === tab.id ? 'dragging' : ''}" data-id=${tab.id} @pointerdown=${(event: PointerEvent) => this.dragStart(event, tab.id)} @pointerenter=${(event: PointerEvent) => this.tipName(event, tab.name)} @pointerleave=${() => hideTip()}>
+				<div class="tab ${tab.id === this.active ? 'active' : ''} ${this.editingId === tab.id ? 'renaming' : ''} ${this.dragId === tab.id ? 'dragging' : ''}" data-id=${tab.id} @pointerdown=${(event: PointerEvent) => this.dragStart(event, tab.id)} @contextmenu=${(event: MouseEvent) => this.openMenu(event, tab.id)} @pointerenter=${(event: PointerEvent) => this.tipName(event, tab.name)} @pointerleave=${() => hideTip()}>
 					<span class="mark ${tab.dirty ? 'dirty' : ''}" role="img" aria-label=${tab.where || 'Not saved yet'} @click=${() => { if (this.editingId !== tab.id) this.pick(tab.id); }} @pointerenter=${(event: PointerEvent) => showTip(event.currentTarget as HTMLElement, tab.where || 'Not saved yet')} @pointerleave=${(event: PointerEvent) => this.restoreTip(event, tab.name)}>${placeGlyph(tab.place)}</span>
 					<span class="mark kind" role="img" aria-label=${tab.kind === 'assembly' ? 'Assembly' : 'Part'} @click=${() => { if (this.editingId !== tab.id) this.pick(tab.id); }} @pointerenter=${(event: PointerEvent) => showTip(event.currentTarget as HTMLElement, tab.kind === 'assembly' ? 'Assembly' : 'Part')} @pointerleave=${(event: PointerEvent) => this.restoreTip(event, tab.name)}>${kindGlyph(tab.kind)}</span>
 					${tab.id === this.active && this.editingId === tab.id
@@ -191,6 +192,14 @@ class CadDocumentTabs extends CustomHTMLElement {
 
 	close(id: string) {
 		this.dispatchEvent(new CustomEvent('close', { detail: { id }, bubbles: true }));
+	}
+
+	/** Ask the scaffold to show Close, Close others, and Close all for this tab. */
+	openMenu(event: MouseEvent, id: string) {
+		event.preventDefault();
+		event.stopPropagation();
+		hideTip();
+		this.dispatchEvent(new CustomEvent('tab-menu', { detail: { id, x: event.clientX, y: event.clientY }, bubbles: true }));
 	}
 
 	tipName(event: PointerEvent, name: string) {

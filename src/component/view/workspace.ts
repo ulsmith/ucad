@@ -254,7 +254,7 @@ class CadWorkspace extends CustomHTMLElement {
 			</style>
 			${this.conflict ? html`<div class="conflict"><p>This part changed on the account while you were away. Your copy is still on this computer.</p><button type="button" @click=${() => this.keepConflictedCopy()}>Save my copy</button><button type="button" @click=${() => this.loadAccountCopy()}>Load the account copy</button></div>` : ''}
 			<input class="computer" type="file" accept="application/json,.json,.cad.json,.stl,.step,.stp,model/stl" @change=${(event) => this.loadComputer(event)} />
-			${this.closeAsk && this.views['close-ask'] ? html`<cad-close-ask .name=${this.closeAskName()} @dismiss=${() => { this.closeAsk = ''; }} @confirm=${() => { const id = String(this.closeAsk || ''); this.closeAsk = ''; void this.closeTab(id, true); }}></cad-close-ask>` : ''}
+			${this.closeAsk && this.views['close-ask'] ? html`<cad-close-ask .name=${this.closeAskName()} @dismiss=${() => this.dismissCloseAsk()} @confirm=${() => { const id = String(this.closeAsk || ''); this.closeAsk = ''; void this.closeTab(id, true); }}></cad-close-ask>` : ''}
 			${this.planeAsk && this.views['plane-ask'] ? html`<cad-plane-ask @plane=${(event: CustomEvent) => this.startSketch(String(event.detail.plane || ''))} @close=${() => { this.planeAsk = false; }}></cad-plane-ask>` : ''}
 			${this.fileAsk && this.views['file-ask'] ? html`<cad-file-ask .ask=${this.fileAsk} .guest=${!!this.user?.guest} @source=${(event: CustomEvent) => this.chooseFileSource(event.detail.source)} @close=${() => { this.fileAsk = ''; this.inserting = false; this.importInsert = false; }}></cad-file-ask>` : ''}
 			${this.chooser && this.views['file-browser'] ? html`<cad-file-browser

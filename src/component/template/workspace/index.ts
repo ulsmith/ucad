@@ -4,6 +4,7 @@ import { driveConfigured } from '@/service/drive';
 import { apiConfigured } from '@/service/mode';
 import { hideTip } from '@/library/tip';
 import type { CadDocument } from '@/types/document';
+import '@/component/common/context-menu';
 import './menu-bar';
 import './document-tabs';
 import './status-bar';
@@ -50,6 +51,8 @@ type CadPage = HTMLElement & {
 	onAction: (event: CustomEvent) => void;
 	openTab: (id: string) => void;
 	closeTab: (id: string) => void;
+	closeOtherTabs: (id: string) => void;
+	closeAllTabs: () => void;
 	renameFile: (name: string, id: string) => void;
 	orderTabs: (ids: string[]) => void;
 	arrangeTools: (order: string[]) => void;
@@ -80,6 +83,7 @@ class CadTemplateWorkspace extends CustomHTMLElement {
 		super();
 		this.setAttribute('data-component', 'CadTemplateWorkspace');
 		this.page = null;
+		this.tabMenu = null;
 	}
 
 	static get observedProperties() {
@@ -89,6 +93,8 @@ class CadTemplateWorkspace extends CustomHTMLElement {
 	static template(this: CadTemplateWorkspace) {
 		const page = this.page as CadPage | null;
 		const document = page?.document || null;
+		const tabMenu = this.tabMenu as { id: string; x: number; y: number } | null;
+		const tabCount = page?.documentTabs ? (page.documentTabs() as unknown[]).length : 0;
 		const left = page?.panelsOn('left') || [];
 		const right = page?.panelsOn('right') || [];
 		const messages = !(page?.hiddenPanels || []).includes('messages');
@@ -116,6 +122,7 @@ class CadTemplateWorkspace extends CustomHTMLElement {
 				}
 				cad-menu-bar { grid-column: 1 / -1; grid-row: 1; position: relative; z-index: 8; min-width: 0; }
 				cad-document-tabs { grid-column: 1 / -1; grid-row: 2; min-width: 0; }
+				cad-context-menu { position: absolute; left: 0; top: 0; width: 0; height: 0; overflow: visible; z-index: 20; }
 				cad-toolbar { grid-column: 1 / -1; grid-row: 3; position: relative; z-index: 7; min-width: 0; }
 				cad-status-bar { grid-column: 2; grid-row: 5; min-height: 0; }
 				cad-status-bar.hidden { display: none; }
@@ -143,7 +150,8 @@ class CadTemplateWorkspace extends CustomHTMLElement {
 			</style>
 			${page ? html`
 				<cad-menu-bar .menu=${page.menu} .recent=${page.recentEntries()} .cloudReady=${apiConfigured()} .driveReady=${driveConfigured()} .measuring=${page.measuring} .sketching=${!!page.sketching} .assembly=${page.isAssembly()} .openPart=${!!document && !page.isAssembly()} .shown=${page.panelsShown()} @menu=${(event: CustomEvent) => page.onMenu(event)} @action=${(event: CustomEvent) => page.onAction(event)}></cad-menu-bar>
-				<cad-document-tabs .tabs=${page.documentTabs()} .active=${document?.id || ''} @pick=${(event: CustomEvent) => page.openTab(event.detail.id)} @close=${(event: CustomEvent) => page.closeTab(event.detail.id)} @title=${(event: CustomEvent) => page.renameFile(event.detail.name, event.detail.id)} @order=${(event: CustomEvent) => page.orderTabs(event.detail.ids || [])}></cad-document-tabs>
+				<cad-document-tabs .tabs=${page.documentTabs()} .active=${document?.id || ''} @pick=${(event: CustomEvent) => page.openTab(event.detail.id)} @close=${(event: CustomEvent) => page.closeTab(event.detail.id)} @tab-menu=${(event: CustomEvent) => this.openTabMenu(event)} @title=${(event: CustomEvent) => page.renameFile(event.detail.name, event.detail.id)} @order=${(event: CustomEvent) => page.orderTabs(event.detail.ids || [])}></cad-document-tabs>
+				<cad-context-menu .open=${!!tabMenu} .x=${tabMenu?.x || 0} .y=${tabMenu?.y || 0} .items=${[{ id: 'close', label: 'Close' }, { id: 'close-others', label: 'Close others', disabled: tabCount < 2 }, { id: 'close-all', label: 'Close all' }]} @pick=${(event: CustomEvent) => this.pickTabMenu(String(event.detail.id || ''))} @close=${() => this.shutTabMenu()}></cad-context-menu>
 				<cad-toolbar .tool=${page.tool} .sketching=${!!page.sketching} .measuring=${!!page.measuring} .assembly=${page.isAssembly()} .constraint=${page.constraint || ''} .order=${page.toolOrder || []} .usage=${page.toolUsage || {}} .frequent=${!!page.toolFrequent} .guide=${page.guideRing()} @arrange=${(event: CustomEvent) => page.arrangeTools(event.detail.order)} @sketch=${() => page.toggleSketch()} @measure=${() => page.toggleMeasure()} @tool=${(event: CustomEvent) => page.setTool(event.detail.tool)} @constraint=${(event: CustomEvent) => page.addConstraint(String(event.detail.type || ''))} @command=${(event: CustomEvent) => page.runCommand(event.detail.command)}></cad-toolbar>
 				${narrow && left.length ? page.panelRail('left') : ''}
 				${narrow ? (page.drawer === 'left' ? page.dockHost('left', true) : '') : page.dockHost('left')}
@@ -185,6 +193,31 @@ class CadTemplateWorkspace extends CustomHTMLElement {
 	disconnected() {
 		this.displayObserver?.disconnect();
 		this.displayObserver = null;
+	}
+
+	/** Show the tab menu at the pointer. */
+	openTabMenu(event: CustomEvent) {
+		this.tabMenu = { id: String(event.detail.id || ''), x: Number(event.detail.x) || 0, y: Number(event.detail.y) || 0 };
+		this.updateTemplate();
+	}
+
+	/** Hide the tab menu. */
+	shutTabMenu() {
+		this.tabMenu = null;
+		this.updateTemplate();
+	}
+
+	/** Close this tab, the other tabs, or every tab. */
+	pickTabMenu(id: string) {
+		const page = this.page as CadPage | null;
+		const tabId = this.tabMenu?.id || '';
+		this.shutTabMenu();
+
+		if (!page) return;
+
+		if (id === 'close' && tabId) page.closeTab(tabId);
+		else if (id === 'close-others' && tabId) page.closeOtherTabs(tabId);
+		else if (id === 'close-all') page.closeAllTabs();
 	}
 }
 
