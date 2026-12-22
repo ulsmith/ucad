@@ -69,7 +69,7 @@ test('the compass turns, nudges, and fits the cube', async () => {
 	expect(css).toContain('.pair.left, .pair.right { top: 50%; flex-direction: column;');
 	expect(compass.shadowRoot?.querySelector('.compass button.hub')).toBeNull();
 	expect(css).toContain('min-width: 24px');
-	expect(css).toContain('max(24px');
+	expect(css).toContain('--mark: 24px');
 	compass.turning = false;
 	compass.propertyChanged();
 	await new Promise((resolve) => setTimeout(resolve, 40));

@@ -6,6 +6,7 @@
 - improve the thread cut rebuilds, halfing the time it takes to rebuild a thread cut.
 - Add full proper constraints management system with both sketch and solid constraints.
 - Realign the architecture of the scaffolding, templates and workspaces to be more modular and easier to extend.
+- bug with cut out on specific part
 
 # 0.0.10
 

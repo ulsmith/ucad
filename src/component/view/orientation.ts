@@ -32,7 +32,7 @@ class CadOrientation extends CustomHTMLElement {
 		const turning = this.turning !== false;
 		return html`
 			<style>
-				:host { position: relative; display: flex; align-items: center; justify-content: center; box-sizing: border-box; width: 100%; height: 100%; min-height: calc(var(--cube, 120px) + 12px); padding: 6px; overflow: hidden; --mark: max(24px, min(calc(var(--cube, 120px) * 0.15), calc(var(--cube, 120px) / 4))); }
+				:host { position: relative; display: flex; align-items: center; justify-content: center; box-sizing: border-box; width: 100%; height: 100%; min-height: calc(var(--cube, 120px) + 12px); padding: 6px; overflow: hidden; --mark: 24px; }
 				.compass { flex: none; position: relative; display: block; width: var(--cube, 120px); height: var(--cube, 120px); }
 				canvas.compass { position: absolute; top: calc(var(--mark) * 0.62); left: calc(var(--mark) * 0.62); display: block; width: calc(100% - var(--mark) * 1.24); height: calc(100% - var(--mark) * 1.24); border-radius: 4px; background: transparent; cursor: pointer; }
 				.pair { position: absolute; z-index: 1; display: flex; }
