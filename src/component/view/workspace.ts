@@ -368,7 +368,7 @@ class CadWorkspace extends CustomHTMLElement {
 		if (property === 'documents') cadDocument.setDocuments((value as typeof cadDocument.documents) || []);
 		if (property === 'tabs') cadDocument.setTabs((value as typeof cadDocument.tabs) || []);
 		if (property === 'selected' || property === 'picked') cadDocument.setSelection(String(this.selected || ''), this.picked || []);
-		if (property === 'user') sessionStore.setUser(value as typeof sessionStore.user);
+		if (property === 'user' && this.isConnected) sessionStore.setUser(value as typeof sessionStore.user);
 		if (property === 'consent') sessionStore.setConsent(value as typeof sessionStore.consent);
 		if (property === 'signing') sessionStore.setSigning(!!value);
 		if (property === 'offline') sessionStore.setOffline(!!value);

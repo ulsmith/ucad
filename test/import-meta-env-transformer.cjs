@@ -10,7 +10,7 @@ const testEnv = {
 	VITE_GOOGLE_APP_ID: '',
 };
 
-const version = 1;
+const version = 2;
 const name = 'import-meta-env';
 
 function isImportMeta(node) {
@@ -31,7 +31,13 @@ function factory() {
 
 			if (ts.isPropertyAccessExpression(node) && ts.isPropertyAccessExpression(node.expression) && node.expression.name.text === 'env' && isImportMeta(node.expression.expression)) {
 				const key = node.name.text;
-				if (key === 'PROD') return ts.factory.createFalse();
+				if (key === 'PROD') {
+					const prod = ts.factory.createPropertyAccessExpression(
+						ts.factory.createPropertyAccessExpression(ts.factory.createIdentifier('globalThis'), '__cadEnv'),
+						ts.factory.createIdentifier('PROD'),
+					);
+					return ts.factory.createParenthesizedExpression(ts.factory.createBinaryExpression(prod, ts.SyntaxKind.EqualsEqualsEqualsToken, ts.factory.createTrue()));
+				}
 				if (key === 'DEV') return ts.factory.createTrue();
 				if (key === 'MODE') return ts.factory.createStringLiteral('test');
 				const read = ts.factory.createPropertyAccessExpression(

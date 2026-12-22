@@ -1,9 +1,11 @@
-# NEXT
+# 0.1.0
 
 - fix for pivot distance being doubled when using cones to rotate around a pivot.
 - fix for clearing selection on workspace when clicking on empty space.
 - possible fixes for highlighting issues on hover
 - improve the thread cut rebuilds, halfing the time it takes to rebuild a thread cut.
+- Add full proper constraints management system with both sketch and solid constraints.
+- Realign the architecture of the scaffolding, templates and workspaces to be more modular and easier to extend.
 
 # 0.0.10
 

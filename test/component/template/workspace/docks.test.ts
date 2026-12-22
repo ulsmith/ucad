@@ -36,3 +36,45 @@ test('a dock lists its panels and can move, hide, or reset one', async () => {
 	expect(events).toContain('hide:properties');
 	docks.remove();
 });
+
+/** Give a dock a size so a splitter drag can measure the panels. */
+function sized(docks: HTMLElement) {
+	const dock = docks.shadowRoot?.querySelector('.dock') as HTMLElement;
+	Object.defineProperty(dock, 'clientHeight', { configurable: true, value: 480 });
+	for (const panel of dock.querySelectorAll('.panel')) Object.defineProperty(panel, 'offsetHeight', { configurable: true, value: 140 });
+}
+
+test('a dock splitter can be hovered, dragged, and reset', async () => {
+	const docks = await shown('cad-docks') as HTMLElement & { side: string; panels: string[]; heights: Record<string, number>; width: number };
+	docks.side = 'left';
+	docks.panels = ['parts', 'orientation', 'section'];
+	docks.heights = { parts: 180, orientation: 120 };
+	docks.width = 0;
+	await new Promise((resolve) => setTimeout(resolve, 40));
+	sized(docks);
+	const grip = docks.shadowRoot?.querySelector('.splitter[data-resize="parts"]') as HTMLElement;
+	grip.dispatchEvent(new PointerEvent('pointerenter', { bubbles: true }));
+	await new Promise((resolve) => setTimeout(resolve, 120));
+	grip.dispatchEvent(new PointerEvent('pointerleave', { bubbles: true }));
+	const heights: Record<string, number>[] = [];
+	docks.addEventListener('heights', (event) => heights.push((event as CustomEvent).detail.heights));
+	grip.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0, clientY: 40, pointerId: 1 }));
+	grip.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, clientY: 90, pointerId: 1 }));
+	grip.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerId: 1 }));
+	expect(heights.length).toBeGreaterThan(0);
+	const properties = docks.shadowRoot?.querySelector('.splitter[data-resize="orientation"]') as HTMLElement;
+	properties.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
+	expect(docks.heights.orientation).toBeUndefined();
+	docks.panels = ['parts', 'orientation'];
+	docks.heights = {};
+	await new Promise((resolve) => setTimeout(resolve, 40));
+	sized(docks);
+	expect(docks.shadowRoot?.querySelector('.splitter')).toBeTruthy();
+	const open = docks.shadowRoot?.querySelector('.splitter[data-resize="parts"]') as HTMLElement;
+	open.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 1, clientY: 40, pointerId: 2 }));
+	open.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0, clientY: 40, pointerId: 3 }));
+	open.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, clientY: 80, pointerId: 3 }));
+	open.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, clientY: 40, pointerId: 3 }));
+	open.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerId: 3 }));
+	docks.remove();
+});
