@@ -393,7 +393,17 @@ test('the viewport draws a part and answers the pointer', async () => {
 	view.nudgeView('left');
 	view.holdNudge(pointer('pointerdown', { button: 0 }), 'up');
 	view.stopNudge();
+	view.turnView('left');
 	view.centerView();
+	const posed = view as unknown as { camera: { position: { x: number; y: number; z: number } }; controls: { target: { x: number; y: number; z: number } } };
+	expect(posed.controls.target.x).toBe(0);
+	expect(posed.controls.target.y).toBe(0);
+	expect(posed.controls.target.z).toBe(0);
+	const reach = Math.hypot(posed.camera.position.x, posed.camera.position.y, posed.camera.position.z);
+	const home = Math.hypot(90, 70, 110);
+	expect(posed.camera.position.x / reach).toBeCloseTo(90 / home);
+	expect(posed.camera.position.y / reach).toBeCloseTo(70 / home);
+	expect(posed.camera.position.z / reach).toBeCloseTo(110 / home);
 	const held = view as unknown as { solidMenu: unknown; closeSolidMenu: () => void; sketchAnchor: unknown; move: string };
 	held.sketchAnchor = null;
 	held.move = '';

@@ -33,7 +33,7 @@
     {
       "title": "Orientation",
       "figure": "mark.svg",
-      "rule": "Orientation is the cube at the side. Click a face to look straight at it.",
+      "rule": "Orientation is the cube at the side. Click a face to look straight at it. Each side has two arrows: the rotate arrow turns the view, and the chevron moves the workspace. Center at the top right of the panel centres the workspace and restores the equal view.",
       "steps": []
     },
     {

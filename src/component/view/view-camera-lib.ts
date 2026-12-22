@@ -125,9 +125,10 @@ export function viewOffset(name, distance) {
 	);
 }
 
+/** The orientation cube, with CAD X, Y, and Z on the positive axes. */
 export function compassScene() {
 	const scene = new THREE.Scene();
-	const cube = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), [
+	const cube = new THREE.Mesh(new THREE.BoxGeometry(0.88, 0.88, 0.88), [
 		faceMaterial('Right', 'v'),
 		faceMaterial('Left', 'v'),
 		faceMaterial('Top', 'v'),
@@ -139,20 +140,57 @@ export function compassScene() {
 	edges.renderOrder = 2;
 	scene.add(cube);
 	scene.add(edges);
-	scene.add(compassAxis(new THREE.Vector3(1, 0, 0), 0xc45c4a));
-	scene.add(compassAxis(new THREE.Vector3(0, 1, 0), 0x7dcea0));
-	scene.add(compassAxis(new THREE.Vector3(0, 0, 1), 0x6f8fbf));
+	// CAD (x, y, z) sits in the view as (x, z, -y), matching projectLocal.
+	scene.add(compassAxis(new THREE.Vector3(1, 0, 0), 0xc45c4a, 'X'));
+	scene.add(compassAxis(new THREE.Vector3(0, 0, -1), 0x7dcea0, 'Y'));
+	scene.add(compassAxis(new THREE.Vector3(0, 1, 0), 0x6f8fbf, 'Z'));
 	return scene;
 }
 
-export function compassAxis(direction, color) {
-	const geometry = new THREE.BufferGeometry().setFromPoints([
-		direction.clone().multiplyScalar(-0.62),
-		direction.clone().multiplyScalar(0.62),
-	]);
-	const line = new THREE.Line(geometry, new THREE.LineBasicMaterial({ color, depthTest: false }));
-	line.renderOrder = 1;
-	return line;
+/** One coloured CAD axis through the cube, with its letter at the positive tip. */
+export function compassAxis(direction, color, name) {
+	const group = new THREE.Group();
+	const from = -0.52;
+	const to = 0.7;
+	const shaft = new THREE.Mesh(
+		new THREE.CylinderGeometry(0.032, 0.032, to - from, 10),
+		new THREE.MeshBasicMaterial({ color, depthTest: false }),
+	);
+	shaft.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), direction.clone().normalize());
+	shaft.position.copy(direction).multiplyScalar((from + to) / 2);
+	shaft.renderOrder = 1;
+	group.add(shaft);
+	group.add(compassLabel(name, direction.clone().multiplyScalar(0.66)));
+	return group;
+}
+
+/** A camera-facing letter at the positive end of a compass axis. */
+export function compassLabel(name, position) {
+	const canvas = document.createElement('canvas');
+	canvas.width = 128;
+	canvas.height = 128;
+	const context = canvas.getContext('2d');
+	context.clearRect(0, 0, 128, 128);
+	context.font = '700 92px sans-serif';
+	context.textAlign = 'center';
+	context.textBaseline = 'middle';
+	context.lineJoin = 'round';
+	context.lineWidth = 14;
+	context.strokeStyle = '#14161a';
+	context.strokeText(name, 64, 68);
+	context.fillStyle = '#f4f7fb';
+	context.fillText(name, 64, 68);
+	const texture = new THREE.CanvasTexture(canvas);
+	texture.colorSpace = THREE.SRGBColorSpace;
+	texture.generateMipmaps = false;
+	texture.minFilter = THREE.LinearFilter;
+	texture.magFilter = THREE.LinearFilter;
+	const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: texture, depthTest: false, transparent: true }));
+	sprite.name = name;
+	sprite.position.copy(position);
+	sprite.scale.set(0.32, 0.32, 1);
+	sprite.renderOrder = 3;
+	return sprite;
 }
 
 export function faceMaterial(name, turn) {

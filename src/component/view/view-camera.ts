@@ -287,6 +287,7 @@ export class CadViewCamera extends CustomHTMLElement {
 		};
 	}
 
+	/** Points the compass camera with the view, and hides a letter that faces the camera. */
 	aimCompass() {
 		if (!this.page.compassCamera || !this.page.camera) return;
 		const target = this.page.controls?.target;
@@ -297,6 +298,13 @@ export class CadViewCamera extends CustomHTMLElement {
 		this.page.compassCamera.position.copy(compassOffset);
 		this.page.compassCamera.up.copy(this.page.camera.up);
 		this.page.compassCamera.lookAt(0, 0, 0);
+		const reach = this.page.compassCamera.position.length();
+		this.page.compass?.traverse((child) => {
+
+			if (!child.isSprite) return;
+
+			child.visible = Math.abs(child.position.dot(this.page.compassCamera.position)) < 0.82 * child.position.length() * reach;
+		});
 	}
 
 	paintCompass(width, height) {
@@ -325,12 +333,18 @@ export class CadViewCamera extends CustomHTMLElement {
 		this.page.blitCompass(opacity);
 	}
 
+	/** The orientation canvas the compass is painted onto. */
 	compassCanvas(): HTMLCanvasElement | null {
-		const root = this.page.getRootNode();
-		if (!(root instanceof ShadowRoot)) return null;
-		const host = root.querySelector('cad-orientation');
-		const canvas = host?.shadowRoot?.querySelector('canvas.compass');
-		return canvas instanceof HTMLCanvasElement ? canvas : null;
+		let root: Node | null = this.page.getRootNode();
+		while (root instanceof ShadowRoot) {
+			const host = root.querySelector('cad-orientation');
+			const canvas = host?.shadowRoot?.querySelector('canvas.compass');
+
+			if (canvas instanceof HTMLCanvasElement) return canvas;
+			root = root.host.getRootNode();
+		}
+
+		return null;
 	}
 
 	blitCompass(opacity) {
@@ -437,17 +451,22 @@ export class CadViewCamera extends CustomHTMLElement {
 		this.page.turnRepeat = 0;
 	}
 
+	/** Recentre the workspace and restore the equal isometric view. */
 	centerView() {
 		if (!this.page.camera || !this.page.controls) return;
+
+		const camera = this.page.camera;
 		const target = this.page.controls.target;
-		this.page.camera.position.x -= target.x;
-		this.page.camera.position.y -= target.y;
-		this.page.camera.position.z -= target.z;
+		const distance = Math.max(camera.position.distanceTo(target), 1);
+		this.page.restoring = true;
 		target.set(0, 0, 0);
-		this.page.camera.lookAt(target);
+		camera.up.set(0, 1, 0);
+		camera.position.copy(compassOffset.set(90, 70, 110).normalize().multiplyScalar(distance));
+		camera.lookAt(target);
 		if (this.page.controls._sphericalDelta) this.page.controls._sphericalDelta.set(0, 0, 0);
 		if (this.page.controls._panOffset) this.page.controls._panOffset.set(0, 0, 0);
 		this.page.controls.update();
+		this.page.restoring = false;
 	}
 
 	nudgeView(direction) {
