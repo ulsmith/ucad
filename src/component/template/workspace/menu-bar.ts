@@ -1,6 +1,8 @@
 import CustomHTMLElement from 'custom-web-component';
 import { html, svg } from 'lit-html';
 import { hideTip, showTip } from '@/library/tip';
+import { menuTools } from '@/library/toolCatalog';
+import { session } from '@/store/session';
 import '../../common/menu';
 
 /**
@@ -8,80 +10,14 @@ import '../../common/menu';
  *
  * File, Edit, Sketch, Solids, Constraints, Modify, Compound, Tools, and View.
  */
-const constraints = [
-	['coincident', 'Coincident'],
-	['horizontal', 'Horizontal'],
-	['vertical', 'Vertical'],
-	['tangent', 'Tangent'],
-	['equal', 'Equal'],
-	['distance', 'Distance'],
-	['diameter', 'Diameter'],
-	['angle', 'Angle'],
-	['parallel', 'Parallel'],
-	['perpendicular', 'Perpendicular'],
-	['concentric', 'Concentric'],
-	['lock', 'Lock'],
-];
-
-const ties = [
-	['flush', 'Flush'],
-	['centre', 'Centre'],
-	['gap', 'Offset'],
-	['coaxial', 'Concentric'],
-	['pin', 'Lock position'],
-];
+const constraints = menuTools('Constraints', 'sketch-constraint');
+const ties = menuTools('Constraints', 'solid-constraint');
 
 /** The menus keep this order. The toolbar can sort the same tools by how often they are used. */
-const sketchTools = [
-	['line', 'Line'],
-	['curve', 'Curve'],
-	['arc', 'Arc'],
-	['center-arc', 'Centre arc'],
-	['circle', 'Circle'],
-	['rectangle', 'Rectangle'],
-	['polygon', 'Polygon'],
-	['text', 'Text'],
-	['trim', 'Trim'],
-];
-
-const solids = [
-	['cube', 'Cube'],
-	['cylinder', 'Cylinder'],
-	['tube', 'Tube'],
-	['cone', 'Cone'],
-	['sphere', 'Sphere'],
-	['torus', 'Torus'],
-	['prism', 'Polygon prism'],
-	['pyramid', 'Pyramid'],
-	['thread', 'Thread'],
-];
-
-const modify = [
-	['extrude', 'Extrude'],
-	['cut', 'Cut'],
-	['new', 'Extrude as new'],
-	['both', 'Extrude both ways'],
-	['until', 'Extrude to face'],
-	['revolve', 'Revolve'],
-	['sweep', 'Sweep'],
-	['loft', 'Loft'],
-	['fillet', 'Round'],
-	['chamfer', 'Chamfer'],
-	['shell', 'Shell'],
-	['slice', 'Slice'],
-	['sheet', 'Sheet'],
-	['bend', 'Bend'],
-	['flat', 'Flat pattern'],
-	['pattern', 'Pattern'],
-	['circular', 'Circular pattern'],
-	['mirror', 'Mirror'],
-];
-
-const compound = [
-	['merge', 'Merge'],
-	['diff', 'Diff'],
-	['intersect', 'Intersect'],
-];
+const sketchTools = menuTools('Sketch', 'tool');
+const solids = menuTools('Solids');
+const modify = menuTools('Modify');
+const compound = menuTools('Compound');
 
 const panels = [
 	['left', 'Left panel'],
@@ -376,13 +312,26 @@ class CadMenuBar extends CustomHTMLElement {
 		window.addEventListener('keydown', this.onMenuEscape, true);
 		this.menuObserver = new ResizeObserver(() => this.fitMenus());
 		this.menuObserver.observe(this);
+		const root = this.getRootNode();
+		if (!(root instanceof ShadowRoot) || (root.host as HTMLElement)?.localName !== 'cad-template-workspace') return;
+		this.stopStore = session.subscribe(() => this.readStore());
+		this.readStore();
 	}
 
 	/** Drops the resize and Escape listeners. */
 	disconnected() {
+		this.stopStore?.();
+		this.stopStore = null;
 		window.removeEventListener('keydown', this.onMenuEscape, true);
 		this.menuObserver?.disconnect();
 		this.menuObserver = null;
+	}
+
+	/** Copy the signed-in person onto the menu bar. */
+	readStore() {
+		this.email = session.user?.email || '';
+		this.guest = !!(session.user && 'guest' in session.user && session.user.guest);
+		this.offline = !!session.offline;
 	}
 
 	/** Places the overflow menu and returns focus when it closes. */

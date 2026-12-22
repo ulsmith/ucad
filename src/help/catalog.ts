@@ -1,4 +1,4 @@
-import { toolbarItemIds } from '@/component/view/toolbar';
+import { toolbarItemIds } from '@/library/toolCatalog';
 import { normalizeGuide, type Guide, type RawGuide } from '@/library/guideSearch';
 
 export { guideForNote } from '@/library/guideSearch';
