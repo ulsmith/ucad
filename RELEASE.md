@@ -1,3 +1,8 @@
+# 0.1.1
+
+- Help for constraints, solid constraints, the tab close menu, and clearing the selection
+- fix for ghost showing at 0,0,0 on move for a split second
+
 # 0.1.0
 
 - fix for pivot distance being doubled when using cones to rotate around a pivot.

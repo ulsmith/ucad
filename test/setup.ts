@@ -119,7 +119,7 @@ if (typeof Element !== 'undefined') {
 	};
 }
 
-const env = { VITE_PORT: '5191', VITE_API_URL: '', VITE_APP_VERSION: '0.1.0', VITE_GOOGLE_CLIENT_ID: '', VITE_GOOGLE_API_KEY: '', VITE_GOOGLE_APP_ID: '', PROD: false };
+const env = { VITE_PORT: '5191', VITE_API_URL: '', VITE_APP_VERSION: '0.1.1', VITE_GOOGLE_CLIENT_ID: '', VITE_GOOGLE_API_KEY: '', VITE_GOOGLE_APP_ID: '', PROD: false };
 (globalThis as typeof globalThis & { __cadEnv: typeof env }).__cadEnv = env;
 
 const fontBytes = readFileSync(path.join(process.cwd(), 'src/assets/fonts/LiberationSans-Regular.ttf'));
