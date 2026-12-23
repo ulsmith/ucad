@@ -2,13 +2,21 @@
   "id": "file",
   "title": "File",
   "group": "File",
-  "words": ["file", "new", "open", "save", "export", "recent", "insert", "assembly", "stl", "step"],
+  "words": ["file", "new", "open", "save", "export", "recent", "insert", "assembly", "stl", "step", "tab", "tabs", "close"],
   "pages": [
     {
       "title": "New part",
       "figure": "mark.svg",
       "rule": "File, New, Part starts an empty part in its own tab.",
       "steps": []
+    },
+    {
+      "title": "Tabs",
+      "figure": "mark.svg",
+      "rule": "Each open part or assembly has a tab. The cross closes that tab. Right-click a tab for Close, Close others, and Close all.",
+      "steps": [
+        { "text": "A part with unsaved changes asks before it closes. Cancel leaves it open." }
+      ]
     },
     {
       "title": "New assembly",

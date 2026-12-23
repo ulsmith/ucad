@@ -27,7 +27,7 @@
     {
       "title": "Parts",
       "figure": "mark.svg",
-      "rule": "Parts is the tree of the model. Click a name to select it. Press and hold a name for its menu. The eye hides that part.",
+      "rule": "Parts is the tree of the model. Click a name to select it. Press and hold a name for its menu. The eye hides that part. A number on a row is how many constraints that shape or solid holds. Click empty space in the view to clear the selection.",
       "steps": []
     },
     {
@@ -39,7 +39,7 @@
     {
       "title": "Properties",
       "figure": "mark.svg",
-      "rule": "Properties is where a selected part shows its sizes. Change a number there and the part follows.",
+      "rule": "Properties is where a selected part shows its sizes. Change a number there and the part follows. A selected constraint shows Distance, Diameter, Angle, or Gap.",
       "steps": []
     },
     {

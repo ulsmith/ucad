@@ -23,6 +23,14 @@
   ],
   "pages": [
     {
+      "title": "Hold a solid",
+      "figure": "draw.svg",
+      "rule": "Solid constraints place one solid against another. Finish the sketch first, and open a part. They take a dropped solid or an extrude that sits square. The first solid stays.",
+      "steps": [
+        { "text": "Constraints, then a Solids command. Pick the solids, or pick them first." }
+      ]
+    },
+    {
       "title": "Flush",
       "figure": "draw.svg",
       "rule": "Flush sits two solids face to face. The first one stays. Finish the sketch first.",
@@ -41,7 +49,7 @@
     {
       "title": "Gap",
       "figure": "draw.svg",
-      "rule": "Offset keeps a gap between two solids. Change the gap in Properties.",
+      "rule": "Offset keeps a gap between two solids. Select the Offset, then change the gap in Properties.",
       "steps": [
         { "tool": "gap", "text": "Constraints, Offset. Pick the solid that stays, then the one that moves." }
       ]
@@ -60,6 +68,14 @@
       "rule": "Lock position holds a solid where it is. Remove the lock to move it.",
       "steps": [
         { "tool": "pin", "text": "Constraints, Lock position. Pick the solid." }
+      ]
+    },
+    {
+      "title": "Remove a solid constraint",
+      "figure": "draw.svg",
+      "rule": "Select a solid. Properties lists its constraints under Constraints, shut until you open it. The number is how many it holds. Parts shows that number on the row. Click a name to highlight the solids it holds. Remove takes the constraint off. Delete does the same when the constraint is selected.",
+      "steps": [
+        { "text": "A locked solid cannot move until you remove the lock." }
       ]
     }
   ]

@@ -120,6 +120,11 @@ test('menus, settings, and the command groups open on their own page', () => {
 	expect(searchGuides(helpGuides, 'settings')[0].guide.id).toBe('settings');
 	expect(searchGuides(helpGuides, 'storage')[0].guide.id).toBe('storage');
 	expect(searchGuides(helpGuides, 'offset')[0].guide.id).toBe('offset');
+	expect(searchGuides(helpGuides, 'constraints')[0].guide.id).toBe('constraints');
+	expect(searchGuides(helpGuides, 'flush')[0].guide.id).toBe('solids-constraints');
+	expect(searchGuides(helpGuides, 'fully defined')[0].guide.id).toBe('constraints');
+	expect(searchGuides(helpGuides, 'close others')[0].guide.id).toBe('file');
+	expect(searchGuides(helpGuides, 'close others')[0].guide.pages[searchGuides(helpGuides, 'close others')[0].page].title).toBe('Tabs');
 	for (const [query, id] of [['sketch', 'sketch-group'], ['solids', 'solids'], ['compound', 'compound'], ['file', 'file'], ['view', 'view']]) {
 		expect(searchGuides(helpGuides, query)[0].guide.id).toBe(id);
 	}

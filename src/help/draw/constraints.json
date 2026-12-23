@@ -9,7 +9,9 @@
     "dimension",
     "relation",
     "diameter",
-    "detach"
+    "detach",
+    "fully defined",
+    "free"
   ],
   "refusals": [
     "horizontal needs a line",
@@ -24,9 +26,18 @@
     "Perpendicular needs two lines",
     "Concentric needs two circles or arcs",
     "Lock needs a point, a line, or a circle",
-    "Start a sketch first."
+    "Start a sketch first.",
+    "Sketch could not solve. A constraint is fighting another one"
   ],
   "pages": [
+    {
+      "title": "Hold a sketch",
+      "figure": "draw.svg",
+      "rule": "Constraints hold a sketch in place. Start a sketch first. The Constraints menu and the Constraints toolbar are the same commands.",
+      "steps": [
+        { "text": "Sketch constraints need an open sketch. Solid constraints wait until the sketch is finished." }
+      ]
+    },
     {
       "title": "Coincident",
       "figure": "draw.svg",
@@ -124,9 +135,23 @@
       ]
     },
     {
+      "title": "Change a size",
+      "figure": "draw.svg",
+      "rule": "Select a Distance, Diameter, or Angle. Properties shows the number. Change it and the sketch follows.",
+      "steps": [
+        { "text": "The sketch in Parts lists every constraint. Click a name to select it." }
+      ]
+    },
+    {
+      "title": "Fully defined",
+      "figure": "draw.svg",
+      "rule": "The line along the bottom says how many ways a sketch can still move. Fully defined means it cannot. Properties says the same on the sketch.",
+      "steps": []
+    },
+    {
       "title": "Remove a constraint",
       "figure": "draw.svg",
-      "rule": "Select a sketch shape or solid. Properties lists its constraints under Constraints, shut until you open it. The number is how many it holds. Click a name to highlight every shape it holds. Remove takes the constraint off every shape it holds.",
+      "rule": "Select a sketch shape. Properties lists its constraints under Constraints, shut until you open it. The number is how many it holds. Parts shows that number on the row. Click a name to highlight every shape it holds. Detach frees a coincident. Remove takes any other constraint off. Delete does the same when the constraint is selected.",
       "steps": [
         { "text": "Finish the sketch if you want. The list stays, and Remove still works." }
       ]
