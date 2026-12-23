@@ -214,7 +214,7 @@ export class CadViewMove extends CustomHTMLElement {
 			holder.add(spin);
 			this.page.group.add(holder);
 			this.page.applyClip();
-			if (!(this.page.gesture?.kind === 'move' && this.page.gesture.moved)) this.page.restPlacer();
+			this.page.restPlacer();
 			return;
 		}
 		const geometry = meshGeometry(placer.mesh);
@@ -244,7 +244,7 @@ export class CadViewMove extends CustomHTMLElement {
 			this.page.group.add(mateHolder);
 		}
 		this.page.applyClip();
-		if (!(this.page.gesture?.kind === 'move' && this.page.gesture.moved)) this.page.restPlacer();
+		this.page.restPlacer();
 	}
 
 	clearPlacerMates() {

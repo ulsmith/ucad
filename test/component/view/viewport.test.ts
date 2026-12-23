@@ -1143,3 +1143,46 @@ test('the viewport turns a pivot, snaps a centre arc, and marks a picked solid',
 	canvas.dispatchEvent(pointer('pointermove', { clientX: 400, clientY: 300 }));
 	view.disconnected();
 });
+
+test('a rebuilt move ghost stays on the solid while a drag is in progress', async () => {
+	window.requestAnimationFrame = () => 1;
+	window.cancelAnimationFrame = () => undefined;
+	HTMLCanvasElement.prototype.getContext = (() => {
+		const context = new Proxy(
+			{},
+			{
+				get(_target, prop) {
+					if (prop === 'createImageData') return (width: number, height: number) => ({ width, height, data: new Uint8ClampedArray(width * height * 4) });
+					if (prop === 'measureText') return () => ({ width: 12 });
+					return () => undefined;
+				},
+				set() {
+					return true;
+				},
+			},
+		);
+		return context;
+	}) as unknown as typeof HTMLCanvasElement.prototype.getContext;
+	const view = await shown() as View & {
+		placer: { id: string; mesh: Mesh; local: boolean; spin: { rx: number; ry: number; rz: number } } | null;
+		placerToken: string;
+		gesture: Record<string, unknown> | null;
+		syncPlacer: () => void;
+		group: { children: { userData?: { kind?: string }; children?: { userData?: { kind?: string }; matrix: { elements: number[] } }[] }[] } | null;
+		placements: { id: string; bodyId: string; local: boolean; x: number; y: number; z: number; rx: number; ry: number; rz: number; anchorX: number; anchorY: number; anchorZ: number }[];
+	};
+	view.bodies = [{ id: 'body-1', features: ['cone-1'], mesh: quad('cone-1.end'), placement }];
+	view.placements = [{ id: 'cone-1', bodyId: 'body-1', local: true, x: 40, y: 40, z: 40, rx: 0, ry: 0, rz: 0, anchorX: 0, anchorY: 0, anchorZ: 0 }];
+	view.move = 'cone-1';
+	view.placer = { id: 'cone-1', mesh: quad('cone-1.end'), local: true, spin: { rx: 0, ry: 0, rz: 0 } };
+	view.draw();
+	view.gesture = { kind: 'move', id: 'cone-1', moved: true, axis: 'xy', dx: 0, dy: 0 };
+	view.placerToken = '';
+	view.syncPlacer();
+	const holder = view.group?.children.find((child) => child.userData?.kind === 'placer');
+	const spin = holder?.children?.find((child) => child.userData?.kind === 'placer-spin');
+	expect(spin?.matrix.elements[12]).toBe(40);
+	expect(spin?.matrix.elements[13]).toBe(40);
+	expect(spin?.matrix.elements[14]).toBe(40);
+	view.disconnected();
+});
