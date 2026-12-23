@@ -148,7 +148,7 @@ export function selectionIndices(mesh, featureIds, whole, boxes, preferBoxes = f
 	const indices = [];
 	for (const id of featureIds) {
 		const part = named ? trianglesFor(mesh, id, boxes || [], preferBoxes) : featureIndices(mesh, id);
-		if (part) indices.push(...part);
+		if (part) for (const index of part) indices.push(index);
 	}
 	return indices.length ? indices : null;
 }

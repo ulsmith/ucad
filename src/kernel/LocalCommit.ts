@@ -469,7 +469,7 @@ function placeMesh(mesh: Mesh, placement: CadDocument['bodies'][number]['placeme
 		const point = applyPoint(placement, [mesh.positions[index], mesh.positions[index + 1], mesh.positions[index + 2]]);
 		positions.push(point[0], point[1], point[2]);
 	}
-	return { positions, indices: [...mesh.indices], groups: mesh.groups };
+	return { positions, indices: Array.from(mesh.indices), groups: mesh.groups };
 }
 
 function joinMeshes(bodies: CadDocument['bodies']): Mesh {
@@ -479,7 +479,7 @@ function joinMeshes(bodies: CadDocument['bodies']): Mesh {
 	for (const body of bodies) {
 		if (!body.mesh?.indices.length) continue;
 		const placed = placeMesh(body.mesh, body.placement);
-		positions.push(...placed.positions);
+		for (const value of placed.positions) positions.push(value);
 		for (const index of placed.indices) indices.push(index + offset);
 		offset += placed.positions.length / 3;
 	}

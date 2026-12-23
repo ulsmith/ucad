@@ -374,7 +374,7 @@ export function packMeshes(meshes: Mesh[]): Mesh {
 	for (const mesh of meshes) {
 		const vertexOffset = positions.length / 3;
 		const indexOffset = indices.length;
-		positions.push(...mesh.positions);
+		for (const value of mesh.positions) positions.push(value);
 		for (const index of mesh.indices) indices.push(index + vertexOffset);
 		for (const group of mesh.groups || []) groups.push({ id: group.id, start: group.start + indexOffset, count: group.count });
 	}

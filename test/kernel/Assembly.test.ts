@@ -96,3 +96,15 @@ test('refreshing an insert takes the new mesh and drops a rollback that is gone'
 	expect(() => refreshInstance(inserted, { ...fresh, id: 'other' } as never)).toThrow(/does not match/);
 	expect(() => refreshInstance(inserted, assembly as never)).toThrow(RebuildError);
 });
+
+test('copying a large insert mesh keeps every vertex', () => {
+	const positions = Array.from({ length: 180000 }, (_, index) => index);
+	const indices = Array.from({ length: 180000 }, (_, index) => index % 3);
+	const part = source();
+	part.bodies[0].mesh = { positions, indices, groups: [{ id: 'side', start: 0, count: 3 }], parts: [{ id: 'cube-1', start: 0, count: 3 }] };
+	const bodies = copyInstanceBodies(part as never);
+	expect(bodies[0].mesh.positions.length).toBe(180000);
+	expect(bodies[0].mesh.positions[179999]).toBe(179999);
+	expect(bodies[0].mesh.indices.length).toBe(180000);
+	expect(bodies[0].mesh.positions).not.toBe(positions);
+});

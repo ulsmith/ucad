@@ -59,8 +59,8 @@ export function meshOfTimed(solid, catalog, linear, angular) {
 			const tri = faceTriangles(face, positions.length / 3, register);
 			if (!tri) continue;
 			const start = indices.length;
-			indices.push(...tri.trianglesIndexes);
-			positions.push(...tri.vertices);
+			for (const index of tri.trianglesIndexes) indices.push(index);
+			for (const value of tri.vertices) positions.push(value);
 			const islands = planarIslands(positions, indices, start, tri.trianglesIndexes.length);
 			if (islands.length > 1) {
 				const rewritten = [];
@@ -95,7 +95,7 @@ export function meshOfTimed(solid, catalog, linear, angular) {
 }
 
 /** Joins coplanar groups that share an edge, so a boolean split still picks as one face. */
-function mergeFaceGroups(positions, indices, groups) {
+export function mergeFaceGroups(positions, indices, groups) {
 	if (groups.length < 2) return groups;
 
 	const parent = groups.map((_, index) => index);
@@ -166,7 +166,7 @@ function mergeFaceGroups(positions, indices, groups) {
 		nextGroups.push({ id: list[0].id, start, count });
 	}
 	indices.length = 0;
-	indices.push(...nextIndices);
+	for (const index of nextIndices) indices.push(index);
 	return nextGroups;
 }
 
@@ -379,7 +379,7 @@ export function meshNamedPieces(pieces, recipe = undefined) {
 			: meshOf(piece.solid, piece.catalog, known || (threaded && cut ? THREAD_MESH : undefined));
 		const vertexBase = positions.length / 3;
 		const indexBase = indices.length;
-		positions.push(...mesh.positions);
+		for (const value of mesh.positions) positions.push(value);
 		for (const index of mesh.indices) indices.push(index + vertexBase);
 		if (piece.owned && piece.solid) {
 			try {

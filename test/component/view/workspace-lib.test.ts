@@ -187,3 +187,14 @@ test('workspace helpers pack meshes, tabs, layout, and sketch ghosts', () => {
 	expect(dragBy({ axis: 'rx', turn: 15 })).toMatch(/15/);
 	expect(dragBy({ dx: 1, dy: 2, dz: 3 })).toMatch(/Dragged/);
 });
+
+test('joining a large placed mesh keeps every vertex', () => {
+	const positions = Array.from({ length: 180000 }, (_, index) => index);
+	const joined = joinPlaced(
+		[{ mesh: { positions, indices: [0, 1, 2] }, placement: { x: 0, y: 0, z: 0, rx: 0, ry: 0, rz: 0 } } as never],
+		{ x: 0, y: 0, z: 0, rx: 0, ry: 0, rz: 0 },
+	);
+	expect(joined?.positions.length).toBe(180000);
+	expect(joined?.positions[179999]).toBe(179999);
+	expect(joined?.indices).toEqual([0, 1, 2]);
+});

@@ -149,3 +149,17 @@ test('a failed replay, a moved body, and an assembly mesh still export', async (
 	expect(placed.reply.instances?.[0].placement.x).toBe(3);
 	await expect(importPart('part-9', applyCommand(createBlank('part-9', 'Block'), { command: 'cube' }))).resolves.toMatchObject({ id: 'part-9' });
 });
+
+test('exporting a large body mesh keeps every triangle', async () => {
+	const positions = Array.from({ length: 180000 }, (_, index) => index % 97);
+	const indices = Array.from({ length: 180000 }, (_, index) => index % 3);
+	const large = { positions, indices, groups: [] };
+	const document = createBlank('part-large', 'Large');
+	document.bodies = [
+		{ id: 'body-1', features: [], placement: identityPlacement(), mesh: large },
+		{ id: 'body-2', features: [], placement: identityPlacement(), mesh },
+	];
+	expect(await exportStl(document)).toMatch(/^solid Large/);
+	document.bodies = [{ id: 'body-1', features: [], placement: { ...identityPlacement(), x: 4 }, mesh: large }];
+	expect(await exportStl(document)).toMatch(/^solid Large/);
+});

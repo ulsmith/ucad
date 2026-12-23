@@ -159,8 +159,8 @@ export function refreshInstance(instance: Instance, source: CadDocument): Instan
 
 function cloneMesh(mesh: Mesh): Mesh {
 	return {
-		positions: [...mesh.positions],
-		indices: [...mesh.indices],
+		positions: Array.from(mesh.positions),
+		indices: Array.from(mesh.indices),
 		groups: mesh.groups ? mesh.groups.map((group) => ({ ...group })) : undefined,
 		parts: mesh.parts ? mesh.parts.map((part) => ({ ...part })) : undefined,
 	};

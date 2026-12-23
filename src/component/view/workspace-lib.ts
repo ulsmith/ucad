@@ -191,7 +191,7 @@ export function joinPlaced(bodies: Body[], placement: { x: number; y: number; z:
 		if (!body.mesh?.indices?.length) continue;
 		const placed = placeMesh(body.mesh, composePlacements(placement, body.placement));
 		const offset = positions.length / 3;
-		positions.push(...placed.positions);
+		for (const value of placed.positions) positions.push(value);
 		for (const index of placed.indices) indices.push(index + offset);
 	}
 	return indices.length ? { positions, indices } : null;
