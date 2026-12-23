@@ -266,6 +266,7 @@ export function tagPart(mesh, id) {
 	return { ...mesh, parts: [{ id, start: 0, count: mesh.indices?.length || 0 }] };
 }
 
+/** Joins separately meshed roots into one body mesh, keeping each root's triangle range. */
 export function packParts(items) {
 	const positions = [];
 	const indices = [];
@@ -276,7 +277,7 @@ export function packParts(items) {
 		if (!mesh?.indices?.length) continue;
 		const vertex = positions.length / 3;
 		const start = indices.length;
-		positions.push(...mesh.positions);
+		for (const value of mesh.positions) positions.push(value);
 		for (const index of mesh.indices) indices.push(index + vertex);
 		for (const group of mesh.groups || []) groups.push({ id: group.id, start: group.start + start, count: group.count });
 		parts.push({ id: item.id, start, count: mesh.indices.length });

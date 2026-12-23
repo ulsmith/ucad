@@ -729,3 +729,19 @@ test('a cut matching a tube bore stays closed when a cube overlaps the hole', as
 	expect(cut.bodies[0].indices.length).toBeGreaterThan(0);
 	expect(holeWallCracks(cut.bodies[0], 17, 10, 4)).toBe(0);
 }, 120000);
+
+test('packing a large root mesh keeps every vertex', async () => {
+	const { packParts } = await import('@/worker/geometryCache');
+	const positions = Array.from({ length: 180000 }, (_, index) => index);
+	const packed = packParts([
+		{ id: 'merge-8', mesh: { positions, indices: [0, 1, 2], groups: [{ id: 'merge-8.body', start: 0, count: 3 }] } },
+		{ id: 'cylinder-11', mesh: { positions: [1, 2, 3], indices: [0, 0, 0], groups: [{ id: 'cylinder-11.body', start: 0, count: 3 }] } },
+	]);
+	expect(packed.positions.length).toBe(180003);
+	expect(packed.positions[179999]).toBe(179999);
+	expect(packed.indices).toEqual([0, 1, 2, 60000, 60000, 60000]);
+	expect(packed.parts).toEqual([
+		{ id: 'merge-8', start: 0, count: 3 },
+		{ id: 'cylinder-11', start: 3, count: 3 },
+	]);
+});
