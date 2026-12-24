@@ -154,3 +154,25 @@ test('shortcuts save, browse, undo, and leave the current mode', async () => {
 	expect(page.menu).toBe('');
 	keys.remove();
 });
+
+test('arrow keys in a field hold the move until the key is released', async () => {
+	const { keys, page } = keysPage();
+	await new Promise((resolve) => setTimeout(resolve, 40));
+	const input = document.createElement('input');
+	document.body.appendChild(input);
+	page.nudgeHeld = false;
+	page.pendingPose = { 'cube-1': { featureId: 'cube-1', x: 2, y: 0, z: 0, rx: 0, ry: 0, rz: 0 } };
+	page.poseTimer = 0;
+	page.flushPose = async () => undefined;
+	page.pendingPlacement = null;
+	const down = new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true, cancelable: true });
+	Object.defineProperty(down, 'composedPath', { value: () => [input] });
+	keys.hold(down);
+	expect(page.nudgeHeld).toBe(true);
+	keys.release(new KeyboardEvent('keyup', { key: 'ArrowUp', bubbles: true }));
+	expect(page.nudgeHeld).toBe(false);
+	expect(page.poseTimer).toBeTruthy();
+	clearTimeout(page.poseTimer);
+	input.remove();
+	keys.remove();
+});

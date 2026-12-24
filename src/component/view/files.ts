@@ -707,6 +707,7 @@ export class CadFiles extends CustomHTMLElement {
 			clearTimeout(this.page.placementTimer);
 			this.page.placementTimer = 0;
 		}
+		this.page.nudgeHeld = false;
 		if (this.page.pendingParameters) await this.page.flushParameters();
 		if (this.page.pendingPlacement) await this.page.flushPlacement();
 		if (this.page.pendingOffset) await this.page.flushOffset();

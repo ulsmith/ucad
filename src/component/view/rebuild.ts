@@ -424,7 +424,7 @@ export class CadRebuild extends CustomHTMLElement {
 					id: `${instance.id}:${body.id}`,
 					name: body.name || instance.name,
 					features: (body.features || []).map((featureId) => `${instance.id}:${featureId}`),
-					placement: composePlacements(instance.placement, body.placement),
+					placement: composePlacements(this.page.placeGhost === instance.id && this.page.placeRest ? this.page.placeRest : instance.placement, body.placement),
 					mesh: prefixMesh(mesh, instance.id),
 					...(instance.colour || body.colour ? { colour: instance.colour || body.colour } : {}),
 					...(body.apart ? { apart: true } : {}),
@@ -497,7 +497,9 @@ export class CadRebuild extends CustomHTMLElement {
 			if (cutShowing && body.id === diff?.target) return [];
 			const mesh = this.page.shownMesh(body);
 			if (!mesh?.indices?.length) return [];
-			return [mesh === body.mesh ? body : { ...body, mesh }];
+			const shown = mesh === body.mesh ? body : { ...body, mesh };
+			if (this.page.placeGhost === body.id && this.page.placeRest) return [{ ...shown, placement: this.page.placeRest }];
+			return [shown];
 		});
 		if (cutShowing && diff?.target) {
 			fused.unshift({

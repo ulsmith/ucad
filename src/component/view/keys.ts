@@ -19,7 +19,13 @@ export class CadKeys extends CustomHTMLElement {
 		return html`<style>:host { display: none; }</style>`;
 	}
 
+	/** Mark an arrow key as held while a number field is stepping. */
+	hold(event: KeyboardEvent) {
+		if ((event.key === 'ArrowUp' || event.key === 'ArrowDown') && typingTarget(event)) this.page.nudgeHeld = true;
+	}
+
 	nudge(event: KeyboardEvent) {
+		this.hold(event);
 		const chord = event.ctrlKey || event.metaKey;
 		const key = event.key.toLowerCase();
 		if (chord && key === 's') {
@@ -184,6 +190,20 @@ export class CadKeys extends CustomHTMLElement {
 		if (this.page.menu) {
 			event.preventDefault();
 			this.page.menu = '';
+		}
+	}
+
+	/** After an arrow key is released, wait a moment and then commit the waiting move. */
+	release(event: KeyboardEvent) {
+		if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
+		this.page.nudgeHeld = false;
+		if (this.page.pendingPose) {
+			clearTimeout(this.page.poseTimer);
+			this.page.poseTimer = setTimeout(() => { void this.page.flushPose(); }, 180);
+		}
+		if (this.page.pendingPlacement) {
+			clearTimeout(this.page.placementTimer);
+			this.page.placementTimer = setTimeout(() => { void this.page.flushPlacement(); }, 180);
 		}
 	}
 }

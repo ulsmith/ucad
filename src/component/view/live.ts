@@ -279,7 +279,7 @@ export class CadLive extends CustomHTMLElement {
 			this.page.liveBehind = 0;
 			return;
 		}
-		if (this.page.playing || this.page.editing || this.page.pendingParameters || this.page.pendingPlacement || this.page.pendingOffset || this.page.pendingPose || this.page.poseTimer) {
+		if (this.page.playing || this.page.editing || this.page.pendingParameters || this.page.pendingPlacement || this.page.pendingOffset || this.page.pendingPose || this.page.poseTimer || this.page.placementTimer || this.page.nudgeHeld || this.page.poseFlight || this.page.placeGhost) {
 			this.page.liveBehind = Math.max(this.page.liveBehind || 0, version);
 			return;
 		}

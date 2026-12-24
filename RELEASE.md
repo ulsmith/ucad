@@ -1,3 +1,10 @@
+# 0.1.2
+
+- Position arrows move a ghost, then draw the part after you pause
+- fix for moving a chamfered part losing its edges
+- fix for large solids hitting maximum call stack size when packing meshes
+- fix for cannot add object to root node
+
 # 0.1.1
 
 - Help for constraints, solid constraints, the tab close menu, and clearing the selection

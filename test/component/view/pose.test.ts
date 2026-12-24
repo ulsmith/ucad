@@ -100,6 +100,45 @@ test('pose moves a solid, sets a pivot, and writes a sketch pose', async () => {
 	}
 });
 
+test('a held arrow keeps the pose ghost until the move pauses', async () => {
+	const page = await guestPage();
+	try {
+		const document = await seedCube(page);
+		const cube = document.features.find((feature) => feature.type === 'cube');
+		if (!cube) throw new Error('The cube was not added.');
+		page.poseFeature(cube.id, 'x', 4);
+		expect(page.pendingPose).toBeTruthy();
+		expect(page.poseGhost).toBe(cube.id);
+		page.nudgeHeld = true;
+		await page.flushPose();
+		expect(page.pendingPose).toBeTruthy();
+		expect(page.document?.parameters?.[`${cube.id}.x`]).toBe(4);
+		page.nudgeHeld = false;
+		await page.flushPose();
+		await settled(page);
+		expect(page.pendingPose).toBeFalsy();
+		expect(page.document?.parameters?.[`${cube.id}.x`]).toBe(4);
+		const body = page.document?.bodies?.[0];
+		if (!body) throw new Error('The body was not added.');
+		const restX = body.placement.x;
+		page.queuePlacement(body.id, { x: 6 });
+		expect(page.placeGhost).toBe(body.id);
+		expect(page.displayBodies().find((item) => item.id === body.id)?.placement.x).toBe(restX);
+		expect(page.document?.bodies?.[0]?.placement.x).toBe(6);
+		page.nudgeHeld = true;
+		await page.flushPlacement();
+		expect(page.pendingPlacement).toBeTruthy();
+		page.nudgeHeld = false;
+		await page.flushPlacement();
+		await settled(page);
+		expect(page.placeGhost).toBe('');
+		expect(page.document?.bodies?.[0]?.placement.x).toBe(6);
+	} finally {
+		await settled(page);
+		page.remove();
+	}
+});
+
 test('a locked solid and an assembly part refuse a move', async () => {
 	const page = await guestPage();
 	try {

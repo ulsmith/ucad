@@ -510,7 +510,7 @@ export class CadPose extends CustomHTMLElement {
 		const where = axis.startsWith('r') ? `${name} is turned ${value}° about its ${nudged ? 'pivot' : 'centre'}.` : `${name} is at ${number('x')}, ${number('y')}, ${number('z')}.`;
 		this.page.status = `${where} A ghost shows where it will sit. It draws when you pause.`;
 		clearTimeout(this.page.poseTimer);
-		this.page.poseTimer = setTimeout(() => { void this.page.flushPose(); }, 100);
+		this.page.poseTimer = setTimeout(() => { void this.page.flushPose(); }, 180);
 	}
 
 	armPoseGhost(id: string) {
@@ -555,17 +555,28 @@ export class CadPose extends CustomHTMLElement {
 	}
 
 	async flushPose() {
+		if (this.page.nudgeHeld) {
+			clearTimeout(this.page.poseTimer);
+			this.page.poseTimer = setTimeout(() => { void this.page.flushPose(); }, 180);
+
+			return;
+		}
+		if (this.page.poseFlight) {
+			this.page.poseAgain = true;
+
+			return;
+		}
 		clearTimeout(this.page.poseTimer);
 		this.page.poseTimer = 0;
 		const pending = this.page.pendingPose as Record<string, { featureId: string; x: number; y: number; z: number; rx: number; ry: number; rz: number; px?: number; py?: number; pz?: number }> | null;
 		if (!pending || !this.page.document) return;
-		this.page.pendingPose = null;
 		const poses = Object.values(pending);
 
 		if (!poses.length) return;
 		const last = poses[poses.length - 1];
 		const feature = this.page.document.features.find((item) => item.id === last.featureId);
 		const name = feature?.name || last.featureId;
+		this.page.poseFlight = true;
 		this.page.status = poses.length === 1 ? `Drawing ${name}.` : `Drawing ${poses.length} parts.`;
 		try {
 			for (const pose of poses) {
@@ -579,7 +590,17 @@ export class CadPose extends CustomHTMLElement {
 				};
 				await this.page.enqueueEdit(() => this.page.postOffset());
 			}
+			const waiting = this.page.pendingPose as Record<string, { featureId: string; x: number; y: number; z: number; rx: number; ry: number; rz: number }> | null;
+			if (waiting) {
+				const next = { ...waiting };
+				for (const pose of poses) {
+					const held = next[pose.featureId];
+					if (held && held.x === pose.x && held.y === pose.y && held.z === pose.z && held.rx === pose.rx && held.ry === pose.ry && held.rz === pose.rz) delete next[pose.featureId];
+				}
+				this.page.pendingPose = Object.keys(next).length ? next : null;
+			}
 		} finally {
+			this.page.poseFlight = false;
 			const replaced = this.page.pendingPose || this.page.moveId;
 			const ghostHeld = poses.length === 1
 				? this.page.poseGhost !== last.featureId
@@ -590,6 +611,13 @@ export class CadPose extends CustomHTMLElement {
 				if (this.page.placer && poses.some((pose) => this.page.placer.id === pose.featureId)) this.page.placer = null;
 				this.page.status = poses.length === 1 ? `${name} is drawn.` : `${poses.length} parts are drawn.`;
 			}
+			if (this.page.poseAgain || this.page.pendingPose) {
+				this.page.poseAgain = false;
+				if (this.page.pendingPose && !this.page.nudgeHeld) {
+					clearTimeout(this.page.poseTimer);
+					this.page.poseTimer = setTimeout(() => { void this.page.flushPose(); }, 180);
+				}
+			}
 		}
 	}
 
@@ -597,9 +625,13 @@ export class CadPose extends CustomHTMLElement {
 		clearTimeout(this.page.poseTimer);
 		this.page.poseTimer = 0;
 		const ghost = String(this.page.poseGhost || '');
+		const placed = String(this.page.placeGhost || '');
 		this.page.pendingPose = null;
 		this.page.poseGhost = '';
+		this.page.placeGhost = '';
+		this.page.placeRest = null;
 		if (!this.page.moveId && ghost && this.page.placer?.id === ghost) this.page.placer = null;
+		if (!this.page.moveId && placed && this.page.placer?.id === placed) this.page.placer = null;
 	}
 
 	poseSketch(featureId: string, axis: 'x' | 'y' | 'z' | 'rx' | 'ry' | 'rz', value: number) {
@@ -672,10 +704,20 @@ export class CadPose extends CustomHTMLElement {
 		this.page.touchPart();
 		const clean = Object.fromEntries(Object.entries(patch).map(([key, value]) => [key, roundMeasure(value)]));
 		const instance = document.instances?.find((item) => item.id === bodyId);
+		const preview = !immediate && !this.page.moveId;
+		if (preview && this.page.placeGhost !== bodyId) {
+			const rest = instance?.placement || document.bodies?.find((body) => body.id === bodyId)?.placement;
+			if (rest) {
+				this.page.placeGhost = bodyId;
+				this.page.placeRest = { ...rest };
+				if (instance) this.page.armAssemblyPlacer(bodyId);
+				else this.page.armPlacer(bodyId);
+			}
+		}
 		if (instance) {
 			const before = instance.placement;
 			const placement = { ...before, ...clean };
-			const mates = new Set<string>(fastenedIds(document.joints || [], bodyId));
+			const mates = preview ? new Set<string>() : new Set<string>(fastenedIds(document.joints || [], bodyId));
 			this.page.document = {
 				...document,
 				instances: (document.instances || []).map((item) => {
@@ -696,6 +738,7 @@ export class CadPose extends CustomHTMLElement {
 				}),
 			};
 			this.page.rememberPlacement({ instance: bodyId, ...placement });
+			if (preview) this.page.status = `${instance.name || bodyId} is at ${placement.x}, ${placement.y}, ${placement.z}. A ghost shows where it will sit. It draws when you pause.`;
 		} else {
 			if (!document.bodies) return;
 			const bodies = document.bodies.map((body) => body.id === bodyId ? { ...body, placement: { ...body.placement, ...clean } } : body);
@@ -703,6 +746,7 @@ export class CadPose extends CustomHTMLElement {
 			if (!placement) return;
 			this.page.document = { ...document, bodies };
 			this.page.rememberPlacement({ body: bodyId, ...placement });
+			if (preview) this.page.status = `${document.bodies.find((body) => body.id === bodyId)?.name || bodyId} is at ${placement.x}, ${placement.y}, ${placement.z}. A ghost shows where it will sit. It draws when you pause.`;
 		}
 		clearTimeout(this.page.placementTimer);
 		if (immediate) void this.page.flushPlacement();
@@ -715,7 +759,21 @@ export class CadPose extends CustomHTMLElement {
 	}
 
 	async flushPlacement() {
-		return this.page.enqueueEdit(() => this.page.sendPlacement());
+		if (this.page.nudgeHeld) {
+			clearTimeout(this.page.placementTimer);
+			this.page.placementTimer = setTimeout(() => { void this.page.flushPlacement(); }, 180);
+
+			return;
+		}
+		clearTimeout(this.page.placementTimer);
+		this.page.placementTimer = 0;
+		await this.page.enqueueEdit(() => this.page.sendPlacement());
+		if (!this.page.pendingPlacement && !this.page.placementTimer && this.page.placeGhost) {
+			const ghost = String(this.page.placeGhost);
+			this.page.placeGhost = '';
+			this.page.placeRest = null;
+			if (!this.page.moveId && this.page.placer?.id === ghost) this.page.placer = null;
+		}
 	}
 
 	async sendPlacement() {

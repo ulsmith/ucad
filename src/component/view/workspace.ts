@@ -162,6 +162,11 @@ class CadWorkspace extends CustomHTMLElement {
 		this.pendingPose = null;
 		this.poseGhost = '';
 		this.poseTimer = 0;
+		this.poseFlight = false;
+		this.poseAgain = false;
+		this.nudgeHeld = false;
+		this.placeGhost = '';
+		this.placeRest = null;
 		this.parameterTimer = 0;
 		this.parameterFlight = false;
 		this.meshStamp = 0;
@@ -193,6 +198,8 @@ class CadWorkspace extends CustomHTMLElement {
 		this.compoundPick = '';
 		this.compoundAnchor = '';
 		this.onKeyDown = (event: KeyboardEvent) => this.nudge(event);
+		this.onKeyHold = (event: KeyboardEvent) => this.hold(event);
+		this.onKeyUp = (event: KeyboardEvent) => this.release(event);
 		this.onOnline = () => { void this.syncQueue(); };
 		this.onOffline = () => {
 			setOnline(false);
@@ -417,7 +424,9 @@ class CadWorkspace extends CustomHTMLElement {
 		cadDocument.setDocuments(this.documents || []);
 		cadDocument.setTabs(this.tabs || []);
 		cadDocument.setSelection(String(this.selected || ''), this.picked || []);
+		window.addEventListener('keydown', this.onKeyHold, true);
 		window.addEventListener('keydown', this.onKeyDown);
+		window.addEventListener('keyup', this.onKeyUp);
 		window.addEventListener('online', this.onOnline);
 		window.addEventListener('offline', this.onOffline);
 		onConnectivity((online) => {
@@ -444,7 +453,9 @@ class CadWorkspace extends CustomHTMLElement {
 	disconnected() {
 		this.displayObserver?.disconnect();
 		this.displayObserver = null;
+		window.removeEventListener('keydown', this.onKeyHold, true);
 		window.removeEventListener('keydown', this.onKeyDown);
+		window.removeEventListener('keyup', this.onKeyUp);
 		window.removeEventListener('online', this.onOnline);
 		window.removeEventListener('offline', this.onOffline);
 		clearTimeout(this.parameterTimer);

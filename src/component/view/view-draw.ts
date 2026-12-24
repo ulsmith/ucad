@@ -128,7 +128,8 @@ export class CadViewDraw extends CustomHTMLElement {
 			const placed = byBody.get(id);
 			const body = (this.page.bodies || []).find((item) => item.id === id);
 			if (!body) continue;
-			const pose = placed && !placed.local ? placed : body.placement || holder.userData?.placement;
+			const previewing = this.page.placeGhost && (id === this.page.placeGhost || String(id).startsWith(`${this.page.placeGhost}:`));
+			const pose = previewing ? (body.placement || this.page.placeRest) : (placed && !placed.local ? placed : body.placement || holder.userData?.placement);
 			if (!pose) continue;
 			if (holder.isInstance) writeInstance(holder, pose);
 			else applyPlacement(holder, pose);
