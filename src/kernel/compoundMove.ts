@@ -239,6 +239,15 @@ function trimmedSolid(feature) {
 	return String(feature.edge || '').split('.')[0];
 }
 
+/** True when the solid this trim sits on moved, including a diff or merge whose parts all moved. */
+function trimFollows(features, feature, moved) {
+	const owner = trimmedSolid(feature);
+	if (!owner) return false;
+	if (moved.has(owner)) return true;
+	const leaves = groupLeaves(features, owner);
+	return leaves.length > 0 && leaves.every((id) => moved.has(id));
+}
+
 /** Placed solids under a group. A nested group is walked, and a round or chamfer is the solid it trims. */
 export function groupLeaves(features, id, seen = new Set()) {
 	const feature = features.find((item) => item.id === id);
@@ -267,7 +276,7 @@ function shiftTrimPicks(features, movedIds, delta, pivot) {
 	const turning = delta.rx || delta.ry || delta.rz;
 	for (const feature of features) {
 		if ((feature.type !== 'fillet' && feature.type !== 'chamfer') || !feature.edges?.length) continue;
-		if (!moved.has(trimmedSolid(feature))) continue;
+		if (!trimFollows(features, feature, moved)) continue;
 		feature.edges = feature.edges.map((pick) => ({
 			...pick,
 			at: orbitPoint(pick.at, delta, pivot),

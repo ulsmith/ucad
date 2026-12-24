@@ -81,6 +81,22 @@ test('moving a group writes the same slide onto each solid', () => {
 	expect(stuck.parameters['merge-1.carried']).toBeUndefined();
 });
 
+test('moving a chamfered diff carries the picked edges', () => {
+	const document = {
+		features: [
+			{ id: 'cube-1', type: 'cube' },
+			{ id: 'cube-2', type: 'cube' },
+			{ id: 'diff-1', type: 'diff', target: 'cube-1', tool: 'cube-2' },
+			{ id: 'chamfer-1', type: 'chamfer', edge: 'diff-1.edge', edges: [{ at: [0, 0, 0], along: [0, 0, 1], amount: '1' }] },
+		],
+		parameters: {},
+	};
+	const moved = moveGroup(document, 'diff-1', { x: 100, y: 0, z: 0, rx: 0, ry: 0, rz: 0 }, { x: 0, y: 0, z: 0 });
+	expect(moved.features.find((feature) => feature.id === 'chamfer-1').edges[0].at).toEqual([100, 0, 0]);
+	followTrims(document.features, ['cube-1'], { x: 100, y: 0, z: 0, rx: 0, ry: 0, rz: 0 }, { x: 0, y: 0, z: 0 });
+	expect(document.features.find((feature) => feature.id === 'chamfer-1').edges[0].at).toEqual([0, 0, 0]);
+});
+
 test('a body placement folds into the solids and then clears', () => {
 	const document = {
 		features: [
