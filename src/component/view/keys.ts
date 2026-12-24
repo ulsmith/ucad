@@ -199,11 +199,11 @@ export class CadKeys extends CustomHTMLElement {
 		this.page.nudgeHeld = false;
 		if (this.page.pendingPose) {
 			clearTimeout(this.page.poseTimer);
-			this.page.poseTimer = setTimeout(() => { void this.page.flushPose(); }, 180);
+			this.page.poseTimer = setTimeout(() => { void this.page.flushPose(); }, 500);
 		}
 		if (this.page.pendingPlacement) {
 			clearTimeout(this.page.placementTimer);
-			this.page.placementTimer = setTimeout(() => { void this.page.flushPlacement(); }, 180);
+			this.page.placementTimer = setTimeout(() => { void this.page.flushPlacement(); }, 500);
 		}
 	}
 }

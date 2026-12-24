@@ -24,6 +24,7 @@ declare const process: {
 import { emptyCatalog, localGC, stepHash, shapeKey, deleteShape } from './geometryShared';
 import { applyStep } from './geometryStep';
 import { meshOf, booleanSolid, meshResult, copySolid, compoundOf } from './geometryMesh';
+import { recipeShift, sameMatrix, shiftMesh } from '@/kernel/recipeShift';
 
 export type ToolMap = Map<any, any> & { joined?: boolean };
 
@@ -222,6 +223,14 @@ export function placeSolid(shape, placement) {
 	const identity = matrix[0] === 1 && matrix[5] === 1 && matrix[10] === 1
 		&& !matrix[1] && !matrix[2] && !matrix[3] && !matrix[4] && !matrix[6] && !matrix[7] && !matrix[8] && !matrix[9] && !matrix[11];
 	if (identity) return shape;
+	return placeMatrix(shape, matrix);
+}
+
+/** Places a solid with a row-major 3×4 matrix. */
+export function placeMatrix(shape, matrix) {
+	const identity = matrix[0] === 1 && matrix[5] === 1 && matrix[10] === 1
+		&& !matrix[1] && !matrix[2] && !matrix[3] && !matrix[4] && !matrix[6] && !matrix[7] && !matrix[8] && !matrix[9] && !matrix[11];
+	if (identity) return shape;
 	const trsf = new oc.gp_Trsf_1();
 	trsf.SetValues(matrix[0], matrix[1], matrix[2], matrix[3], matrix[4], matrix[5], matrix[6], matrix[7], matrix[8], matrix[9], matrix[10], matrix[11]);
 	const builder = new oc.BRepBuilderAPI_Transform_2(shape.wrapped, trsf, true);
@@ -231,6 +240,20 @@ export function placeSolid(shape, placement) {
 		builder.delete();
 		trsf.delete();
 	}
+}
+
+/** True when the cached solid can follow a pose-only recipe change. */
+function shiftFrom(previous, recipe, named) {
+	const before = named || previous?.recipe;
+	if (!previous?.solid || !before) return null;
+	const matrix = recipeShift(before, recipe);
+	if (!matrix || sameMatrix(matrix, [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0])) return null;
+	return matrix;
+}
+
+/** Keep a body's own recipe, even when the solid is shared under another name. */
+function keepRecipe(recipe) {
+	return structuredClone(recipe);
 }
 
 export async function stepText(solid) {
@@ -388,6 +411,7 @@ export async function buildRooted(message, groups) {
 		let step = '';
 		if (message.step) step = await stepText(existing.solid);
 		const mesh = relabelMesh(existing.mesh, existing.names, stepNames(message.recipe));
+		if (slot) slot.recipe = keepRecipe(message.recipe);
 		return { bodies: [mesh], step, asked: [], ran: [], fromStep: message.recipe.steps.length, heap: heapBytes(), reused: true, fitted: existing.fitted || [] };
 	}
 	const meshes = [];
@@ -432,8 +456,9 @@ export async function buildRooted(message, groups) {
 		users: new Set([id]),
 		temps: copies,
 		fitted,
+		recipe: keepRecipe(message.recipe),
 	});
-	part.bodies.set(message.body, { key, hashes: message.recipe.steps.map(stepHash) });
+	part.bodies.set(message.body, { key, hashes: message.recipe.steps.map(stepHash), recipe: keepRecipe(message.recipe) });
 	part.used = Date.now();
 	let step = '';
 	if (message.step) step = await stepText(compound);
@@ -460,19 +485,45 @@ export async function buildCached(message) {
 		let step = '';
 		if (message.step) step = await stepText(shared.solid);
 		const mesh = relabelMesh(shared.mesh, shared.names, stepNames(recipe));
+		if (current) current.recipe = keepRecipe(recipe);
 		return { bodies: [mesh], step, asked: [message.body], ran: [], fromStep: recipe.steps.length, heap: heapBytes(), reused: true, timings: takeTimings(started), fitted: shared.fitted || [] };
 	}
 	if (shared) {
 		if (current?.key) releaseUser(message.part, message.body);
 		shared.users.add(id);
 		const mesh = relabelMesh(shared.mesh, shared.names, stepNames(recipe));
-		part.bodies.set(message.body, { key, hashes: shared.hashes, mesh });
+		part.bodies.set(message.body, { key, hashes: shared.hashes, mesh, recipe: keepRecipe(recipe) });
 		part.used = Date.now();
 		let step = '';
 		if (message.step) step = await stepText(shared.solid);
 		return { bodies: [mesh], step, asked: [message.body], ran: [], fromStep: recipe.steps.length, heap: heapBytes(), reused: true, timings: takeTimings(started), fitted: shared.fitted || [] };
 	}
 	const previous = current?.key ? shapes.get(current.key) : null;
+	const shifted = shiftFrom(previous, recipe, current?.recipe);
+	if (shifted && previous?.solid) {
+		const solid = placeMatrix(copySolid(previous.solid), shifted);
+		const mesh = shiftMesh(relabelMesh(current?.mesh || previous.mesh, previous.names, stepNames(recipe)), shifted);
+		const fitted = previous.fitted || [];
+		if (current?.key) releaseUser(message.part, message.body);
+		shapes.set(key, {
+			hashes: recipe.steps.map(stepHash),
+			names: stepNames(recipe),
+			steps: [],
+			solid,
+			catalog: emptyCatalog(),
+			catalogSnaps: [],
+			tools: new Map(),
+			mesh,
+			users: new Set([id]),
+			fitted,
+			recipe: keepRecipe(recipe),
+		});
+		part.bodies.set(message.body, { key, hashes: recipe.steps.map(stepHash), mesh, recipe: keepRecipe(recipe) });
+		part.used = Date.now();
+		let step = '';
+		if (message.step) step = await stepText(solid);
+		return { bodies: [mesh], step, asked: [message.body], ran: [], fromStep: recipe.steps.length, heap: heapBytes(), reused: true, timings: takeTimings(started), fitted };
+	}
 	const sole = !!(previous && previous.users.size === 1 && previous.users.has(id));
 	const start = sole && String(current?.key || '').startsWith(`${MESH_JOIN}.`) ? prefixLength(previous, recipe.steps.map(stepHash), message.fromStep) : 0;
 	bumpMade();
@@ -502,8 +553,9 @@ export async function buildCached(message) {
 			mesh,
 			users: new Set([id]),
 			fitted,
+			recipe: keepRecipe(recipe),
 		});
-		part.bodies.set(message.body, { key, hashes: built.hashes, mesh });
+		part.bodies.set(message.body, { key, hashes: built.hashes, mesh, recipe: keepRecipe(recipe) });
 		return { bodies: [mesh], step, asked: [message.body], ran: built.ran, fromStep: start, heap: heapBytes(), timings: takeTimings(started), fitted };
 	} catch (error) {
 		disposeList(built.created);
@@ -532,7 +584,7 @@ export async function solidsFor(message) {
 			const slot = part.bodies.get(item.id);
 			if (slot?.key && slot.key !== key) releaseUser(message.part, item.id);
 			shared.users.add(userId(message.part, item.id));
-			part.bodies.set(item.id, { key, hashes: shared.hashes });
+			part.bodies.set(item.id, { key, hashes: shared.hashes, recipe: keepRecipe(item.recipe) });
 			solids.push(shared.solid);
 			continue;
 		}

@@ -80,7 +80,7 @@ class CadField extends CustomHTMLElement {
 					placeholder=${this.placeholder || ''}
 					autocomplete="off"
 					aria-label=${this.label}
-					.value=${this.shown()}
+					.value=${this.kept()}
 					@change=${(event: Event) => this.changed(event)}
 					@keydown=${(event: KeyboardEvent) => this.onKey(event)}
 				/>
@@ -93,7 +93,11 @@ class CadField extends CustomHTMLElement {
 		if (property === 'value') {
 			const input = this.shadowRoot?.querySelector('input') as HTMLInputElement | null;
 			const focused = !!input && this.shadowRoot?.activeElement === input;
-			if (focused && this.sent !== undefined && input.value === this.sent && input.value !== String(this.value ?? '')) return;
+			if (focused && this.sent !== undefined && this.shown() !== this.sent) {
+				if (input.value !== this.sent) input.value = this.sent;
+
+				return;
+			}
 			this.sent = undefined;
 		}
 		this.updateTemplate();
@@ -144,6 +148,13 @@ class CadField extends CustomHTMLElement {
 		const number = Number(raw);
 		if (!Number.isFinite(number)) return String(raw);
 		return formatMeasure(number);
+	}
+
+	/** Keep the focused box on the last step while the bound value is still catching up. */
+	kept() {
+		const input = this.shadowRoot?.querySelector('input') as HTMLInputElement | null;
+		if (this.sent !== undefined && (!input || this.shadowRoot?.activeElement === input)) return this.sent;
+		return this.shown();
 	}
 
 	commit(value: string) {

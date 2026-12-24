@@ -6,7 +6,7 @@ import { apiConfigured, cloud, isGuest, knownHome, networkError, setOnline } fro
 import { type CarriedCopy } from '@/library/localShape';
 import { dropDocumentOps, dropOp, enqueueOp, queuedDocumentIds, queuedOps } from '@/service/queue';
 import { itemRef } from '@/library/sketchItems';
-import { CadDocument, MeshData } from '@/types/document';
+import { CadDocument } from '@/types/document';
 import { LiveSeat, adoptEdit, posedDocument, rememberRecent, partialOps } from './workspace-lib';
 
 /**
@@ -82,22 +82,20 @@ export class CadLive extends CustomHTMLElement {
 		const offsets = this.page.pendingOffset ? Object.values(this.page.pendingOffset) as { featureId: string; x: number; y: number; z: number; rx?: number; ry?: number; rz?: number; px?: number; py?: number; pz?: number }[] : [];
 		const waiting = this.page.pendingPose ? Object.values(this.page.pendingPose) as { featureId: string; x: number; y: number; z: number; rx?: number; ry?: number; rz?: number; px?: number; py?: number; pz?: number }[] : [];
 		if (offsets.length || waiting.length) {
-			const meshes = new Map<string, MeshData | null | undefined>((this.page.document.bodies || []).map((body) => [body.id, body.mesh]));
+			const held = this.page.document;
+			const settled = (featureId: string) => (['x', 'y', 'z', 'rx', 'ry', 'rz'] as const).every((axis) => Math.abs((Number(next.parameters?.[`${featureId}.${axis}`]) || 0) - (Number(held.parameters?.[`${featureId}.${axis}`]) || 0)) <= 1e-6);
 			for (const pose of offsets) {
+
+				if (settled(pose.featureId)) continue;
 				const pivot = Number.isFinite(pose.px) && Number.isFinite(pose.py) && Number.isFinite(pose.pz) ? { x: pose.px as number, y: pose.py as number, z: pose.pz as number } : null;
 				next = posedDocument(next, pose.featureId, pose.x, pose.y, pose.z, { rx: pose.rx, ry: pose.ry, rz: pose.rz }, pivot);
 			}
 			for (const pose of waiting) {
+
+				if (settled(pose.featureId)) continue;
 				const pivot = Number.isFinite(pose.px) && Number.isFinite(pose.py) && Number.isFinite(pose.pz) ? { x: pose.px as number, y: pose.py as number, z: pose.pz as number } : null;
 				next = posedDocument(next, pose.featureId, pose.x, pose.y, pose.z, { rx: pose.rx, ry: pose.ry, rz: pose.rz }, pivot);
 			}
-			next = {
-				...next,
-				bodies: (next.bodies || []).map((body) => {
-					const mesh = meshes.get(body.id);
-					return mesh?.indices?.length ? { ...body, mesh } : body;
-				}),
-			};
 		}
 		this.page.document = next;
 		if (this.page.shownDirty || this.page.shownFlight) {

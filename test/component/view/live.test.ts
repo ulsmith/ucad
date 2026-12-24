@@ -293,3 +293,31 @@ test('an account part reads live frames, syncs the queue, and keeps a conflicted
 		setOnline(true);
 	}
 });
+
+test('a pending pose keeps the rebuilt mesh from the server', async () => {
+	const page = await guestPage();
+	try {
+		const document = await seedCube(page);
+		const cube = document.features.find((feature) => feature.type === 'cube');
+		const body = document.bodies?.[0];
+		if (!cube || !body?.mesh?.positions?.length) throw new Error('The cube was not added.');
+		const moved = {
+			...document,
+			parameters: { ...document.parameters, [`${cube.id}.x`]: 4 },
+			bodies: [{
+				...body,
+				mesh: {
+					...body.mesh,
+					positions: body.mesh.positions.map((value, index) => index % 3 === 0 ? value + 4 : value),
+				},
+			}],
+		};
+		page.pendingPose = { [cube.id]: { featureId: cube.id, x: 4, y: 0, z: 0, rx: 0, ry: 0, rz: 0 } };
+		page.takeServer(document.id, moved as never, true);
+		expect(page.document?.parameters?.[`${cube.id}.x`]).toBe(4);
+		expect(page.document?.bodies?.[0]?.mesh?.positions?.[0]).toBe((body.mesh.positions[0] || 0) + 4);
+	} finally {
+		await settled(page);
+		page.remove();
+	}
+});

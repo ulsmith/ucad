@@ -4,11 +4,11 @@ import { api } from '@/service/Api';
 import { buildBody } from '@/library/Kernel';
 import { boundsCenter, isGroupFeature, groupLeaves, settledPose, solidCenter, worldPivot } from '@/kernel/compoundMove';
 import { roundMeasure } from '@/kernel/measure';
-import { featureGhost, featureRecipe, groupGhost, isMovableSolid } from '@/library/localShape';
+import { featureGhost, featureRecipe, groupGhost, isMovableSolid, poseShift, shiftPlacedMesh } from '@/library/localShape';
 import { enqueueOp } from '@/service/queue';
 import { carryPlacement, fastenedIds } from '@/kernel/placementMath';
 import { findItem, itemAngle, itemRef, layoutSketch } from '@/library/sketchItems';
-import { CadDocument, Feature } from '@/types/document';
+import type { CadDocument, Feature, MeshData } from '@/types/document';
 import { sketchPose, sketchPoseParameters } from '@/kernel/sketchPose';
 import { posedDocument, dragBy, sketchGhost } from './workspace-lib';
 
@@ -93,6 +93,7 @@ export class CadPose extends CustomHTMLElement {
 		this.page.placerStamp = (this.page.placerStamp || 0) + 1;
 		this.page.placer = null;
 		this.page.moveId = '';
+		if (!this.page.poseGhost) this.page.poseRest = null;
 	}
 
 	armPlacer(id: string) {
@@ -132,8 +133,10 @@ export class CadPose extends CustomHTMLElement {
 			return;
 		}
 		const pose = { x: placed.x, y: placed.y, z: placed.z, rx: spin.rx, ry: spin.ry, rz: spin.rz };
+		const members = feature?.type === 'merge' ? groupLeaves(document.features, feature.id) : feature && isGroupFeature(feature) ? [feature.id] : [id];
+		this.page.poseRest = { bodyId: body.id, mesh: body.mesh, id, pose, members };
 		const ghost = feature && isGroupFeature(feature)
-			? groupGhost(body.mesh, feature.type === 'merge' ? groupLeaves(document.features, feature.id) : [feature.id], pose)
+			? groupGhost(body.mesh, members, pose)
 			: feature ? featureGhost(body.mesh, id, pose) : null;
 		if (ghost) {
 			this.page.placer = { id, mesh: ghost, local: true, spin };
@@ -508,9 +511,9 @@ export class CadPose extends CustomHTMLElement {
 		const name = feature.name || feature.id;
 		const nudged = read(`${featureId}.px`) || read(`${featureId}.py`) || read(`${featureId}.pz`);
 		const where = axis.startsWith('r') ? `${name} is turned ${value}° about its ${nudged ? 'pivot' : 'centre'}.` : `${name} is at ${number('x')}, ${number('y')}, ${number('z')}.`;
-		this.page.status = `${where} A ghost shows where it will sit. It draws when you pause.`;
+		this.page.status = `${where} It draws when you pause.`;
 		clearTimeout(this.page.poseTimer);
-		this.page.poseTimer = setTimeout(() => { void this.page.flushPose(); }, 180);
+		this.page.poseTimer = setTimeout(() => { void this.page.flushPose(); }, 500);
 	}
 
 	armPoseGhost(id: string) {
@@ -520,9 +523,10 @@ export class CadPose extends CustomHTMLElement {
 		const read = (key?: string) => (key ? Number(document.parameters[key]) || 0 : 0);
 		const spin = { rx: read(feature.rx), ry: read(feature.ry), rz: read(feature.rz) };
 		const placed = this.page.placements().find((item) => item.id === id);
-		const body = document.bodies?.find((item) => item.id === placed?.bodyId);
+		const body = document.bodies?.find((item) => item.id === placed?.bodyId) || document.bodies?.find((item) => item.features.includes(id));
 		const pose = { x: placed?.x || read(feature.x), y: placed?.y || read(feature.y), z: placed?.z || read(feature.z), rx: spin.rx, ry: spin.ry, rz: spin.rz };
-		const members = feature.type === 'merge' ? groupLeaves(document.features, feature.id) : [feature.id];
+		const members = feature.type === 'merge' ? groupLeaves(document.features, feature.id) : isGroupFeature(feature) ? [feature.id] : [feature.id];
+		if (body?.mesh?.indices?.length) this.page.poseRest = { bodyId: body.id, mesh: body.mesh, id, pose, members };
 		const ghost = isGroupFeature(feature) ? groupGhost(body?.mesh, members, pose) : featureGhost(body?.mesh, id, pose);
 		if (ghost?.indices?.length) {
 			this.page.placer = { id, mesh: ghost, local: true, spin };
@@ -554,10 +558,28 @@ export class CadPose extends CustomHTMLElement {
 		}).catch(() => undefined);
 	}
 
+	/** Mesh of the solid being shifted, or null when the rest mesh should stay. */
+	posePreview() {
+		const rest = this.page.poseRest as { bodyId?: string; mesh?: MeshData; id?: string; pose?: { x?: number; y?: number; z?: number; rx?: number; ry?: number; rz?: number }; members?: string[] } | null;
+		const document = this.page.document as CadDocument | null;
+		if (!rest?.mesh?.indices?.length || !rest.pose || !document) return null;
+		const read = (id: string, axis: 'x' | 'y' | 'z' | 'rx' | 'ry' | 'rz') => Number(document.parameters[`${id}.${axis}`]) || 0;
+		if (this.page.poseGhost && rest.id === this.page.poseGhost) {
+			const next = { x: read(rest.id, 'x'), y: read(rest.id, 'y'), z: read(rest.id, 'z'), rx: read(rest.id, 'rx'), ry: read(rest.id, 'ry'), rz: read(rest.id, 'rz') };
+			return { bodyId: rest.bodyId, mesh: shiftPlacedMesh(rest.mesh, rest.members || [rest.id], poseShift(rest.pose, next)) };
+		}
+		if (this.page.moveId && rest.id === this.page.moveId && this.page.gesture?.kind === 'move') {
+			const moved = this.page.posedMove(this.page.gesture, this.page.gesture.dx || 0, this.page.gesture.dy || 0);
+			if (!moved?.local) return null;
+			return { bodyId: rest.bodyId, mesh: shiftPlacedMesh(rest.mesh, rest.members || [rest.id], poseShift(rest.pose, moved.landed)) };
+		}
+		return null;
+	}
+
 	async flushPose() {
 		if (this.page.nudgeHeld) {
 			clearTimeout(this.page.poseTimer);
-			this.page.poseTimer = setTimeout(() => { void this.page.flushPose(); }, 180);
+			this.page.poseTimer = setTimeout(() => { void this.page.flushPose(); }, 500);
 
 			return;
 		}
@@ -608,6 +630,7 @@ export class CadPose extends CustomHTMLElement {
 			const failed = this.page.error || ghostHeld;
 			if (!replaced && !failed) {
 				this.page.poseGhost = '';
+				this.page.poseRest = null;
 				if (this.page.placer && poses.some((pose) => this.page.placer.id === pose.featureId)) this.page.placer = null;
 				this.page.status = poses.length === 1 ? `${name} is drawn.` : `${poses.length} parts are drawn.`;
 			}
@@ -615,7 +638,7 @@ export class CadPose extends CustomHTMLElement {
 				this.page.poseAgain = false;
 				if (this.page.pendingPose && !this.page.nudgeHeld) {
 					clearTimeout(this.page.poseTimer);
-					this.page.poseTimer = setTimeout(() => { void this.page.flushPose(); }, 180);
+					this.page.poseTimer = setTimeout(() => { void this.page.flushPose(); }, 500);
 				}
 			}
 		}
@@ -628,6 +651,7 @@ export class CadPose extends CustomHTMLElement {
 		const placed = String(this.page.placeGhost || '');
 		this.page.pendingPose = null;
 		this.page.poseGhost = '';
+		this.page.poseRest = null;
 		this.page.placeGhost = '';
 		this.page.placeRest = null;
 		if (!this.page.moveId && ghost && this.page.placer?.id === ghost) this.page.placer = null;
@@ -750,7 +774,7 @@ export class CadPose extends CustomHTMLElement {
 		}
 		clearTimeout(this.page.placementTimer);
 		if (immediate) void this.page.flushPlacement();
-		else this.page.placementTimer = setTimeout(() => { void this.page.flushPlacement(); }, 180);
+		else this.page.placementTimer = setTimeout(() => { void this.page.flushPlacement(); }, 500);
 	}
 
 	rememberPlacement(sent: { body?: string; instance?: string; x: number; y: number; z: number; rx?: number; ry?: number; rz?: number }) {
@@ -761,7 +785,7 @@ export class CadPose extends CustomHTMLElement {
 	async flushPlacement() {
 		if (this.page.nudgeHeld) {
 			clearTimeout(this.page.placementTimer);
-			this.page.placementTimer = setTimeout(() => { void this.page.flushPlacement(); }, 180);
+			this.page.placementTimer = setTimeout(() => { void this.page.flushPlacement(); }, 500);
 
 			return;
 		}

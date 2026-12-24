@@ -1,3 +1,10 @@
+# 0.1.3
+
+- Position arrows keep the number, and the solid follows while you move
+- A move that only changes position shifts the finished solid, then draws after you pause
+- fix for a moved solid jumping back from the number it shows
+- fix for a turn around a pivot losing the new position
+
 # 0.1.2
 
 - Position arrows move a ghost, then draw the part after you pause

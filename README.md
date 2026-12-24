@@ -1,6 +1,6 @@
 # uCad
 
-uCad (Ulsmith CAD) is an open-source CAD app that runs in the browser. Sketch, build solids, and look at them in the 3D view. It is an alpha (`0.1.2`), running at [https://ucad.ulsmith.net](https://ucad.ulsmith.net).
+uCad (Ulsmith CAD) is an open-source CAD app that runs in the browser. Sketch, build solids, and look at them in the 3D view. It is an alpha (`0.1.3`), running at [https://ucad.ulsmith.net](https://ucad.ulsmith.net).
 
 Parts are files on this computer. Open and save them from a local folder.
 

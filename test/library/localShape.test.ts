@@ -1,5 +1,5 @@
 import { expect, test } from '@jest/globals';
-import { addShape, bodiesForParameters, bodyView, carriedCopy, consumedPart, duplicateCopied, duplicateShape, featureGhost, featureParents, ghostRecipe, groupGhost, meshWithout, meshWithoutParts, partHidden, partRangeMesh, resultFeatureId, selectChain, solidMates } from '@/library/localShape';
+import { addShape, bodiesForParameters, bodyView, carriedCopy, consumedPart, duplicateCopied, duplicateShape, featureGhost, featureParents, ghostRecipe, groupGhost, meshWithout, meshWithoutParts, partHidden, partRangeMesh, poseShift, resultFeatureId, selectChain, shiftPlacedMesh, solidMates } from '@/library/localShape';
 import { applyCommand, createBlank } from '@/kernel/Part';
 
 const mesh = {
@@ -10,6 +10,20 @@ const mesh = {
 		{ id: 'loft-1.body', start: 3, count: 3 },
 	],
 };
+
+test('a pose shift moves one solid and leaves the other', () => {
+	const mesh = {
+		positions: [0, 0, 0, 1, 0, 0, 0, 1, 0, 10, 0, 0, 11, 0, 0, 10, 1, 0],
+		indices: [0, 1, 2, 3, 4, 5],
+		groups: [
+			{ id: 'cube-1.side', start: 0, count: 3 },
+			{ id: 'cube-2.side', start: 3, count: 3 },
+		],
+	};
+	const moved = shiftPlacedMesh(mesh, ['cube-1'], poseShift({ x: 0, y: 0, z: 0 }, { x: 4, y: 0, z: 0 }));
+	expect(moved?.positions.slice(0, 9)).toEqual([4, 0, 0, 5, 0, 0, 4, 1, 0]);
+	expect(moved?.positions.slice(9)).toEqual([10, 0, 0, 11, 0, 0, 10, 1, 0]);
+});
 
 test('a moved extrude ghost sits back on the sketch', () => {
 	const moved = {

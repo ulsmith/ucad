@@ -41,3 +41,29 @@ test('a number field steps, commits, and restores on escape', async () => {
 	field.remove();
 });
 
+test('a focused number keeps the stepped value when the bound value lags', async () => {
+	const field = await shown('cad-field');
+	field.label = 'X';
+	field.name = 'pose:part:x';
+	field.type = 'number';
+	field.step = '1';
+	field.value = '40';
+	await new Promise((resolve) => setTimeout(resolve, 20));
+	const input = field.shadowRoot?.querySelector('input') as HTMLInputElement;
+	input.focus();
+	input.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
+	expect(input.value).toBe('39');
+	field.value = '40';
+	await new Promise((resolve) => setTimeout(resolve, 20));
+	expect(input.value).toBe('39');
+	input.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
+	expect(input.value).toBe('38');
+	field.value = '39';
+	await new Promise((resolve) => setTimeout(resolve, 20));
+	expect(input.value).toBe('38');
+	field.value = '38';
+	await new Promise((resolve) => setTimeout(resolve, 20));
+	expect(input.value).toBe('38');
+	field.remove();
+});
+

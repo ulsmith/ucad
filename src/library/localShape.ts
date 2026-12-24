@@ -1,5 +1,6 @@
 import { Body, CadDocument, Feature, MeshData } from '@/types/document';
 import { absorbBodyPlacement } from '@/kernel/compoundMove';
+import { applyMatrix, poseDelta, shiftMesh } from '@/kernel/recipeShift';
 import { bodyFolder as folderOf, eyeLocked, eyeOf, nodeHidden, partTree, viewOf } from '@/kernel/partTree';
 import { closedFeatureIds } from '@/kernel/carry';
 
@@ -117,6 +118,39 @@ function unpose(x: number, y: number, z: number, pose: GhostPose): [number, numb
 	}
 	if (pose.rx) [py, pz] = spin(py, pz, -pose.rx);
 	return [px, py, pz];
+}
+
+/** Rigid matrix from one pose to the next. */
+export function poseShift(from: GhostPose, to: GhostPose): number[] {
+	return poseDelta(from, to);
+}
+
+/** Moves the named solids by a rigid matrix and leaves the rest of the mesh. */
+export function shiftPlacedMesh(mesh: MeshData | null | undefined, featureIds: string[], matrix: number[]): MeshData | null {
+	if (!mesh?.indices?.length || !mesh.positions?.length || !featureIds.length) return mesh || null;
+	const wanted = new Set(featureIds);
+	const groups = (mesh.groups || []).filter((group) => wanted.has(String(group.id || '').split('.')[0]));
+	const parts = (mesh.parts || []).filter((part) => wanted.has(part.id));
+	if (!groups.length && !parts.length) {
+		const names = new Set((mesh.groups || []).map((group) => String(group.id || '').split('.')[0]).filter(Boolean));
+		if ([...names].some((name) => !wanted.has(name))) return mesh;
+		return shiftMesh(mesh, matrix) as MeshData;
+	}
+	const moved = new Set<number>();
+	const take = (start: number, count: number) => {
+		const end = Math.min(start + count, mesh.indices.length);
+		for (let index = Math.max(0, start); index < end; index++) moved.add(Number(mesh.indices[index]));
+	};
+	for (const group of groups) take(group.start, group.count);
+	for (const part of parts) take(part.start, part.count);
+	const positions = mesh.positions.slice();
+	for (const vertex of moved) {
+		const point = applyMatrix(matrix, [positions[vertex * 3], positions[vertex * 3 + 1], positions[vertex * 3 + 2]]);
+		positions[vertex * 3] = point[0];
+		positions[vertex * 3 + 1] = point[1];
+		positions[vertex * 3 + 2] = point[2];
+	}
+	return { ...mesh, positions };
 }
 
 function isCompound(feature: Feature | undefined): boolean {

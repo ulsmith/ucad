@@ -161,6 +161,7 @@ class CadWorkspace extends CustomHTMLElement {
 		this.pendingOffset = null;
 		this.pendingPose = null;
 		this.poseGhost = '';
+		this.poseRest = null;
 		this.poseTimer = 0;
 		this.poseFlight = false;
 		this.poseAgain = false;

@@ -495,7 +495,10 @@ export class CadRebuild extends CustomHTMLElement {
 			if (!body.mesh?.indices?.length || hiddenBody(body.id)) return [];
 			if (diff && body.id === diff.tool) return [];
 			if (cutShowing && body.id === diff?.target) return [];
-			const mesh = this.page.shownMesh(body);
+			const preview = this.page.posePreview?.();
+			const rest = preview?.bodyId === body.id ? preview.mesh : (this.page.poseGhost && this.page.poseRest?.bodyId === body.id ? this.page.poseRest.mesh : null);
+			const source = rest?.indices?.length ? { ...body, mesh: rest } : body;
+			const mesh = this.page.shownMesh(source);
 			if (!mesh?.indices?.length) return [];
 			const shown = mesh === body.mesh ? body : { ...body, mesh };
 			if (this.page.placeGhost === body.id && this.page.placeRest) return [{ ...shown, placement: this.page.placeRest }];

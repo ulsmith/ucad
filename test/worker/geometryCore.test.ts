@@ -730,6 +730,57 @@ test('a cut matching a tube bore stays closed when a cube overlaps the hole', as
 	expect(holeWallCracks(cut.bodies[0], 17, 10, 4)).toBe(0);
 }, 120000);
 
+test('a pose-only rebuild shifts the cached solid', async () => {
+	const { handleGeometry } = await import('@/worker/geometryCore');
+	const first = await handleGeometry({
+		type: 'build',
+		part: 'part-shift',
+		body: 'body-1',
+		recipe: { steps: [primitive('cube-1', 'cube')] },
+	});
+	const before = Math.min(...first.bodies[0].positions.filter((_, index) => index % 3 === 0));
+	const moved = await handleGeometry({
+		type: 'build',
+		part: 'part-shift',
+		body: 'body-1',
+		recipe: { steps: [primitive('cube-1', 'cube', { x: 6 })] },
+	});
+	expect(moved.reused).toBe(true);
+	expect(moved.ran).toEqual([]);
+	expect(Math.min(...moved.bodies[0].positions.filter((_, index) => index % 3 === 0))).toBeCloseTo(before + 6);
+
+	const pair = await handleGeometry({
+		type: 'build',
+		part: 'part-shift',
+		body: 'body-apart',
+		recipe: {
+			apart: true,
+			steps: [primitive('cube-a', 'cube'), primitive('cube-b', 'cube', { x: 30 })],
+		},
+	});
+	expect(pair.bodies[0].parts?.length).toBe(2);
+	const slid = await handleGeometry({
+		type: 'build',
+		part: 'part-shift',
+		body: 'body-apart',
+		recipe: {
+			apart: true,
+			steps: [primitive('cube-a', 'cube', { x: 4 }), primitive('cube-b', 'cube', { x: 30 })],
+		},
+	});
+	expect(slid.ran).toEqual([]);
+	const knee = slid.bodies[0].parts.find((part) => part.id === 'cube-a');
+	const ankle = slid.bodies[0].parts.find((part) => part.id === 'cube-b');
+	expect(knee).toBeTruthy();
+	expect(ankle).toBeTruthy();
+	const kneeMin = Math.min(...slid.bodies[0].positions.slice(0, 0).concat(
+		slid.bodies[0].indices.slice(knee.start, knee.start + knee.count).map((index) => slid.bodies[0].positions[index * 3]),
+	));
+	const ankleMin = Math.min(...slid.bodies[0].indices.slice(ankle.start, ankle.start + ankle.count).map((index) => slid.bodies[0].positions[index * 3]));
+	expect(kneeMin).toBeCloseTo(4);
+	expect(ankleMin).toBeCloseTo(30);
+});
+
 test('packing a large root mesh keeps every vertex', async () => {
 	const { packParts } = await import('@/worker/geometryCache');
 	const positions = Array.from({ length: 180000 }, (_, index) => index);

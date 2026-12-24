@@ -1,0 +1,15 @@
+{
+	"extends": "../tsconfig.json",
+	"compilerOptions": {
+		"baseUrl": "..",
+		"paths": {
+			"@/*": ["./src/*"]
+		},
+		"types": ["vite/client", "node", "jest"],
+		"allowImportingTsExtensions": true,
+		"esModuleInterop": true,
+		"noCheck": true,
+		"noEmit": true
+	},
+	"include": ["./**/*.ts"]
+}

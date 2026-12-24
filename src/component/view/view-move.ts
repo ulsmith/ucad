@@ -217,24 +217,27 @@ export class CadViewMove extends CustomHTMLElement {
 			this.page.restPlacer();
 			return;
 		}
-		const geometry = meshGeometry(placer.mesh);
-		const solid = new THREE.Mesh(geometry, new THREE.MeshStandardMaterial({
-			color: sceneColors().accent,
-			transparent: true,
-			opacity: 0.45,
-			depthWrite: false,
-			roughness: 0.45,
-			metalness: 0,
-			side: THREE.DoubleSide,
-			polygonOffset: true,
-			polygonOffsetFactor: -2,
-			polygonOffsetUnits: -2,
-		}));
-		solid.userData.kind = 'placer';
-		const edges = new THREE.LineSegments(new THREE.EdgesGeometry(geometry, 20), new THREE.LineBasicMaterial({ color: 0xf6d7a8 }));
-		edges.userData.kind = 'placer';
-		spin.add(solid);
-		spin.add(edges);
+		const previewing = !!(this.page.poseRest?.mesh && placer.local);
+		if (!previewing) {
+			const geometry = meshGeometry(placer.mesh);
+			const solid = new THREE.Mesh(geometry, new THREE.MeshStandardMaterial({
+				color: sceneColors().accent,
+				transparent: true,
+				opacity: 0.45,
+				depthWrite: false,
+				roughness: 0.45,
+				metalness: 0,
+				side: THREE.DoubleSide,
+				polygonOffset: true,
+				polygonOffsetFactor: -2,
+				polygonOffsetUnits: -2,
+			}));
+			solid.userData.kind = 'placer';
+			const edges = new THREE.LineSegments(new THREE.EdgesGeometry(geometry, 20), new THREE.LineBasicMaterial({ color: 0xf6d7a8 }));
+			edges.userData.kind = 'placer';
+			spin.add(solid);
+			spin.add(edges);
+		}
 		holder.add(spin);
 		this.page.group.add(holder);
 		for (const mate of company) {
@@ -324,6 +327,7 @@ export class CadViewMove extends CustomHTMLElement {
 			return rest && !local ? carryPlacement(before, after, rest) : rest;
 		});
 		this.page.fitGrid();
+		if (local && this.page.poseRest?.mesh) this.page.revision += 1;
 	}
 
 	posedMove(gesture, dx, dy) {
