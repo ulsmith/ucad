@@ -104,3 +104,19 @@ test('document tabs ask for a menu on right-click', async () => {
 	tabs.remove();
 });
 
+test('a loading tab shows a spinner until the part is ready', async () => {
+	const tabs = await shown('cad-document-tabs') as HTMLElement & { tabs: unknown[]; active: string };
+	tabs.tabs = [
+		{ id: 'a', name: 'Bracket', place: 'disk', kind: 'part', loading: true },
+		{ id: 'b', name: 'Asm', place: 'cloud', kind: 'assembly' },
+	];
+	tabs.active = 'a';
+	await new Promise((resolve) => setTimeout(resolve, 20));
+	const root = tabs.shadowRoot as ShadowRoot;
+	const loading = root.querySelector('.tab[data-id="a"]') as HTMLElement;
+	expect(loading.getAttribute('aria-busy')).toBe('true');
+	expect(loading.querySelector('.busy')?.getAttribute('aria-label')).toBe('Loading Bracket');
+	expect(root.querySelector('.tab[data-id="b"] .busy')).toBeNull();
+	tabs.remove();
+});
+

@@ -244,7 +244,7 @@ export class CadLayout extends CustomHTMLElement {
 	}
 
 	saveLayout() {
-		writeLayout({ left: this.page.leftPanels, right: this.page.rightPanels, hidden: this.page.hiddenPanels, leftWidth: this.page.leftWidth, rightWidth: this.page.rightWidth, heights: this.page.panelHeights || {} });
+		writeLayout({ left: this.page.leftPanels, right: this.page.rightPanels, hidden: this.page.hiddenPanels, leftWidth: this.page.leftWidth, rightWidth: this.page.rightWidth, heights: this.page.panelHeights || {}, float: this.page.floatChrome !== false });
 	}
 
 	arrangeTools(order: string[]) {
@@ -289,7 +289,8 @@ export class CadLayout extends CustomHTMLElement {
 		const panels = this.page.panelsOn(side);
 		if (!panels.length) return '';
 		const width = side === 'left' ? this.page.leftWidth : this.page.rightWidth;
-		return html`<cad-docks .side=${side} .panels=${panels} .heights=${this.page.panelHeights || {}} .width=${width} .over=${over} .parallel=${!!this.page.parallel} @move=${(event: CustomEvent) => this.page.movePanel(String(event.detail.id || ''), event.detail.where)} @hide=${(event: CustomEvent) => this.page.togglePanel(String(event.detail.id || ''))} @heights=${(event: CustomEvent) => { this.page.panelHeights = event.detail.heights || {}; this.page.saveLayout(); }}>${panels.map((id) => this.page.panelBody(id))}</cad-docks>`;
+		const floating = this.page.floatChrome !== false && !over && !this.page.displayLimited();
+		return html`<cad-docks .side=${side} .panels=${panels} .heights=${this.page.panelHeights || {}} .width=${width} .over=${over} .float=${floating} .parallel=${!!this.page.parallel} @move=${(event: CustomEvent) => this.page.movePanel(String(event.detail.id || ''), event.detail.where)} @hide=${(event: CustomEvent) => this.page.togglePanel(String(event.detail.id || ''))} @heights=${(event: CustomEvent) => { this.page.panelHeights = event.detail.heights || {}; this.page.saveLayout(); }}>${panels.map((id) => this.page.panelBody(id))}</cad-docks>`;
 	}
 
 	panelRail(side: 'left' | 'right') {
@@ -322,7 +323,8 @@ export class CadLayout extends CustomHTMLElement {
 		const bars = chrome?.querySelector('cad-toolbar')?.getBoundingClientRect();
 		const status = chrome?.querySelector('cad-status-bar') as HTMLElement | null;
 		const top = bars ? Math.max(0, Math.round(bars.bottom - host.top)) : 0;
-		const statusH = status && getComputedStyle(status).display !== 'none' ? status.offsetHeight : 0;
+		const floating = this.page.floatChrome !== false && !this.page.displayLimited();
+		const statusH = !floating && status && getComputedStyle(status).display !== 'none' ? status.offsetHeight : 0;
 		frame.style.setProperty('--dock-top', `${top}px`);
 		frame.style.setProperty('--dock-bottom', `${statusH}px`);
 	}

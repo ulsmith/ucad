@@ -13,7 +13,7 @@ async function shown(tag: string): Promise<HTMLElement> {
 }
 
 test('appearance switches light mode, the model view, and often-used tools', async () => {
-	const appearance = await shown('cad-appearance') as HTMLElement & { light: boolean; parallel: boolean; frequent: boolean };
+	const appearance = await shown('cad-appearance') as HTMLElement & { light: boolean; parallel: boolean; frequent: boolean; float: boolean };
 	const events: string[] = [];
 	appearance.addEventListener('theme', () => events.push('theme'));
 	appearance.addEventListener('projection', () => events.push('projection'));
@@ -33,5 +33,22 @@ test('appearance switches light mode, the model view, and often-used tools', asy
 	expect(events).toEqual(['theme', 'projection', 'frequent', 'close']);
 	buttons().find((button) => button.textContent === 'Use dark mode')?.click();
 	buttons().find((button) => button.textContent === 'Use perspective')?.click();
+	appearance.remove();
+});
+
+test('appearance can dock the floating panels and toolbar', async () => {
+	const appearance = await shown('cad-appearance') as HTMLElement & { float: boolean };
+	const floats: boolean[] = [];
+	appearance.addEventListener('float', (event) => floats.push(!!(event as CustomEvent).detail.float));
+	appearance.float = true;
+	await new Promise((resolve) => setTimeout(resolve, 30));
+	const buttons = () => [...appearance.shadowRoot?.querySelectorAll('button') || []] as HTMLButtonElement[];
+	buttons().find((button) => button.textContent === 'Use docked layout')?.click();
+	await new Promise((resolve) => setTimeout(resolve, 30));
+	expect(appearance.float).toBe(false);
+	buttons().find((button) => button.textContent === 'Use floating layout')?.click();
+	await new Promise((resolve) => setTimeout(resolve, 30));
+	expect(appearance.float).toBe(true);
+	expect(floats).toEqual([false, true]);
 	appearance.remove();
 });

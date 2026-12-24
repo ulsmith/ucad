@@ -8,7 +8,7 @@ import '../common/sheet';
 /**
  * @view @component CadViewAppearance
  *
- * Light or dark, perspective or parallel, and whether often-used tools rise to the front.
+ * Light or dark, perspective or parallel, floating chrome, and whether often-used tools rise to the front.
  */
 class CadAppearance extends CustomHTMLElement {
 	constructor() {
@@ -17,10 +17,11 @@ class CadAppearance extends CustomHTMLElement {
 		this.light = false;
 		this.parallel = false;
 		this.frequent = false;
+		this.float = true;
 	}
 
 	static get observedProperties() {
-		return ['light', 'parallel', 'frequent'];
+		return ['light', 'parallel', 'frequent', 'float'];
 	}
 
 	static template(this: CadAppearance) {
@@ -64,6 +65,15 @@ class CadAppearance extends CustomHTMLElement {
 						</div>
 					</div>
 				</section>
+				<section>
+					<h3>Floating panels<cad-help .subject=${'Floating panels'} .text=${'Floating panels and the toolbar sit over the model, so the view uses the full width. Docked layout keeps the panels in columns beside the view. Cad keeps the choice on this computer.'}></cad-help></h3>
+					<div class="setting">
+						<span class="value">Floating panels <small>${this.float !== false ? 'On' : 'Off'}</small></span>
+						<div class="actions">
+							<button type="button" @click=${() => this.toggleFloat()}>${this.float !== false ? 'Use docked layout' : 'Use floating layout'}</button>
+						</div>
+					</div>
+				</section>
 				<div class="actions"><button type="button" @click=${() => this.close()}>Close</button></div>
 			</cad-sheet>
 		`;
@@ -91,6 +101,12 @@ class CadAppearance extends CustomHTMLElement {
 	toggleFrequent() {
 		this.frequent = !this.frequent;
 		this.dispatchEvent(new CustomEvent('frequent', { detail: { frequent: this.frequent }, bubbles: true }));
+	}
+
+	/** Switch the panels and toolbar between floating and docked. */
+	toggleFloat() {
+		this.float = this.float === false;
+		this.dispatchEvent(new CustomEvent('float', { detail: { float: this.float !== false }, bubbles: true }));
 	}
 
 	/** Close appearance. */

@@ -32,7 +32,7 @@ class CadDocumentTabs extends CustomHTMLElement {
 	}
 
 	static template(this: CadDocumentTabs) {
-		const source: { id: string; name: string; place?: string; where?: string; dirty?: boolean; kind?: string }[] = this.tabs || [];
+		const source: { id: string; name: string; place?: string; where?: string; dirty?: boolean; kind?: string; loading?: boolean }[] = this.tabs || [];
 		const order: string[] | null = this.dragOrder;
 		const tabs = order ? order.map((id) => source.find((tab) => tab.id === id)).filter((tab): tab is typeof source[number] => !!tab) : source;
 		return html`
@@ -53,6 +53,9 @@ class CadDocumentTabs extends CustomHTMLElement {
 				.mark.dirty, .tab.active .mark.dirty { opacity: 0.3; }
 				.mark svg, button svg { pointer-events: none; }
 				.mark svg { width: 16px; height: 16px; }
+				.busy { flex: none; width: 14px; height: 14px; margin-left: 8px; border: 2px solid color-mix(in srgb, var(--cad-accent) 35%, var(--cad-border)); border-top-color: var(--cad-accent); border-radius: 50%; animation: tab-spin 0.7s linear infinite; }
+				@keyframes tab-spin { to { transform: rotate(360deg); } }
+				@media (prefers-reduced-motion: reduce) { .busy { animation: none; } }
 				button.close { color: var(--cad-muted); padding: 6px 10px 6px 4px; cursor: pointer; }
 				button.edit, button.save { color: var(--cad-muted); padding: 6px 4px; display: grid; cursor: pointer; }
 				button.save { color: var(--cad-accent); }
@@ -72,8 +75,10 @@ class CadDocumentTabs extends CustomHTMLElement {
 				}
 			</style>
 			${tabs.map((tab) => html`
-				<div class="tab ${tab.id === this.active ? 'active' : ''} ${this.editingId === tab.id ? 'renaming' : ''} ${this.dragId === tab.id ? 'dragging' : ''}" data-id=${tab.id} @pointerdown=${(event: PointerEvent) => this.dragStart(event, tab.id)} @contextmenu=${(event: MouseEvent) => this.openMenu(event, tab.id)} @pointerenter=${(event: PointerEvent) => this.tipName(event, tab.name)} @pointerleave=${() => hideTip()}>
-					<span class="mark ${tab.dirty ? 'dirty' : ''}" role="img" aria-label=${tab.where || 'Not saved yet'} @click=${() => { if (this.editingId !== tab.id) this.pick(tab.id); }} @pointerenter=${(event: PointerEvent) => showTip(event.currentTarget as HTMLElement, tab.where || 'Not saved yet')} @pointerleave=${(event: PointerEvent) => this.restoreTip(event, tab.name)}>${placeGlyph(tab.place)}</span>
+				<div class="tab ${tab.id === this.active ? 'active' : ''} ${this.editingId === tab.id ? 'renaming' : ''} ${this.dragId === tab.id ? 'dragging' : ''}" data-id=${tab.id} aria-busy=${tab.loading ? 'true' : 'false'} @pointerdown=${(event: PointerEvent) => this.dragStart(event, tab.id)} @contextmenu=${(event: MouseEvent) => this.openMenu(event, tab.id)} @pointerenter=${(event: PointerEvent) => this.tipName(event, tab.name)} @pointerleave=${() => hideTip()}>
+					${tab.loading
+						? html`<span class="busy" role="status" aria-label=${`Loading ${tab.name}`}></span>`
+						: html`<span class="mark ${tab.dirty ? 'dirty' : ''}" role="img" aria-label=${tab.where || 'Not saved yet'} @click=${() => { if (this.editingId !== tab.id) this.pick(tab.id); }} @pointerenter=${(event: PointerEvent) => showTip(event.currentTarget as HTMLElement, tab.where || 'Not saved yet')} @pointerleave=${(event: PointerEvent) => this.restoreTip(event, tab.name)}>${placeGlyph(tab.place)}</span>`}
 					<span class="mark kind" role="img" aria-label=${tab.kind === 'assembly' ? 'Assembly' : 'Part'} @click=${() => { if (this.editingId !== tab.id) this.pick(tab.id); }} @pointerenter=${(event: PointerEvent) => showTip(event.currentTarget as HTMLElement, tab.kind === 'assembly' ? 'Assembly' : 'Part')} @pointerleave=${(event: PointerEvent) => this.restoreTip(event, tab.name)}>${kindGlyph(tab.kind)}</span>
 					${tab.id === this.active && this.editingId === tab.id
 						? html`

@@ -70,11 +70,12 @@ class CadDocks extends CustomHTMLElement {
 		this.heights = {};
 		this.width = 240;
 		this.over = false;
+		this.float = false;
 		this.parallel = false;
 	}
 
 	static get observedProperties() {
-		return ['side', 'panels', 'heights', 'width', 'over', 'parallel'];
+		return ['side', 'panels', 'heights', 'width', 'over', 'float', 'parallel'];
 	}
 
 	static template(this: CadDocks) {
@@ -91,6 +92,9 @@ class CadDocks extends CustomHTMLElement {
 				:host(.over) { position: absolute; z-index: 5; top: var(--dock-top, 0px); bottom: var(--dock-bottom, 0px); width: min(var(--dock-width), calc(100% - 76px)); background: var(--cad-panel); box-shadow: 0 8px 28px var(--cad-overlay); }
 				:host(.over[side='left']) { left: 0; right: auto; animation: cad-dock-left 160ms ease; }
 				:host(.over[side='right']) { right: 0; left: auto; animation: cad-dock-right 160ms ease; }
+				:host(.float) { position: absolute; z-index: 5; top: calc(var(--dock-top, 0px) + 8px); bottom: calc(var(--dock-bottom, 0px) + 8px); width: min(var(--dock-width), calc(100% - 76px)); background: var(--cad-panel-glass); border: 1px solid var(--cad-border); border-radius: 10px; box-shadow: 0 8px 28px var(--cad-overlay); backdrop-filter: blur(14px); }
+				:host(.float[side='left']) { left: 8px; right: auto; border-right: 1px solid var(--cad-border); }
+				:host(.float[side='right']) { right: 8px; left: auto; border-left: 1px solid var(--cad-border); }
 				@keyframes cad-dock-left { from { transform: translateX(-100%); } }
 				@keyframes cad-dock-right { from { transform: translateX(100%); } }
 				@media (prefers-reduced-motion: reduce) { :host(.over) { animation: none; } }
@@ -137,6 +141,7 @@ class CadDocks extends CustomHTMLElement {
 		this.setAttribute('side', side);
 		this.classList.add('dock', side);
 		this.classList.toggle('over', !!this.over);
+		this.classList.toggle('float', !!this.float && !this.over);
 		this.style.setProperty('--dock-width', `${Number(this.width) || (side === 'left' ? 240 : 280)}px`);
 	}
 

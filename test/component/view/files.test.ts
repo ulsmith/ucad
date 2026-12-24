@@ -119,11 +119,46 @@ test('files open, save, rename, and close a part on this computer', async () => 
 		await page.loadDrivePart('missing');
 		await page.restoreTabs([{ id: 'missing', name: 'Gone' }, { id: first, name: 'Kept' }], first);
 		await page.restoreTabsNow([{ id: first, name: 'Kept' }], first);
+		page.markTabLoading('');
+		page.markTabLoading(first);
+		page.markTabLoading(first);
+		expect(page.documentTabs().some((tab: { loading?: boolean }) => tab.loading)).toBe(true);
+		page.clearTabLoading(first);
 		page.user = { guest: true, id: 'guest' };
 		await page.restoreTabsNow([{ id: 'cloud-1', name: 'Cloud' }], 'cloud-1');
 		page.releaseView();
 		page.closeAskName();
 		expect(page.status || page.error).toBeTruthy();
+	} finally {
+		await settled(page);
+		page.remove();
+	}
+});
+
+test('restore shows every saved tab before the parts have finished loading', async () => {
+	const page = await guestPage();
+	try {
+		const document = await seedCube(page);
+		rememberDiskPath(document.id, `${document.name}.cad.json`);
+		rememberHome(document.id, 'computer');
+		const held = page.fetchOpenPart.bind(page);
+		const waits: ((value: typeof document | null) => void)[] = [];
+		page.fetchOpenPart = () => new Promise((resolve) => { waits.push(resolve); });
+		const pending = page.restoreTabsNow([{ id: 'slow-1', name: 'Slow' }, { id: document.id, name: document.name }], document.id);
+		await settled(page);
+		expect((page.tabs as { id: string; name: string }[]).map((tab) => tab.name)).toEqual(['Slow', document.name]);
+		expect(page.loadingTabs).toEqual(['slow-1', document.id]);
+		expect(page.documentTabs().every((tab: { loading?: boolean }) => tab.loading)).toBe(true);
+		expect(waits.length).toBe(1);
+		waits[0](document);
+		await settled(page);
+		expect(waits.length).toBe(2);
+		expect(page.loadingTabs).toEqual(['slow-1']);
+		waits[1](null);
+		await pending;
+		expect(page.loadingTabs).toEqual([]);
+		expect((page.tabs as { id: string }[]).map((tab) => tab.id)).toEqual([document.id]);
+		page.fetchOpenPart = held;
 	} finally {
 		await settled(page);
 		page.remove();

@@ -102,6 +102,9 @@ test('workspace helpers pack meshes, tabs, layout, and sketch ghosts', () => {
 	expect(readLayout().left).toEqual(['parts']);
 	localStorage.setItem('cad-layout', JSON.stringify({ left: ['parts'], right: ['properties'] }));
 	expect(readLayout().right.includes('orientation')).toBe(true);
+	expect(readLayout().float).toBe(true);
+	localStorage.setItem('cad-layout', JSON.stringify({ left: ['parts'], right: ['properties'], float: false }));
+	expect(readLayout().float).toBe(false);
 	localStorage.setItem('cad-toolbar', '{');
 	expect(readToolbar().frequent).toBe(false);
 	const ghost = sketchGhost({

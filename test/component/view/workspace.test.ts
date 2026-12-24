@@ -66,6 +66,8 @@ type Page = HTMLElement & {
 	toolOrder: string[];
 	leftWidth: number;
 	rightWidth: number;
+	floatChrome: boolean;
+	saveLayout: () => void;
 	leftPanels: string[];
 	narrow: boolean;
 	drawer: string;
@@ -882,6 +884,19 @@ test('a narrow window keeps the side panels on the edge until they are opened', 
 	await new Promise((resolve) => setTimeout(resolve, 30));
 	expect(page.displayLimited()).toBe(false);
 	expect(chromeRoot(page)?.querySelector('.rail.left')).toBeNull();
+	expect(chromeRoot(page)?.querySelector('cad-docks.float')).toBeTruthy();
+	expect(chromeRoot(page)?.querySelector('cad-toolbar.float')).toBeTruthy();
+	expect(chromeRoot(page)?.querySelector('cad-status-bar.float')).toBeTruthy();
+	expect(chromeRoot(page)?.querySelector('style')?.textContent || '').toContain('cad-status-bar.float');
+	page.floatChrome = false;
+	page.saveLayout();
+	await new Promise((resolve) => setTimeout(resolve, 40));
+	expect(chromeRoot(page)?.querySelector('cad-docks.float')).toBeNull();
+	expect(chromeRoot(page)?.querySelector('cad-toolbar.float')).toBeNull();
+	expect(chromeRoot(page)?.querySelector('cad-status-bar.float')).toBeNull();
+	expect(chromeRoot(page)?.querySelector('style')?.textContent || '').toContain('240px');
+	page.floatChrome = true;
+	page.saveLayout();
 	page.remove();
 });
 

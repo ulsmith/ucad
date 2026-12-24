@@ -11,16 +11,21 @@ async function shown(tag: string): Promise<HTMLElement> {
 }
 
 test('a dock lists its panels and can move, hide, or reset one', async () => {
-	const docks = await shown('cad-docks') as HTMLElement & { side: string; panels: string[]; heights: Record<string, number>; over: boolean; parallel: boolean; width: number };
+	const docks = await shown('cad-docks') as HTMLElement & { side: string; panels: string[]; heights: Record<string, number>; over: boolean; float: boolean; parallel: boolean; width: number };
 	docks.side = 'right';
 	docks.panels = ['orientation', 'properties', 'section'];
 	docks.heights = { properties: 180 };
 	docks.parallel = true;
 	docks.width = 280;
 	docks.over = true;
+	docks.float = true;
 	await new Promise((resolve) => setTimeout(resolve, 40));
 	expect(docks.id).toBe('dock-right');
 	expect(docks.classList.contains('over')).toBe(true);
+	expect(docks.classList.contains('float')).toBe(false);
+	docks.over = false;
+	await new Promise((resolve) => setTimeout(resolve, 40));
+	expect(docks.classList.contains('float')).toBe(true);
 	expect(docks.shadowRoot?.textContent).toContain('Parallel');
 	const events: string[] = [];
 	docks.addEventListener('move', (event) => events.push(`move:${(event as CustomEvent).detail.id}:${(event as CustomEvent).detail.where}`));

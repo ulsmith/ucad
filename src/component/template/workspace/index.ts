@@ -34,6 +34,8 @@ type CadPage = HTMLElement & {
 	hiddenPanels: string[];
 	leftWidth: number;
 	rightWidth: number;
+	floatChrome: boolean;
+	loadingTabs: string[];
 	drawer: string;
 	recentEntries: () => unknown;
 	panelsShown: () => Record<string, boolean>;
@@ -99,13 +101,24 @@ class CadTemplateWorkspace extends CustomHTMLElement {
 		const right = page?.panelsOn('right') || [];
 		const messages = !(page?.hiddenPanels || []).includes('messages');
 		const narrow = !!page?.displayLimited();
+		const floating = !!page && page.floatChrome !== false && !narrow;
 		const tab = 28;
 		const keep = tab + 48;
 		const leftWidth = Number(page?.leftWidth) || 240;
 		const rightWidth = Number(page?.rightWidth) || 280;
-		const columns = narrow
-			? '0px minmax(0, 1fr) 0px'
-			: `${left.length ? `${leftWidth}px` : '0px'} minmax(0, 1fr) ${right.length ? `${rightWidth}px` : '0px'}`;
+		const columns = floating
+			? 'minmax(0, 1fr)'
+			: narrow
+				? '0px minmax(0, 1fr) 0px'
+				: `${left.length ? `${leftWidth}px` : '0px'} minmax(0, 1fr) ${right.length ? `${rightWidth}px` : '0px'}`;
+		const rows = floating
+			? 'auto auto minmax(0, 1fr)'
+			: `auto auto auto minmax(0, 1fr) ${messages ? (page?.commsOpen ? '168px' : 'auto') : '0px'}`;
+		const canvasRow = floating ? 3 : 4;
+		const statusRow = floating ? 3 : 5;
+		const canvasColumn = floating ? 1 : 2;
+		const statusLeft = floating ? (left.length ? leftWidth + 16 : 8) : 0;
+		const statusRight = floating ? (right.length ? rightWidth + 16 : 8) : 0;
 		return html`
 			<style>
 				:host {
@@ -116,7 +129,7 @@ class CadTemplateWorkspace extends CustomHTMLElement {
 					min-width: 0;
 					overflow: hidden;
 					grid-template-columns: ${columns};
-					grid-template-rows: auto auto auto minmax(0, 1fr) ${messages ? (page?.commsOpen ? '168px' : 'auto') : '0px'};
+					grid-template-rows: ${rows};
 					background: var(--cad-page);
 					color: var(--cad-text);
 				}
@@ -124,12 +137,14 @@ class CadTemplateWorkspace extends CustomHTMLElement {
 				cad-document-tabs { grid-column: 1 / -1; grid-row: 2; min-width: 0; }
 				cad-context-menu { position: absolute; left: 0; top: 0; width: 0; height: 0; overflow: visible; z-index: 20; }
 				cad-toolbar { grid-column: 1 / -1; grid-row: 3; position: relative; z-index: 7; min-width: 0; }
-				cad-status-bar { grid-column: 2; grid-row: 5; min-height: 0; }
+				cad-toolbar.float { grid-column: 1; grid-row: 3; align-self: start; justify-self: stretch; margin: 8px 8px 0; }
+				cad-status-bar { grid-column: ${floating ? '1' : '2'}; grid-row: ${statusRow}; min-height: 0; }
+				cad-status-bar.float { position: absolute; z-index: 6; left: ${statusLeft}px; right: ${statusRight}px; bottom: 8px; grid-column: auto; grid-row: auto; }
 				cad-status-bar.hidden { display: none; }
 				cad-docks { grid-row: 4 / 6; min-height: 0; min-width: 0; }
 				cad-docks[side='left'] { grid-column: 1; }
 				cad-docks[side='right'] { grid-column: 3; }
-				cad-docks.over { grid-row: auto; grid-column: auto; width: min(var(--dock-width), calc(100% - ${keep}px)); }
+				cad-docks.over, cad-docks.float { grid-row: auto; grid-column: auto; width: min(var(--dock-width), calc(100% - ${keep}px)); }
 				.rail { position: absolute; z-index: 6; top: calc(var(--dock-top, 0px) + (100% - var(--dock-top, 0px) - var(--dock-bottom, 0px)) / 2); transform: translateY(-50%); box-sizing: border-box; width: ${tab}px; height: 40px; padding: 0; display: grid; place-items: center; border: 1px solid var(--cad-border); background: var(--cad-panel); color: var(--cad-text); cursor: pointer; transition: left 160ms ease, right 160ms ease; }
 				.rail.left { left: 0; border-left: 0; border-radius: 0 10px 10px 0; box-shadow: 2px 0 10px var(--cad-overlay); }
 				.rail.right { right: 0; border-right: 0; border-radius: 10px 0 0 10px; box-shadow: -2px 0 10px var(--cad-overlay); }
@@ -144,15 +159,18 @@ class CadTemplateWorkspace extends CustomHTMLElement {
 				.grip { grid-row: 4 / 6; grid-column: 2; width: 7px; z-index: 2; cursor: default; touch-action: none; background: transparent; transition: background-color 0s; }
 				.grip.left { justify-self: start; margin-left: -4px; }
 				.grip.right { justify-self: end; margin-right: -4px; }
+				.grip.float { position: absolute; grid-row: auto; grid-column: auto; top: calc(var(--dock-top, 0px) + 8px); bottom: calc(var(--dock-bottom, 0px) + 8px); z-index: 6; }
+				.grip.float.left { left: calc(${leftWidth}px + 8px); margin-left: -4px; }
+				.grip.float.right { right: calc(${rightWidth}px + 8px); margin-right: -4px; }
 				.grip:hover { background: var(--cad-grip); transition-delay: 0.1s; }
 				.grip.on { background: var(--cad-grip); cursor: col-resize; transition-delay: 0s; }
-				cad-workspace { grid-column: 2; grid-row: 4; min-width: 0; min-height: 0; }
+				cad-workspace { grid-column: ${canvasColumn}; grid-row: ${canvasRow}; min-width: 0; min-height: 0; }
 			</style>
 			${page ? html`
 				<cad-menu-bar .menu=${page.menu} .recent=${page.recentEntries()} .cloudReady=${apiConfigured()} .driveReady=${driveConfigured()} .measuring=${page.measuring} .sketching=${!!page.sketching} .assembly=${page.isAssembly()} .openPart=${!!document && !page.isAssembly()} .shown=${page.panelsShown()} @menu=${(event: CustomEvent) => page.onMenu(event)} @action=${(event: CustomEvent) => page.onAction(event)}></cad-menu-bar>
 				<cad-document-tabs .tabs=${page.documentTabs()} .active=${document?.id || ''} @pick=${(event: CustomEvent) => page.openTab(event.detail.id)} @close=${(event: CustomEvent) => page.closeTab(event.detail.id)} @tab-menu=${(event: CustomEvent) => this.openTabMenu(event)} @title=${(event: CustomEvent) => page.renameFile(event.detail.name, event.detail.id)} @order=${(event: CustomEvent) => page.orderTabs(event.detail.ids || [])}></cad-document-tabs>
 				<cad-context-menu .open=${!!tabMenu} .x=${tabMenu?.x || 0} .y=${tabMenu?.y || 0} .items=${[{ id: 'close', label: 'Close' }, { id: 'close-others', label: 'Close others', disabled: tabCount < 2 }, { id: 'close-all', label: 'Close all' }]} @pick=${(event: CustomEvent) => this.pickTabMenu(String(event.detail.id || ''))} @close=${() => this.shutTabMenu()}></cad-context-menu>
-				<cad-toolbar .tool=${page.tool} .sketching=${!!page.sketching} .measuring=${!!page.measuring} .assembly=${page.isAssembly()} .constraint=${page.constraint || ''} .order=${page.toolOrder || []} .usage=${page.toolUsage || {}} .frequent=${!!page.toolFrequent} .guide=${page.guideRing()} @arrange=${(event: CustomEvent) => page.arrangeTools(event.detail.order)} @sketch=${() => page.toggleSketch()} @measure=${() => page.toggleMeasure()} @tool=${(event: CustomEvent) => page.setTool(event.detail.tool)} @constraint=${(event: CustomEvent) => page.addConstraint(String(event.detail.type || ''))} @command=${(event: CustomEvent) => page.runCommand(event.detail.command)}></cad-toolbar>
+				<cad-toolbar class=${floating ? 'float' : ''} .tool=${page.tool} .sketching=${!!page.sketching} .measuring=${!!page.measuring} .assembly=${page.isAssembly()} .constraint=${page.constraint || ''} .order=${page.toolOrder || []} .usage=${page.toolUsage || {}} .frequent=${!!page.toolFrequent} .guide=${page.guideRing()} @arrange=${(event: CustomEvent) => page.arrangeTools(event.detail.order)} @sketch=${() => page.toggleSketch()} @measure=${() => page.toggleMeasure()} @tool=${(event: CustomEvent) => page.setTool(event.detail.tool)} @constraint=${(event: CustomEvent) => page.addConstraint(String(event.detail.type || ''))} @command=${(event: CustomEvent) => page.runCommand(event.detail.command)}></cad-toolbar>
 				${narrow && left.length ? page.panelRail('left') : ''}
 				${narrow ? (page.drawer === 'left' ? page.dockHost('left', true) : '') : page.dockHost('left')}
 			` : ''}
@@ -160,9 +178,9 @@ class CadTemplateWorkspace extends CustomHTMLElement {
 			${page ? html`
 				${narrow && right.length ? page.panelRail('right') : ''}
 				${narrow ? (page.drawer === 'right' ? page.dockHost('right', true) : '') : page.dockHost('right')}
-				${left.length && !narrow ? html`<div class="grip left" role="separator" aria-orientation="vertical" aria-label="Resize the left panel" @pointerenter=${(event: PointerEvent) => page.showHandle(event, 'Drag to resize the left panel')} @pointerleave=${(event: PointerEvent) => page.hideHandle(event)} @pointerdown=${(event: PointerEvent) => { page.grabHandle(event.currentTarget as HTMLElement); hideTip(); page.resizeDock(event, 'left'); }}></div>` : ''}
-				${right.length && !narrow ? html`<div class="grip right" role="separator" aria-orientation="vertical" aria-label="Resize the right panel" @pointerenter=${(event: PointerEvent) => page.showHandle(event, 'Drag to resize the right panel')} @pointerleave=${(event: PointerEvent) => page.hideHandle(event)} @pointerdown=${(event: PointerEvent) => { page.grabHandle(event.currentTarget as HTMLElement); hideTip(); page.resizeDock(event, 'right'); }}></div>` : ''}
-				<cad-status-bar class=${messages ? '' : 'hidden'} .status=${page.status} .error=${page.error || ''} .live=${page.live || ''} .measureText=${page.measureText || ''} .mode=${page.modeLabel()} .working=${!!page.working} .workingLabel=${page.workingLabel || ''} .log=${page.log || []} .open=${!!page.commsOpen} .how=${page.howGuide() ? 'How' : ''} .next=${page.compoundPick ? 'Continue' : ''} .nextOff=${!!page.compoundPick && page.compoundCount() < 2} @how=${() => page.openHow()} @next=${() => { if (page.compoundPick) page.combine(page.compoundPick); }} @end=${() => page.endMode()} @toggle=${() => { page.commsOpen = !page.commsOpen; }}></cad-status-bar>
+				${left.length && !narrow ? html`<div class=${floating ? 'grip left float' : 'grip left'} role="separator" aria-orientation="vertical" aria-label="Resize the left panel" @pointerenter=${(event: PointerEvent) => page.showHandle(event, 'Drag to resize the left panel')} @pointerleave=${(event: PointerEvent) => page.hideHandle(event)} @pointerdown=${(event: PointerEvent) => { page.grabHandle(event.currentTarget as HTMLElement); hideTip(); page.resizeDock(event, 'left'); }}></div>` : ''}
+				${right.length && !narrow ? html`<div class=${floating ? 'grip right float' : 'grip right'} role="separator" aria-orientation="vertical" aria-label="Resize the right panel" @pointerenter=${(event: PointerEvent) => page.showHandle(event, 'Drag to resize the right panel')} @pointerleave=${(event: PointerEvent) => page.hideHandle(event)} @pointerdown=${(event: PointerEvent) => { page.grabHandle(event.currentTarget as HTMLElement); hideTip(); page.resizeDock(event, 'right'); }}></div>` : ''}
+				<cad-status-bar class=${`${floating ? 'float' : ''}${messages ? '' : ' hidden'}`.trim()} .status=${page.status} .error=${page.error || ''} .live=${page.live || ''} .measureText=${page.measureText || ''} .mode=${page.modeLabel()} .working=${!!page.working} .workingLabel=${page.workingLabel || ''} .log=${page.log || []} .open=${!!page.commsOpen} .how=${page.howGuide() ? 'How' : ''} .next=${page.compoundPick ? 'Continue' : ''} .nextOff=${!!page.compoundPick && page.compoundCount() < 2} @how=${() => page.openHow()} @next=${() => { if (page.compoundPick) page.combine(page.compoundPick); }} @end=${() => page.endMode()} @toggle=${() => { page.commsOpen = !page.commsOpen; }}></cad-status-bar>
 			` : ''}
 		`;
 	}

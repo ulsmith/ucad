@@ -47,6 +47,9 @@ test('the status bar shows the note, the log, and the end of a mode', async () =
 	bar.error = 'Draw a line';
 	await new Promise((resolve) => setTimeout(resolve, 20));
 	expect(root.querySelector('.log')?.textContent).toContain('Opened');
+	bar.classList.add('float');
+	expect(bar.classList.contains('float')).toBe(true);
+	expect(root.querySelector('style')?.textContent).toContain(':host(.float)');
 	bar.remove();
 });
 
