@@ -117,6 +117,9 @@ test('a loading tab shows a spinner until the part is ready', async () => {
 	expect(loading.getAttribute('aria-busy')).toBe('true');
 	expect(loading.querySelector('.busy')?.getAttribute('aria-label')).toBe('Loading Bracket');
 	expect(root.querySelector('.tab[data-id="b"] .busy')).toBeNull();
+	tabs.classList.add('float');
+	expect(tabs.classList.contains('float')).toBe(true);
+	expect(root.querySelector('style')?.textContent).toContain(':host(.float) .tab.active');
 	tabs.remove();
 });
 

@@ -38,9 +38,12 @@ class CadDocumentTabs extends CustomHTMLElement {
 		return html`
 			<style>
 				:host { display: flex; align-items: flex-end; gap: 4px; min-width: 0; min-height: 36px; padding: 6px 8px 0; background: var(--cad-page); border-bottom: 1px solid var(--cad-line); overflow-x: hidden; overflow-y: hidden; scrollbar-width: thin; scrollbar-color: var(--cad-border) transparent; }
+				:host(.float) { align-items: center; padding: 6px 8px 2px; background: transparent; border-bottom: 0; }
 				:host(.held), :host(.held) .tab, :host(.held) .tab button { cursor: move; }
 				.tab { display: flex; align-items: center; flex: 0 0 auto; background: var(--cad-inset); border: 1px solid var(--cad-line); border-bottom: 0; border-radius: 6px 6px 0 0; cursor: pointer; user-select: none; }
 				.tab.active { background: var(--cad-panel); border-color: var(--cad-border); }
+				:host(.float) .tab { border-bottom: 1px solid var(--cad-line); border-radius: 8px; }
+				:host(.float) .tab.active { background: var(--cad-panel-glass); border-color: var(--cad-border); box-shadow: 0 4px 12px var(--cad-overlay); backdrop-filter: blur(14px); }
 				.tab.dragging { z-index: 5; box-shadow: 0 8px 18px rgba(0, 0, 0, 0.28); }
 				.tab.renaming, .tab.renaming:active { cursor: auto; }
 				button { background: transparent; color: var(--cad-text); border: 0; font: inherit; cursor: pointer; }
