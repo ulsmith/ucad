@@ -119,7 +119,10 @@ class CadWorkspace extends CustomHTMLElement {
 		this.rightWidth = layout.rightWidth;
 		this.panelHeights = layout.heights;
 		this.floatChrome = layout.float;
+		this.glassChrome = layout.glass;
+		this.barPark = layout.bar;
 		this.loadingTabs = [];
+		this.failedTabs = [];
 		this.guideId = '';
 		this.guidePage = 0;
 		this.guideStep = 0;
@@ -239,7 +242,7 @@ class CadWorkspace extends CustomHTMLElement {
 	}
 
 	static get observedProperties() {
-		return ['document', 'documents', 'tabs', 'user', 'consent', 'error', 'status', 'tool', 'selection', 'face', 'faceStart', 'faceTriangle', 'revision', 'menu', 'selected', 'picked', 'heldShow', 'clip', 'editId', 'moveId', 'placer', 'revealed', 'concealed', 'folded', 'ghosts', 'shownParts', 'partials', 'sketchId', 'sketching', 'drafts', 'measuring', 'measurePoints', 'measureText', 'sectionAt', 'sectionMin', 'sectionMax', 'sectionAxis', 'recent', 'chooser', 'fileAsk', 'panelSheet', 'inserting', 'naming', 'library', 'shelf', 'libraryPick', 'libraryFolder', 'libraryParent', 'libraryOpen', 'libraryMenu', 'libraryDraft', 'libraryMode', 'filePlace', 'fileIntent', 'computerFiles', 'computerFolders', 'computerRoot', 'computerKind', 'computerAccess', 'pickingFolder', 'driveFiles', 'driveFolders', 'driveRoot', 'driveAccess', 'pickingDrive', 'planeAsk', 'closeAsk', 'live', 'constraint', 'leftPanels', 'rightPanels', 'hiddenPanels', 'leftWidth', 'rightWidth', 'panelHeights', 'floatChrome', 'loadingTabs', 'toolOrder', 'toolUsage', 'toolFrequent', 'commsOpen', 'log', 'edgePick', 'edgeFeature', 'edgeMarks', 'light', 'parallel', 'drawing', 'people', 'partOwner', 'company', 'signing', 'offline', 'conflict', 'guideId', 'guidePage', 'guideStep', 'tour', 'working', 'workingLabel', 'narrow', 'drawer', 'compoundPick', 'compoundAnchor', 'welcome', 'welcomeStay', 'views'];
+		return ['document', 'documents', 'tabs', 'user', 'consent', 'error', 'status', 'tool', 'selection', 'face', 'faceStart', 'faceTriangle', 'revision', 'menu', 'selected', 'picked', 'heldShow', 'clip', 'editId', 'moveId', 'placer', 'revealed', 'concealed', 'folded', 'ghosts', 'shownParts', 'partials', 'sketchId', 'sketching', 'drafts', 'measuring', 'measurePoints', 'measureText', 'sectionAt', 'sectionMin', 'sectionMax', 'sectionAxis', 'recent', 'chooser', 'fileAsk', 'panelSheet', 'inserting', 'naming', 'library', 'shelf', 'libraryPick', 'libraryFolder', 'libraryParent', 'libraryOpen', 'libraryMenu', 'libraryDraft', 'libraryMode', 'filePlace', 'fileIntent', 'computerFiles', 'computerFolders', 'computerRoot', 'computerKind', 'computerAccess', 'pickingFolder', 'driveFiles', 'driveFolders', 'driveRoot', 'driveAccess', 'pickingDrive', 'planeAsk', 'closeAsk', 'live', 'constraint', 'leftPanels', 'rightPanels', 'hiddenPanels', 'leftWidth', 'rightWidth', 'panelHeights', 'floatChrome', 'glassChrome', 'barPark', 'loadingTabs', 'failedTabs', 'toolOrder', 'toolUsage', 'toolFrequent', 'commsOpen', 'log', 'edgePick', 'edgeFeature', 'edgeMarks', 'light', 'parallel', 'drawing', 'people', 'partOwner', 'company', 'signing', 'offline', 'conflict', 'guideId', 'guidePage', 'guideStep', 'tour', 'working', 'workingLabel', 'narrow', 'drawer', 'compoundPick', 'compoundAnchor', 'welcome', 'welcomeStay', 'views'];
 	}
 
 	static template(this: CadWorkspace) {
@@ -320,7 +323,7 @@ class CadWorkspace extends CustomHTMLElement {
 			${this.panelSheet === 'configurations' && this.views.configurations ? html`<cad-configurations .document=${document} @use=${(event: CustomEvent) => this.useConfiguration(String(event.detail.id || ''))} @rename=${(event: CustomEvent) => this.renameConfiguration(String(event.detail.id || ''), String(event.detail.name || ''))} @remove=${(event: CustomEvent) => this.removeConfiguration(String(event.detail.id || ''))} @add=${() => this.addConfiguration()} @close=${() => { this.panelSheet = ''; }}></cad-configurations>` : ''}
 			${this.panelSheet === 'share' && this.views.share ? html`<cad-share .openPart=${!!document} .owner=${!!this.partOwner} .people=${this.people || []} @share=${(event: CustomEvent) => { void this.sharePart(String(event.detail.email || ''), !!event.detail.remove); }} @close=${() => { this.panelSheet = ''; }}></cad-share>` : ''}
 			${this.panelSheet === 'settings' && this.views.settings ? html`<cad-settings .computerKind=${this.computerKind || ''} .computerRoot=${this.computerRoot || ''} .computerDocuments=${this.computerDocuments || ''} .computerAccess=${this.computerAccess || ''} .pickingDrive=${!!this.pickingDrive} .error=${this.error || ''} @folder=${() => { void this.afterComputerFolder(); }} @drive=${() => { void this.chooseDriveFolder(); }} @problem=${(event: CustomEvent) => { this.error = String(event.detail.message || ''); }} @close=${() => { this.panelSheet = ''; this.error = ''; }}></cad-settings>` : ''}
-			${this.panelSheet === 'appearance' && this.views.appearance ? html`<cad-appearance .light=${!!this.light} .parallel=${!!this.parallel} .frequent=${!!this.toolFrequent} .float=${this.floatChrome !== false} @theme=${(event: CustomEvent) => { this.light = !!event.detail.light; }} @projection=${(event: CustomEvent) => { this.parallel = !!event.detail.parallel; }} @frequent=${(event: CustomEvent) => { this.toolFrequent = !!event.detail.frequent; this.saveToolbar(); }} @float=${(event: CustomEvent) => { this.floatChrome = !!event.detail.float; this.saveLayout(); }} @close=${() => { this.panelSheet = ''; this.error = ''; }}></cad-appearance>` : ''}
+			${this.panelSheet === 'appearance' && this.views.appearance ? html`<cad-appearance .light=${!!this.light} .parallel=${!!this.parallel} .frequent=${!!this.toolFrequent} .float=${this.floatChrome !== false} .glass=${Number(this.glassChrome) || 80} .bar=${this.barPark === 'left' || this.barPark === 'right' || this.barPark === 'bottom' ? this.barPark : 'top'} @theme=${(event: CustomEvent) => { this.light = !!event.detail.light; }} @projection=${(event: CustomEvent) => { this.parallel = !!event.detail.parallel; }} @frequent=${(event: CustomEvent) => { this.toolFrequent = !!event.detail.frequent; this.saveToolbar(); }} @float=${(event: CustomEvent) => { this.floatChrome = !!event.detail.float; this.saveLayout(); }} @glass=${(event: CustomEvent) => { this.glassChrome = Number(event.detail.glass) || 80; this.saveLayout(); }} @bar=${(event: CustomEvent) => { this.barPark = event.detail.bar === 'left' || event.detail.bar === 'right' || event.detail.bar === 'bottom' ? event.detail.bar : 'top'; this.saveLayout(); }} @close=${() => { this.panelSheet = ''; this.error = ''; }}></cad-appearance>` : ''}
 			${this.panelSheet === 'about' && this.views.about ? html`<cad-about @close=${() => { this.panelSheet = ''; }}></cad-about>` : ''}
 			<cad-viewport
 				.documentId=${document?.id || ''}
@@ -370,6 +373,7 @@ class CadWorkspace extends CustomHTMLElement {
 	templateUpdated() {
 		this.placeDrawer();
 		this.bindDrawerClose();
+		this.bindCanvasFade();
 	}
 
 	propertyChanged(property: string, _oldValue: unknown, value: unknown) {

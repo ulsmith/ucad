@@ -36,7 +36,9 @@ class CadStatusBar extends CustomHTMLElement {
 		return html`
 			<style>
 				:host { display: flex; flex-direction: column; min-height: 0; background: var(--cad-panel); border-top: 1px solid var(--cad-line); color: var(--cad-muted); font-size: 12px; }
-				:host(.float) { max-height: 168px; background: var(--cad-panel-glass); border: 1px solid var(--cad-border); border-radius: 10px; box-shadow: 0 8px 24px var(--cad-overlay); backdrop-filter: blur(14px); overflow: hidden; }
+				:host(.float) { max-height: 168px; background: var(--cad-panel-glass); border: 1px solid var(--cad-border); border-radius: 10px; box-shadow: 0 8px 24px var(--cad-overlay); backdrop-filter: blur(14px); overflow: hidden; transition: opacity 160ms ease; }
+				:host(.float.dim) { opacity: 0.42; }
+				:host(.float.dim:hover), :host(.float.dim:focus-within) { opacity: 1; }
 				:host(.float) .log { flex: 1; min-height: 0; }
 				:host(.working) { animation: working-pulse 1.15s ease-in-out infinite; }
 				:host(.float.working) { animation-name: working-pulse-float; }
@@ -54,6 +56,7 @@ class CadStatusBar extends CustomHTMLElement {
 				@keyframes spin { to { transform: rotate(360deg); } }
 				@media (prefers-reduced-motion: reduce) {
 					:host(.working), .busy { animation: none; }
+					:host(.float) { transition: none; }
 				}
 				.grow { flex: 1; min-width: 8px; }
 				button.end, button.expand { background: transparent; color: inherit; border: 0; font: inherit; cursor: pointer; }

@@ -26,6 +26,7 @@ test('a dock lists its panels and can move, hide, or reset one', async () => {
 	docks.over = false;
 	await new Promise((resolve) => setTimeout(resolve, 40));
 	expect(docks.classList.contains('float')).toBe(true);
+	expect(docks.shadowRoot?.querySelector('style')?.textContent).toContain(':host(.float.dim)');
 	expect(docks.shadowRoot?.textContent).toContain('Parallel');
 	const events: string[] = [];
 	docks.addEventListener('move', (event) => events.push(`move:${(event as CustomEvent).detail.id}:${(event as CustomEvent).detail.where}`));

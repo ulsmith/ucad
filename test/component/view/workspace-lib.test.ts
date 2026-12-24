@@ -103,8 +103,17 @@ test('workspace helpers pack meshes, tabs, layout, and sketch ghosts', () => {
 	localStorage.setItem('cad-layout', JSON.stringify({ left: ['parts'], right: ['properties'] }));
 	expect(readLayout().right.includes('orientation')).toBe(true);
 	expect(readLayout().float).toBe(true);
-	localStorage.setItem('cad-layout', JSON.stringify({ left: ['parts'], right: ['properties'], float: false }));
+	expect(readLayout().glass).toBe(80);
+	expect(readLayout().bar).toBe('top');
+	localStorage.setItem('cad-layout', JSON.stringify({ left: ['parts'], right: ['properties'], float: false, glass: 55, bar: 'left' }));
 	expect(readLayout().float).toBe(false);
+	expect(readLayout().glass).toBe(55);
+	expect(readLayout().bar).toBe('left');
+	localStorage.setItem('cad-layout', JSON.stringify({ left: ['parts'], right: ['properties'], bar: 'right' }));
+	expect(readLayout().bar).toBe('right');
+	localStorage.setItem('cad-layout', JSON.stringify({ left: ['parts'], right: ['properties'], glass: 12, bar: 'side' }));
+	expect(readLayout().glass).toBe(40);
+	expect(readLayout().bar).toBe('top');
 	localStorage.setItem('cad-toolbar', '{');
 	expect(readToolbar().frequent).toBe(false);
 	const ghost = sketchGhost({

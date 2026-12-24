@@ -157,8 +157,37 @@ test('restore shows every saved tab before the parts have finished loading', asy
 		waits[1](null);
 		await pending;
 		expect(page.loadingTabs).toEqual([]);
-		expect((page.tabs as { id: string }[]).map((tab) => tab.id)).toEqual([document.id]);
+		expect((page.tabs as { id: string }[]).map((tab) => tab.id)).toEqual(['slow-1', document.id]);
+		expect(page.failedTabs).toEqual(['slow-1']);
+		expect(page.documentTabs().find((tab: { id: string; failed?: boolean }) => tab.id === 'slow-1')?.failed).toBe(true);
+		await page.closeTab('slow-1', true);
 		page.fetchOpenPart = held;
+	} finally {
+		await settled(page);
+		page.remove();
+	}
+});
+
+test('switching tabs marks the tab being opened as loading', async () => {
+	const page = await guestPage();
+	try {
+		const first = await seedCube(page);
+		page.onAction({ detail: { action: 'new' } });
+		await settled(page);
+		const second = page.document?.id || '';
+		expect(second).not.toBe(first.id);
+		const held = page.loadComputerPart.bind(page);
+		let release: ((value: typeof first | null) => void) | null = null;
+		page.loadComputerPart = () => new Promise((resolve) => { release = resolve; });
+		const pending = page.openTab(first.id);
+		await settled(page);
+		expect(page.loadingTabs).toContain(first.id);
+		expect(page.documentTabs().find((tab: { id: string; loading?: boolean }) => tab.id === first.id)?.loading).toBe(true);
+		release?.(first);
+		await pending;
+		expect(page.loadingTabs).toEqual([]);
+		page.loadComputerPart = held;
+		for (const tab of [...(page.tabs as { id: string }[])]) await page.closeTab(tab.id, true);
 	} finally {
 		await settled(page);
 		page.remove();

@@ -445,7 +445,7 @@ export const dockItems = ['parts', 'orientation', 'properties', 'section', 'help
 export const dockBase = { left: 240, right: 280 };
 export const viewFloor = 560;
 
-export type Layout = { left: string[]; right: string[]; hidden: string[]; leftWidth: number; rightWidth: number; heights: Record<string, number>; float: boolean };
+export type Layout = { left: string[]; right: string[]; hidden: string[]; leftWidth: number; rightWidth: number; heights: Record<string, number>; float: boolean; glass: number; bar: 'top' | 'left' | 'right' | 'bottom' };
 
 export function dockWidth(width: number, side: 'left' | 'right'): number {
 	const base = dockBase[side];
@@ -503,7 +503,7 @@ export function handleCursor(handle: HTMLElement): string {
 }
 
 export function readLayout(): Layout {
-	const fallback: Layout = { left: ['parts'], right: ['orientation', 'properties', 'section', 'help'], hidden: ['section', 'help'], leftWidth: dockBase.left, rightWidth: dockBase.right, heights: {}, float: true };
+	const fallback: Layout = { left: ['parts'], right: ['orientation', 'properties', 'section', 'help'], hidden: ['section', 'help'], leftWidth: dockBase.left, rightWidth: dockBase.right, heights: {}, float: true, glass: 80, bar: 'top' };
 	try {
 		const saved = JSON.parse(localStorage.getItem('cad-layout') || 'null');
 		if (!saved || !Array.isArray(saved.left) || !Array.isArray(saved.right)) return fallback;
@@ -526,6 +526,8 @@ export function readLayout(): Layout {
 			rightWidth: dockWidth(Number(saved.rightWidth) || fallback.rightWidth, 'right'),
 			heights: readPanelHeights(saved.heights),
 			float: saved.float !== false,
+			glass: Number.isFinite(Number(saved.glass)) ? Math.round(Math.min(100, Math.max(40, Number(saved.glass)))) : 80,
+			bar: saved.bar === 'left' || saved.bar === 'right' || saved.bar === 'bottom' ? saved.bar : 'top',
 		};
 	} catch {
 		return fallback;

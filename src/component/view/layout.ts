@@ -244,7 +244,18 @@ export class CadLayout extends CustomHTMLElement {
 	}
 
 	saveLayout() {
-		writeLayout({ left: this.page.leftPanels, right: this.page.rightPanels, hidden: this.page.hiddenPanels, leftWidth: this.page.leftWidth, rightWidth: this.page.rightWidth, heights: this.page.panelHeights || {}, float: this.page.floatChrome !== false });
+		const glass = Number(this.page.glassChrome);
+		writeLayout({
+			left: this.page.leftPanels,
+			right: this.page.rightPanels,
+			hidden: this.page.hiddenPanels,
+			leftWidth: this.page.leftWidth,
+			rightWidth: this.page.rightWidth,
+			heights: this.page.panelHeights || {},
+			float: this.page.floatChrome !== false,
+			glass: Number.isFinite(glass) ? Math.round(Math.min(100, Math.max(40, glass))) : 80,
+			bar: this.page.barPark === 'left' || this.page.barPark === 'right' || this.page.barPark === 'bottom' ? this.page.barPark : 'top',
+		});
 	}
 
 	arrangeTools(order: string[]) {
@@ -315,18 +326,49 @@ export class CadLayout extends CustomHTMLElement {
 		}, true);
 	}
 
+	/** Fade floating docks, tabs, the toolbar, and the status bar while the pointer is on the canvas. */
+	bindCanvasFade() {
+		const view = this.page.shadowRoot?.querySelector('cad-viewport');
+
+		if (!view || view === this.page.fadeView) return;
+
+		this.page.fadeView = view;
+		view.addEventListener('pointerenter', () => this.fadeDocks(true));
+		view.addEventListener('pointerleave', () => this.fadeDocks(false));
+	}
+
+	/** Dim or restore the floating docks, tabs, toolbar, and status bar. Hover and focus still bring them back. */
+	fadeDocks(on: boolean) {
+		const root = this.page.getRootNode();
+		const chrome = root instanceof ShadowRoot ? root : this.page.shadowRoot;
+		const floating = this.page.floatChrome !== false && !this.page.displayLimited();
+		chrome?.querySelectorAll('cad-docks.float, cad-document-tabs.float, cad-toolbar.float, cad-status-bar.float').forEach((panel) => panel.classList.toggle('dim', !!on && floating));
+	}
+
 	placeDrawer() {
 		const root = this.page.getRootNode();
 		const chrome = root instanceof ShadowRoot ? root : this.page.shadowRoot;
 		const frame = root instanceof ShadowRoot ? root.host as HTMLElement : this.page;
 		const host = frame.getBoundingClientRect();
-		const bars = chrome?.querySelector('cad-toolbar')?.getBoundingClientRect();
+		const toolbar = chrome?.querySelector('cad-toolbar') as HTMLElement | null;
+		const bars = toolbar?.getBoundingClientRect();
+		const tabs = chrome?.querySelector('cad-document-tabs')?.getBoundingClientRect();
 		const status = chrome?.querySelector('cad-status-bar') as HTMLElement | null;
-		const top = bars ? Math.max(0, Math.round(bars.bottom - host.top)) : 0;
 		const floating = this.page.floatChrome !== false && !this.page.displayLimited();
-		const statusH = !floating && status && getComputedStyle(status).display !== 'none' ? status.offsetHeight : 0;
+		const park = floating && (this.page.barPark === 'left' || this.page.barPark === 'right' || this.page.barPark === 'bottom') ? this.page.barPark : 'top';
+		const top = park === 'top'
+			? (bars ? Math.max(0, Math.round(bars.bottom - host.top)) : 0)
+			: (tabs ? Math.max(0, Math.round(tabs.bottom - host.top)) : 0);
+		const statusShown = !!(status && getComputedStyle(status).display !== 'none');
+		const statusH = !floating && statusShown ? status.offsetHeight : 0;
+		const dockBottom = floating && park === 'bottom' && bars ? Math.max(0, Math.round(host.bottom - bars.top)) : statusH;
 		frame.style.setProperty('--dock-top', `${top}px`);
-		frame.style.setProperty('--dock-bottom', `${statusH}px`);
+		frame.style.setProperty('--dock-bottom', `${dockBottom}px`);
+		frame.style.setProperty('--status-h', `${statusShown ? status.offsetHeight : 0}px`);
+		frame.style.setProperty('--bar-width', `${toolbar?.offsetWidth || 0}px`);
+		frame.style.setProperty('--bar-height', `${toolbar?.offsetHeight || 0}px`);
+
+		if (!floating) this.fadeDocks(false);
 	}
 
 	displayLimited(): boolean {

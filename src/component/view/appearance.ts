@@ -8,7 +8,7 @@ import '../common/sheet';
 /**
  * @view @component CadViewAppearance
  *
- * Light or dark, perspective or parallel, floating chrome, and whether often-used tools rise to the front.
+ * Light or dark, perspective or parallel, floating chrome, panel opacity, toolbar park, and whether often-used tools rise to the front.
  */
 class CadAppearance extends CustomHTMLElement {
 	constructor() {
@@ -18,10 +18,12 @@ class CadAppearance extends CustomHTMLElement {
 		this.parallel = false;
 		this.frequent = false;
 		this.float = true;
+		this.glass = 80;
+		this.bar = 'top';
 	}
 
 	static get observedProperties() {
-		return ['light', 'parallel', 'frequent', 'float'];
+		return ['light', 'parallel', 'frequent', 'float', 'glass', 'bar'];
 	}
 
 	static template(this: CadAppearance) {
@@ -35,6 +37,9 @@ class CadAppearance extends CustomHTMLElement {
 				.setting .value small { color: var(--cad-muted); font-weight: 400; }
 				.actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 8px; }
 				.actions button { background: var(--cad-hover); color: var(--cad-text); border: 1px solid var(--cad-border); border-radius: 4px; padding: 6px 10px; font: inherit; cursor: pointer; }
+				.actions button[aria-pressed='true'] { border-color: var(--cad-accent); color: var(--cad-accent); }
+				.actions button:focus-visible, input[type='range']:focus-visible { outline: 2px solid var(--cad-accent); outline-offset: 2px; }
+				input[type='range'] { width: 140px; min-height: 24px; accent-color: var(--cad-accent); }
 			</style>
 			<cad-sheet .label=${'Appearance'} .kind=${'settings'} .front=${true} @close=${() => this.close()}>
 				<header>Appearance</header>
@@ -74,6 +79,27 @@ class CadAppearance extends CustomHTMLElement {
 						</div>
 					</div>
 				</section>
+				<section>
+					<h3>Panel opacity<cad-help .subject=${'Panel opacity'} .text=${'How solid the floating panels, tabs, toolbar, and status bar look over the model. Cad keeps the choice on this computer.'}></cad-help></h3>
+					<div class="setting">
+						<span class="value">Panel opacity <small>${Number(this.glass) || 80}%</small></span>
+						<div class="actions">
+							<input type="range" min="40" max="100" step="1" aria-label="Panel opacity" .value=${String(Number(this.glass) || 80)} @input=${(event: Event) => this.setGlass(Number((event.target as HTMLInputElement).value))} />
+						</div>
+					</div>
+				</section>
+				<section>
+					<h3>Toolbar<cad-help .subject=${'Toolbar'} .text=${'Park the floating toolbar at the top, left, right, or bottom of the model. Left, right, and bottom keep the same margin as the other floating panels. Docked layout keeps the toolbar under the tabs. Cad keeps the choice on this computer.'}></cad-help></h3>
+					<div class="setting">
+						<span class="value">Toolbar <small>${this.bar === 'left' ? 'Left' : this.bar === 'right' ? 'Right' : this.bar === 'bottom' ? 'Bottom' : 'Top'}</small></span>
+						<div class="actions">
+							<button type="button" aria-pressed=${this.bar !== 'left' && this.bar !== 'right' && this.bar !== 'bottom' ? 'true' : 'false'} @click=${() => this.setBar('top')}>Top</button>
+							<button type="button" aria-pressed=${this.bar === 'left' ? 'true' : 'false'} @click=${() => this.setBar('left')}>Left</button>
+							<button type="button" aria-pressed=${this.bar === 'right' ? 'true' : 'false'} @click=${() => this.setBar('right')}>Right</button>
+							<button type="button" aria-pressed=${this.bar === 'bottom' ? 'true' : 'false'} @click=${() => this.setBar('bottom')}>Bottom</button>
+						</div>
+					</div>
+				</section>
 				<div class="actions"><button type="button" @click=${() => this.close()}>Close</button></div>
 			</cad-sheet>
 		`;
@@ -107,6 +133,18 @@ class CadAppearance extends CustomHTMLElement {
 	toggleFloat() {
 		this.float = this.float === false;
 		this.dispatchEvent(new CustomEvent('float', { detail: { float: this.float !== false }, bubbles: true }));
+	}
+
+	/** Set how solid the floating chrome looks, from 40 to 100. */
+	setGlass(value: number) {
+		this.glass = Number.isFinite(value) ? Math.round(Math.min(100, Math.max(40, value))) : 80;
+		this.dispatchEvent(new CustomEvent('glass', { detail: { glass: this.glass }, bubbles: true }));
+	}
+
+	/** Park the floating toolbar at the top, left, right, or bottom. */
+	setBar(next: 'top' | 'left' | 'right' | 'bottom') {
+		this.bar = next === 'left' || next === 'right' || next === 'bottom' ? next : 'top';
+		this.dispatchEvent(new CustomEvent('bar', { detail: { bar: this.bar }, bubbles: true }));
 	}
 
 	/** Close appearance. */

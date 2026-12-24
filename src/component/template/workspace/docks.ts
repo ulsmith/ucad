@@ -92,12 +92,14 @@ class CadDocks extends CustomHTMLElement {
 				:host(.over) { position: absolute; z-index: 5; top: var(--dock-top, 0px); bottom: var(--dock-bottom, 0px); width: min(var(--dock-width), calc(100% - 76px)); background: var(--cad-panel); box-shadow: 0 8px 28px var(--cad-overlay); }
 				:host(.over[side='left']) { left: 0; right: auto; animation: cad-dock-left 160ms ease; }
 				:host(.over[side='right']) { right: 0; left: auto; animation: cad-dock-right 160ms ease; }
-				:host(.float) { position: absolute; z-index: 5; top: calc(var(--dock-top, 0px) + 8px); bottom: calc(var(--dock-bottom, 0px) + 8px); width: min(var(--dock-width), calc(100% - 76px)); background: var(--cad-panel-glass); border: 1px solid var(--cad-border); border-radius: 10px; box-shadow: 0 8px 28px var(--cad-overlay); backdrop-filter: blur(14px); }
-				:host(.float[side='left']) { left: 8px; right: auto; border-right: 1px solid var(--cad-border); }
-				:host(.float[side='right']) { right: 8px; left: auto; border-left: 1px solid var(--cad-border); }
+				:host(.float) { position: absolute; z-index: 5; top: calc(var(--dock-top, 0px) + 8px); bottom: calc(var(--dock-bottom, 0px) + 8px); width: min(var(--dock-width), calc(100% - 76px)); background: var(--cad-panel-glass); border: 1px solid var(--cad-border); border-radius: 10px; box-shadow: 0 8px 28px var(--cad-overlay); backdrop-filter: blur(14px); transition: opacity 160ms ease; }
+				:host(.float[side='left']) { left: var(--dock-inset-left, 8px); right: auto; border-right: 1px solid var(--cad-border); }
+				:host(.float[side='right']) { right: var(--dock-inset-right, 8px); left: auto; border-left: 1px solid var(--cad-border); }
+				:host(.float.dim) { opacity: 0.42; }
+				:host(.float.dim:hover), :host(.float.dim:focus-within) { opacity: 1; }
 				@keyframes cad-dock-left { from { transform: translateX(-100%); } }
 				@keyframes cad-dock-right { from { transform: translateX(100%); } }
-				@media (prefers-reduced-motion: reduce) { :host(.over) { animation: none; } }
+				@media (prefers-reduced-motion: reduce) { :host(.over) { animation: none; } :host(.float) { transition: none; } }
 				.panel { display: flex; flex-direction: column; min-height: 0; flex: 1; overflow: hidden; }
 				.panel[data-panel='orientation']:not(.set),
 				.panel[data-panel='section']:not(.set) { flex: none; }

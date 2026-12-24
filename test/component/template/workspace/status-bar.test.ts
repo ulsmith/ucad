@@ -50,6 +50,7 @@ test('the status bar shows the note, the log, and the end of a mode', async () =
 	bar.classList.add('float');
 	expect(bar.classList.contains('float')).toBe(true);
 	expect(root.querySelector('style')?.textContent).toContain(':host(.float)');
+	expect(root.querySelector('style')?.textContent).toContain(':host(.float.dim)');
 	bar.remove();
 });
 

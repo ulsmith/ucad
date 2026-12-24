@@ -35,7 +35,10 @@ type CadPage = HTMLElement & {
 	leftWidth: number;
 	rightWidth: number;
 	floatChrome: boolean;
+	glassChrome: number;
+	barPark: string;
 	loadingTabs: string[];
+	failedTabs: string[];
 	drawer: string;
 	recentEntries: () => unknown;
 	panelsShown: () => Record<string, boolean>;
@@ -72,6 +75,7 @@ type CadPage = HTMLElement & {
 	endMode: () => void;
 	placeDrawer: () => void;
 	bindDrawerClose: () => void;
+	bindCanvasFade: () => void;
 	watchDisplay: () => void;
 };
 
@@ -102,6 +106,8 @@ class CadTemplateWorkspace extends CustomHTMLElement {
 		const messages = !(page?.hiddenPanels || []).includes('messages');
 		const narrow = !!page?.displayLimited();
 		const floating = !!page && page.floatChrome !== false && !narrow;
+		const park = floating && (page?.barPark === 'left' || page?.barPark === 'right' || page?.barPark === 'bottom') ? page.barPark : 'top';
+		const glass = Math.round(Math.min(100, Math.max(40, Number(page?.glassChrome) || 80)));
 		const tab = 28;
 		const keep = tab + 48;
 		const leftWidth = Number(page?.leftWidth) || 240;
@@ -117,8 +123,13 @@ class CadTemplateWorkspace extends CustomHTMLElement {
 		const canvasRow = floating ? 3 : 4;
 		const statusRow = floating ? 3 : 5;
 		const canvasColumn = floating ? 1 : 2;
-		const statusLeft = floating ? (left.length ? leftWidth + 16 : 8) : 0;
-		const statusRight = floating ? (right.length ? rightWidth + 16 : 8) : 0;
+		const statusInsetLeft = left.length ? leftWidth + 16 : 8;
+		const statusInsetRight = right.length ? rightWidth + 16 : 8;
+		const dockInsetLeft = floating && park === 'left' ? 'calc(var(--bar-width, 56px) + 16px)' : floating ? '8px' : '0px';
+		const dockInsetRight = floating && park === 'right' ? 'calc(var(--bar-width, 56px) + 16px)' : floating ? '8px' : '0px';
+		const statusLeft = floating ? `calc(${statusInsetLeft}px + ${park === 'left' ? 'calc(var(--bar-width, 56px) + 8px)' : '0px'})` : '0px';
+		const statusRight = floating ? `calc(${statusInsetRight}px + ${park === 'right' ? 'calc(var(--bar-width, 56px) + 8px)' : '0px'})` : '0px';
+		const statusBottom = floating && park === 'bottom' ? 'calc(var(--bar-height, 48px) + 16px)' : '8px';
 		return html`
 			<style>
 				:host {
@@ -132,14 +143,21 @@ class CadTemplateWorkspace extends CustomHTMLElement {
 					grid-template-rows: ${rows};
 					background: var(--cad-page);
 					color: var(--cad-text);
+					--cad-panel-glass: color-mix(in srgb, var(--cad-panel) ${glass}%, transparent);
+					--dock-inset-left: ${dockInsetLeft};
+					--dock-inset-right: ${dockInsetRight};
 				}
 				cad-menu-bar { grid-column: 1 / -1; grid-row: 1; position: relative; z-index: 8; min-width: 0; }
-				cad-document-tabs { grid-column: 1 / -1; grid-row: 2; min-width: 0; }
+				cad-document-tabs { grid-column: 1 / -1; grid-row: 2; position: relative; z-index: 7; min-width: 0; }
+				cad-document-tabs.float { margin: 8px 8px 0; }
 				cad-context-menu { position: absolute; left: 0; top: 0; width: 0; height: 0; overflow: visible; z-index: 20; }
 				cad-toolbar { grid-column: 1 / -1; grid-row: 3; position: relative; z-index: 7; min-width: 0; }
-				cad-toolbar.float { grid-column: 1; grid-row: 3; align-self: start; justify-self: stretch; margin: 4px 8px 0; }
+				cad-toolbar.float { grid-column: 1; grid-row: 3; align-self: start; justify-self: stretch; margin: 8px 8px 0; }
+				cad-toolbar.float.park-left { position: absolute; grid-column: auto; grid-row: auto; align-self: stretch; left: 8px; top: calc(var(--dock-top, 48px) + 8px); bottom: 8px; margin: 0; width: max-content; height: auto; }
+				cad-toolbar.float.park-right { position: absolute; grid-column: auto; grid-row: auto; align-self: stretch; right: 8px; left: auto; top: calc(var(--dock-top, 48px) + 8px); bottom: 8px; margin: 0; width: max-content; height: auto; }
+				cad-toolbar.float.park-bottom { position: absolute; grid-column: auto; grid-row: auto; align-self: end; left: 8px; right: 8px; bottom: 8px; margin: 0; height: auto; }
 				cad-status-bar { grid-column: ${floating ? '1' : '2'}; grid-row: ${statusRow}; min-height: 0; }
-				cad-status-bar.float { position: absolute; z-index: 6; left: ${statusLeft}px; right: ${statusRight}px; bottom: 8px; grid-column: auto; grid-row: auto; }
+				cad-status-bar.float { position: absolute; z-index: 6; left: ${statusLeft}; right: ${statusRight}; bottom: ${statusBottom}; grid-column: auto; grid-row: auto; }
 				cad-status-bar.hidden { display: none; }
 				cad-docks { grid-row: 4 / 6; min-height: 0; min-width: 0; }
 				cad-docks[side='left'] { grid-column: 1; }
@@ -160,17 +178,17 @@ class CadTemplateWorkspace extends CustomHTMLElement {
 				.grip.left { justify-self: start; margin-left: -4px; }
 				.grip.right { justify-self: end; margin-right: -4px; }
 				.grip.float { position: absolute; grid-row: auto; grid-column: auto; top: calc(var(--dock-top, 0px) + 8px); bottom: calc(var(--dock-bottom, 0px) + 8px); z-index: 6; }
-				.grip.float.left { left: calc(${leftWidth}px + 8px); margin-left: -4px; }
-				.grip.float.right { right: calc(${rightWidth}px + 8px); margin-right: -4px; }
+				.grip.float.left { left: calc(var(--dock-inset-left, 8px) + ${leftWidth}px); margin-left: -4px; }
+				.grip.float.right { right: calc(var(--dock-inset-right, 8px) + ${rightWidth}px); margin-right: -4px; }
 				.grip:hover { background: var(--cad-grip); transition-delay: 0.1s; }
 				.grip.on { background: var(--cad-grip); cursor: col-resize; transition-delay: 0s; }
-				cad-workspace { grid-column: ${canvasColumn}; grid-row: ${canvasRow}; min-width: 0; min-height: 0; }
+				cad-workspace { grid-column: ${canvasColumn}; grid-row: ${floating ? '2 / 4' : canvasRow}; min-width: 0; min-height: 0; }
 			</style>
 			${page ? html`
 				<cad-menu-bar .menu=${page.menu} .recent=${page.recentEntries()} .cloudReady=${apiConfigured()} .driveReady=${driveConfigured()} .measuring=${page.measuring} .sketching=${!!page.sketching} .assembly=${page.isAssembly()} .openPart=${!!document && !page.isAssembly()} .shown=${page.panelsShown()} @menu=${(event: CustomEvent) => page.onMenu(event)} @action=${(event: CustomEvent) => page.onAction(event)}></cad-menu-bar>
 				<cad-document-tabs class=${floating ? 'float' : ''} .tabs=${page.documentTabs()} .active=${document?.id || ''} @pick=${(event: CustomEvent) => page.openTab(event.detail.id)} @close=${(event: CustomEvent) => page.closeTab(event.detail.id)} @tab-menu=${(event: CustomEvent) => this.openTabMenu(event)} @title=${(event: CustomEvent) => page.renameFile(event.detail.name, event.detail.id)} @order=${(event: CustomEvent) => page.orderTabs(event.detail.ids || [])}></cad-document-tabs>
 				<cad-context-menu .open=${!!tabMenu} .x=${tabMenu?.x || 0} .y=${tabMenu?.y || 0} .items=${[{ id: 'close', label: 'Close' }, { id: 'close-others', label: 'Close others', disabled: tabCount < 2 }, { id: 'close-all', label: 'Close all' }]} @pick=${(event: CustomEvent) => this.pickTabMenu(String(event.detail.id || ''))} @close=${() => this.shutTabMenu()}></cad-context-menu>
-				<cad-toolbar class=${floating ? 'float' : ''} .tool=${page.tool} .sketching=${!!page.sketching} .measuring=${!!page.measuring} .assembly=${page.isAssembly()} .constraint=${page.constraint || ''} .order=${page.toolOrder || []} .usage=${page.toolUsage || {}} .frequent=${!!page.toolFrequent} .guide=${page.guideRing()} @arrange=${(event: CustomEvent) => page.arrangeTools(event.detail.order)} @sketch=${() => page.toggleSketch()} @measure=${() => page.toggleMeasure()} @tool=${(event: CustomEvent) => page.setTool(event.detail.tool)} @constraint=${(event: CustomEvent) => page.addConstraint(String(event.detail.type || ''))} @command=${(event: CustomEvent) => page.runCommand(event.detail.command)}></cad-toolbar>
+				<cad-toolbar class=${floating ? `float park-${park}` : ''} .tool=${page.tool} .sketching=${!!page.sketching} .measuring=${!!page.measuring} .assembly=${page.isAssembly()} .constraint=${page.constraint || ''} .order=${page.toolOrder || []} .usage=${page.toolUsage || {}} .frequent=${!!page.toolFrequent} .guide=${page.guideRing()} @arrange=${(event: CustomEvent) => page.arrangeTools(event.detail.order)} @sketch=${() => page.toggleSketch()} @measure=${() => page.toggleMeasure()} @tool=${(event: CustomEvent) => page.setTool(event.detail.tool)} @constraint=${(event: CustomEvent) => page.addConstraint(String(event.detail.type || ''))} @command=${(event: CustomEvent) => page.runCommand(event.detail.command)}></cad-toolbar>
 				${narrow && left.length ? page.panelRail('left') : ''}
 				${narrow ? (page.drawer === 'left' ? page.dockHost('left', true) : '') : page.dockHost('left')}
 			` : ''}
@@ -198,7 +216,9 @@ class CadTemplateWorkspace extends CustomHTMLElement {
 			return;
 		}
 		page?.placeDrawer();
+		requestAnimationFrame(() => (this.page as CadPage | null)?.placeDrawer());
 		page?.bindDrawerClose();
+		page?.bindCanvasFade();
 	}
 
 	/** Watch the scaffold size so the page can fold the docks. */

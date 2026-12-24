@@ -74,9 +74,18 @@ const icons = {
 	more: svg`<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M7 10l5 5 5-5"/></svg>`,
 } as Record<string, ReturnType<typeof svg>>;
 
+const groupIcons = {
+	Sketch: svg`<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 17l1-4 9-9 3 3-9 9z"/><path d="M14 6l3 3"/></svg>`,
+	Solids: svg`<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M12 3.5 20 8v8l-8 4.5L4 16V8z"/><path d="M12 12.2 20 8M12 12.2 4 8M12 12.2V20.5"/></svg>`,
+	Constraints: svg`<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M8 8.5a3.5 3.5 0 0 1 0 7H6.5a3.5 3.5 0 0 1 0-7H8"/><path d="M16 8.5a3.5 3.5 0 0 0 0 7h1.5a3.5 3.5 0 0 0 0-7H16"/><path d="M9.5 12h5"/></svg>`,
+	Modify: svg`<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M5 19V10.5A5.5 5.5 0 0 1 10.5 5H19v14H5z"/></svg>`,
+	Compound: svg`<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><rect x="3.5" y="5" width="11" height="11" rx="1"/><rect x="9.5" y="8" width="11" height="11" rx="1"/></svg>`,
+	Tools: svg`<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M15.2 4.6a3.8 3.8 0 0 0-3.4 5.5L5.2 16.7 7.3 18.8l6.6-6.6a3.8 3.8 0 0 0 5.5-3.4l-2.3 2.3-2.4-2.4z"/></svg>`,
+} as Record<string, ReturnType<typeof svg>>;
+
 const groups = toolGroups;
 
-/** Icons kept on the bar before a group folds into its menu. Zero leaves the name and the arrow. */
+/** Icons kept on the bar before a group folds into its menu. Zero leaves the group icon and the arrow. */
 const shownFloor = 0;
 
 function fullest(listed: ToolGroup[]): number {
@@ -89,13 +98,26 @@ function shownCounts(listed: ToolGroup[], count: number): number[] {
 }
 
 function barWidth(listed: ToolGroup[], caps: number[]): number {
-	let total = 32;
+	let total = 20;
 	listed.forEach((group, index) => {
 		if (index) total += 10;
 		total += 10;
-		if (group.label) total += 16 + group.label.length * 7;
+		if (group.label) total += 32;
 		total += caps[index] * 36;
 		if (group.items.length > caps[index]) total += 32;
+	});
+	return total;
+}
+
+/** Guess the stacked height of a side-parked bar from the icons each group still shows. */
+function barHeight(listed: ToolGroup[], caps: number[]): number {
+	let total = 8;
+	listed.forEach((group, index) => {
+		if (index) total += 10;
+		total += 8;
+		if (group.label) total += 32;
+		total += caps[index] * 36;
+		if (group.items.length > caps[index]) total += 36;
 	});
 	return total;
 }
@@ -149,13 +171,25 @@ class CadToolbar extends CustomHTMLElement {
 		const listed = this.orderedGroups();
 		return html`
 			<style>
-				:host { position: relative; display: flex; flex-wrap: nowrap; gap: 10px; align-items: center; min-width: 0; padding: 8px 12px; border-bottom: 1px solid var(--cad-line); background: var(--cad-panel); overflow-x: auto; overflow-y: hidden; scrollbar-width: thin; scrollbar-color: var(--cad-border) transparent; }
-				:host(.float) { border: 1px solid var(--cad-border); border-radius: 10px; background: var(--cad-panel-glass); box-shadow: 0 8px 24px var(--cad-overlay); backdrop-filter: blur(14px); }
+				:host { position: relative; display: flex; flex-wrap: nowrap; gap: 10px; align-items: center; min-width: 0; padding: 4px 6px; border-bottom: 1px solid var(--cad-line); background: var(--cad-panel); overflow-x: auto; overflow-y: hidden; scrollbar-width: thin; scrollbar-color: var(--cad-border) transparent; }
+				:host(.float) { border: 1px solid var(--cad-border); border-radius: 10px; background: var(--cad-panel-glass); box-shadow: 0 8px 24px var(--cad-overlay); backdrop-filter: blur(14px); transition: opacity 160ms ease; }
+				:host(.float.dim) { opacity: 0.42; }
+				:host(.float.dim:hover), :host(.float.dim:focus-within) { opacity: 1; }
+				:host(.park-left), :host(.park-right) { flex-direction: column; align-items: stretch; overflow-x: hidden; overflow-y: auto; padding: 4px; }
+				:host(.park-left) button[aria-label^="More "] svg { transform: rotate(-90deg); }
+				:host(.park-right) button[aria-label^="More "] svg { transform: rotate(90deg); }
+				:host(.park-left.wrap), :host(.park-right.wrap) { flex-wrap: wrap; align-content: flex-start; align-items: flex-start; overflow: hidden; }
+				:host(.menu-open), :host(.park-left.wrap.menu-open), :host(.park-right.wrap.menu-open) { overflow: visible; }
+				:host(.park-left) .group, :host(.park-right) .group { flex-direction: column; align-items: center; }
 				button.backdrop { position: fixed; inset: 0; z-index: 6; margin: 0; padding: 0; border: 0; background: transparent; cursor: default; }
 				.group { position: relative; display: flex; flex: none; align-items: center; gap: 4px; padding: 3px; background: var(--cad-inset); border: 1px solid var(--cad-line); border-radius: 8px; }
 				.group.ghost { z-index: 8; opacity: 0.92; background: var(--cad-wash); box-shadow: 0 8px 18px var(--cad-overlay), inset 0 0 0 1px var(--cad-accent); }
-				.group span.name { padding: 0 6px; color: var(--cad-muted); font-size: 10px; letter-spacing: 0.05em; text-transform: uppercase; cursor: grab; user-select: none; touch-action: none; }
-				.group.ghost span.name { cursor: grabbing; }
+				.group button.name { display: grid; place-items: center; box-sizing: border-box; width: 32px; height: 32px; padding: 0; background: transparent; color: var(--cad-muted); border: 1px solid var(--cad-border); border-radius: 6px; cursor: grab; user-select: none; touch-action: none; }
+				.group button.name:focus-visible { outline: 2px solid var(--cad-accent); outline-offset: 2px; }
+				.group.ghost button.name { cursor: grabbing; }
+				@media (prefers-reduced-motion: reduce) {
+					:host(.float) { transition: none; }
+				}
 				button.icon {
 					position: relative;
 					display: grid;
@@ -210,7 +244,7 @@ class CadToolbar extends CustomHTMLElement {
 				const open = this.more === group.label;
 				return html`
 					<div class="group" data-group=${group.label}>
-						<span class="name" @pointerenter=${(event: PointerEvent) => showTip(event.currentTarget as HTMLElement, 'Press and hold to move this group')} @pointerleave=${() => hideTip()} @pointerdown=${(event: PointerEvent) => { hideTip(); this.grabGroup(event, group.label); }}>${group.label}</span>
+						<button class="name" type="button" aria-label=${`${group.label}. Press and hold to move this group`} @pointerenter=${(event: PointerEvent) => showTip(event.currentTarget as HTMLElement, `${group.label}. Press and hold to move this group`)} @pointerleave=${() => hideTip()} @pointerdown=${(event: PointerEvent) => { hideTip(); this.grabGroup(event, group.label); }}><span aria-hidden="true">${groupIcons[group.label]}</span></button>
 						${shown.map((item) => {
 							const look = this.look(item);
 							const rung = this.guide === item.id;
@@ -256,14 +290,22 @@ class CadToolbar extends CustomHTMLElement {
 			if (this.more) this.closeMore();
 		};
 		this.addEventListener('scroll', this.onBarScroll);
+		if (!this.classWatch) {
+			this.classWatch = new MutationObserver(() => {
+				this.classList.toggle('menu-open', !!this.more);
+				this.queueFit();
+			});
+			this.classWatch.observe(this, { attributes: true, attributeFilter: ['class'] });
+		}
 	}
 
 	templateUpdated() {
 		if (!this.observer) {
-			this.observer = new ResizeObserver(() => this.fit());
+			this.observer = new ResizeObserver(() => this.queueFit());
 			this.observer.observe(this);
 		}
-		this.fit();
+		this.classList.toggle('menu-open', !!this.more);
+		this.queueFit();
 		this.placeMore();
 		const place = this.guidePlace();
 		if (place && !place.shown && this.more !== place.group) {
@@ -272,18 +314,30 @@ class CadToolbar extends CustomHTMLElement {
 		}
 	}
 
-	/** Pins the open group menu to its button, above the scrolling bar. */
+	/** Pins the open group menu to its button. A side bar opens the menu beside the stack. */
 	placeMore() {
 		const popup = this.shadowRoot?.querySelector('.popup') as HTMLElement | null;
 		const button = this.shadowRoot?.querySelector(`button[aria-label="More ${this.more}"]`) as HTMLElement | null;
 		if (!popup || !button) return;
 		const box = button.getBoundingClientRect();
 		const width = Math.max(popup.offsetWidth, 180);
-		let left = box.right - width;
+		const side = this.classList.contains('park-left') || this.classList.contains('park-right');
+		const host = this.getBoundingClientRect();
+		let left = side
+			? (this.classList.contains('park-right') ? host.left - width - 6 : host.right + 6)
+			: box.right - width;
 		if (left < 8) left = 8;
 		if (left + width > window.innerWidth - 8) left = Math.max(8, window.innerWidth - 8 - width);
-		popup.style.top = `${box.bottom + 6}px`;
-		popup.style.left = `${left}px`;
+		const height = popup.offsetHeight || 0;
+		const bottom = this.classList.contains('park-bottom');
+		let top = side ? box.top : (bottom ? host.top - height - 6 : box.bottom + 6);
+		if (top < 8) top = 8;
+		if (top + height > window.innerHeight - 8) top = Math.max(8, window.innerHeight - 8 - height);
+		popup.style.top = '0px';
+		popup.style.left = '0px';
+		const origin = popup.getBoundingClientRect();
+		popup.style.top = `${top - origin.top}px`;
+		popup.style.left = `${left - origin.left}px`;
 	}
 
 	parkGuide() {
@@ -307,48 +361,87 @@ class CadToolbar extends CustomHTMLElement {
 		this.releaseGroup();
 		this.observer?.disconnect();
 		this.observer = null;
+		this.classWatch?.disconnect();
+		this.classWatch = null;
+		if (this.fitFrame) cancelAnimationFrame(this.fitFrame);
+		this.fitFrame = 0;
 		if (this.onBarScroll) this.removeEventListener('scroll', this.onBarScroll);
 	}
 
+	/** Fit after the current layout has painted, so a fold is not measured against the last size. */
+	queueFit() {
+
+		if (this.fitFrame) return;
+
+		this.fitFrame = requestAnimationFrame(() => {
+			this.fitFrame = 0;
+			this.fit();
+			this.packSide();
+		});
+	}
+
+	/** Fit as many tools as the bar can hold. A side-parked bar folds against its height. */
 	fit() {
 
 		if (this.pressLabel) return;
 
-		const width = this.clientWidth;
-		if (!width) return;
+		const side = this.classList.contains('park-left') || this.classList.contains('park-right');
+		const size = side ? this.clientHeight : this.clientWidth;
+		if (!size) return;
 		const listed = this.orderedGroups();
 		const room = fullest(listed);
-		if (Math.abs(width - (this.fitWidth || 0)) > 0.5) {
-			this.fitWidth = width;
+		if (side !== this.fitSide) {
 			this.fitCeiling = room;
+			this.fitSide = side;
+		}
+		if (size !== this.fitWidth) {
+			if (size > (this.fitWidth || 0)) this.fitCeiling = room;
+			this.fitWidth = size;
 		}
 		const rendered = this.sharedCount();
-		const used = this.usedWidth();
+		const used = side ? this.usedHeight() : this.usedWidth();
 		const step = this.iconStep();
 		let count = rendered;
 		if (used && step) {
-			if (used > width + 0.5) this.fitCeiling = Math.min(this.fitCeiling ?? room, rendered - 1);
+			if (used > size + 0.5) this.fitCeiling = Math.max(shownFloor, Math.min(this.fitCeiling ?? room, rendered - 1));
+			else if (count < room && widthAt(listed, rendered, count + 1, used, step.icon, step.gap) <= size + 0.5) this.fitCeiling = Math.max(this.fitCeiling ?? shownFloor, count + 1);
 			const ceiling = Math.max(shownFloor, Math.min(room, this.fitCeiling ?? room));
-			if (used > width + 0.5) {
-				while (count > shownFloor && widthAt(listed, rendered, count, used, step.icon, step.gap) > width + 0.5) count -= 1;
+			if (used > size + 0.5) {
+				while (count > shownFloor && widthAt(listed, rendered, count, used, step.icon, step.gap) > size + 0.5) count -= 1;
 			} else {
-				while (count < ceiling && widthAt(listed, rendered, count + 1, used, step.icon, step.gap) <= width + 0.5) count += 1;
+				while (count < ceiling && widthAt(listed, rendered, count + 1, used, step.icon, step.gap) <= size + 0.5) count += 1;
 			}
 			count = Math.max(shownFloor, Math.min(count, ceiling));
 		} else {
 			count = room;
 			let guessed = shownCounts(listed, count);
-			while (count > shownFloor && barWidth(listed, guessed) > width) {
+			while (count > shownFloor && (side ? barHeight(listed, guessed) : barWidth(listed, guessed)) > size) {
 				count -= 1;
 				guessed = shownCounts(listed, count);
 			}
 		}
 		const caps = shownCounts(listed, count);
 		const key = caps.join(',');
-		if (key === this.capKey) return;
+		if (key === this.capKey) {
+
+			this.packSide();
+			return;
+		}
 		this.capKey = key;
 		this.caps = caps;
 		this.updateTemplate();
+	}
+
+	/** When a side bar is too short for one column, wrap the groups into the next column. */
+	packSide() {
+		const side = this.classList.contains('park-left') || this.classList.contains('park-right');
+		const wrap = side && this.clientHeight > 0 && this.usedHeight() > this.clientHeight + 0.5;
+
+		if (wrap === this.classList.contains('wrap')) return;
+
+		this.classList.toggle('wrap', wrap);
+		const root = this.getRootNode();
+		if (root instanceof ShadowRoot) (root.querySelector('cad-workspace') as { placeDrawer?: () => void } | null)?.placeDrawer?.();
 	}
 
 	sharedCount(): number {
@@ -371,21 +464,42 @@ class CadToolbar extends CustomHTMLElement {
 		return total;
 	}
 
+	/** Height of the stacked groups, including the bar padding and the gaps between them. */
+	usedHeight(): number {
+		const groupsOnBar = this.shadowRoot?.querySelectorAll('.group');
+		if (!groupsOnBar?.length) return 0;
+		const style = getComputedStyle(this);
+		const gap = parseFloat(style.rowGap || style.gap) || 0;
+		const pad = (parseFloat(style.paddingTop) || 0) + (parseFloat(style.paddingBottom) || 0);
+		let total = pad;
+		groupsOnBar.forEach((group, index) => {
+			if (index) total += gap;
+			total += group.getBoundingClientRect().height;
+		});
+		return total;
+	}
+
 	iconStep(): { icon: number; gap: number } | null {
 		const group = this.shadowRoot?.querySelector('.group');
 		const icon = group?.querySelector('button.icon') as HTMLElement | null;
 		if (!group || !icon) return null;
-		const gap = parseFloat(getComputedStyle(group).columnGap || getComputedStyle(group).gap) || 0;
-		const size = icon.getBoundingClientRect().width;
+		const gap = parseFloat(getComputedStyle(group).gap || getComputedStyle(group).columnGap || getComputedStyle(group).rowGap) || 0;
+		const size = icon.getBoundingClientRect().height || icon.getBoundingClientRect().width;
 		if (!size) return null;
 		return { icon: size, gap };
 	}
 
+	/** Groups and tools for the current mode: sketch, part, or assembly. */
 	orderedGroups(): { label: string; items: ToolItem[] }[] {
 		const byLabel = new Map(groups.map((group) => [group.label, group]));
 		return this.groupOrder().map((label) => {
 			const group = byLabel.get(label);
 			return { label, items: group ? this.orderedItems(group.items) : [] };
+		}).filter((group) => {
+			if (!group.items.length) return false;
+			if (this.sketching) return group.label === 'Sketch' || group.label === 'Constraints' || group.label === 'Tools';
+			if (this.assembly) return group.label === 'Constraints' || group.label === 'Compound' || group.label === 'Tools';
+			return true;
 		});
 	}
 

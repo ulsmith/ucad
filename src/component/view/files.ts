@@ -63,6 +63,7 @@ export class CadFiles extends CustomHTMLElement {
 		const pending = tabs.filter((tab) => tab.id);
 		this.page.tabs = pending.map((tab) => ({ id: tab.id, name: tab.name }));
 		this.page.loadingTabs = pending.map((tab) => tab.id);
+		this.page.failedTabs = [];
 		const loaded = new Map<string, CadDocument>();
 		const failed: string[] = [];
 		let skippedCloud = false;
@@ -82,12 +83,13 @@ export class CadFiles extends CustomHTMLElement {
 					this.page.rememberKind(tab.id, document.kind);
 					this.page.tabs = (this.page.tabs || []).map((item: { id: string; name: string }) => item.id === tab.id ? { id: tab.id, name: document.name || tab.name } : item);
 					if (!this.page.document || tab.id === active) this.page.adopt(document);
+					this.clearTabFailed(tab.id);
 				} else if (knownHome(tab.id) === 'account' && this.page.user?.guest) {
 					skippedCloud = true;
 					this.dropLoadingTab(tab.id);
 				} else {
 					failed.push(tab.name || 'Part');
-					this.dropLoadingTab(tab.id);
+					this.markTabFailed(tab.id);
 				}
 				this.clearTabLoading(tab.id);
 			}
@@ -95,15 +97,14 @@ export class CadFiles extends CustomHTMLElement {
 			this.page.loadingTabs = [];
 		}
 		const opened = pending.filter((tab) => loaded.has(tab.id));
+		this.page.tabs = (this.page.tabs || []).map((tab: { id: string; name: string }) => ({ id: tab.id, name: loaded.get(tab.id)?.name || tab.name }));
 		if (!opened.length) {
-			this.page.tabs = [];
 			this.page.document = null;
 			this.page.releaseView();
 			this.page.storeTabs();
 			this.page.status = skippedCloud && !failed.length ? 'Sign in to open a cloud part.' : failed.length ? `Could not open ${failed[0]}.` : 'No part open';
 			return;
 		}
-		this.page.tabs = opened.map((tab) => ({ id: tab.id, name: loaded.get(tab.id)?.name || tab.name }));
 		const show = loaded.get(active) || loaded.get(opened[opened.length - 1].id);
 		if (show) this.page.adopt(show);
 		this.page.storeTabs();
@@ -133,6 +134,23 @@ export class CadFiles extends CustomHTMLElement {
 	/** Clear the spinner on one tab. */
 	clearTabLoading(id: string) {
 		this.page.loadingTabs = ((this.page.loadingTabs || []) as string[]).filter((item) => item !== id);
+	}
+
+	/** Keep a tab that could not be opened, and mark it on the strip. */
+	markTabFailed(id: string) {
+
+		if (!id) return;
+
+		const failed = [...(this.page.failedTabs || [])] as string[];
+
+		if (failed.includes(id)) return;
+
+		this.page.failedTabs = [...failed, id];
+	}
+
+	/** Clear the error mark on one tab. */
+	clearTabFailed(id: string) {
+		this.page.failedTabs = ((this.page.failedTabs || []) as string[]).filter((item) => item !== id);
 	}
 
 	async restoreOpenPart(id: string): Promise<boolean> {
@@ -279,6 +297,7 @@ export class CadFiles extends CustomHTMLElement {
 				const home = await this.page.ensureHome(id);
 				if (home === 'account' && this.page.user?.guest) {
 					this.page.error = 'Sign in to open a cloud part.';
+					this.markTabFailed(id);
 					return;
 				}
 				try {
@@ -286,18 +305,22 @@ export class CadFiles extends CustomHTMLElement {
 						const opened = await this.page.loadComputerPart(id);
 						if (!opened) throw new Error('That part could not be opened.');
 						this.page.adopt(opened);
+						this.clearTabFailed(id);
 						return;
 					}
 					if (home === 'drive') {
 						const opened = await this.page.loadDrivePart(id);
 						if (!opened) throw new Error('That part could not be opened.');
 						this.page.adopt(opened);
+						this.clearTabFailed(id);
 						return;
 					}
 					if (home !== 'account') throw new Error('That part could not be opened.');
 					this.page.adopt(await this.page.loadPart(id));
+					this.clearTabFailed(id);
 				} catch (error) {
 					this.page.error = (error as Error).message;
+					this.markTabFailed(id);
 				}
 			} finally {
 				this.clearTabLoading(id);
@@ -323,7 +346,8 @@ export class CadFiles extends CustomHTMLElement {
 
 	documentTabs() {
 		const loading = new Set<string>(this.page.loadingTabs || []);
-		return (this.page.tabs || []).map((tab: { id: string; name: string }) => ({ ...tab, ...this.page.tabMark(tab.id), kind: this.page.tabKind(tab.id), loading: loading.has(tab.id) }));
+		const failed = new Set<string>(this.page.failedTabs || []);
+		return (this.page.tabs || []).map((tab: { id: string; name: string }) => ({ ...tab, ...this.page.tabMark(tab.id), kind: this.page.tabKind(tab.id), loading: loading.has(tab.id), failed: failed.has(tab.id) }));
 	}
 
 	rememberKind(id: string, kind?: string) {
@@ -382,6 +406,7 @@ export class CadFiles extends CustomHTMLElement {
 		if (index >= 0) tabs[index] = { id: document.id, name: document.name };
 		else tabs.push({ id: document.id, name: document.name });
 		this.page.tabs = tabs;
+		this.clearTabFailed(document.id);
 		this.page.document = document;
 		this.page.recent = rememberRecent(document.id, document.name);
 		this.page.storeTabs();
@@ -445,6 +470,8 @@ export class CadFiles extends CustomHTMLElement {
 		if (this.page.closeAsk === id) this.page.closeAsk = '';
 		const tabs = (this.page.tabs || []).filter((tab) => tab.id !== id);
 		this.page.tabs = tabs;
+		this.clearTabFailed(id);
+		this.clearTabLoading(id);
 		if (this.page.document?.id !== id) {
 			this.page.storeTabs();
 

@@ -119,7 +119,25 @@ test('a loading tab shows a spinner until the part is ready', async () => {
 	expect(root.querySelector('.tab[data-id="b"] .busy')).toBeNull();
 	tabs.classList.add('float');
 	expect(tabs.classList.contains('float')).toBe(true);
-	expect(root.querySelector('style')?.textContent).toContain(':host(.float) .tab.active');
+	expect(root.querySelector('style')?.textContent).toContain(':host(.float) { box-sizing: border-box; align-items: center; min-height: 0; padding: 4px 6px; border: 1px solid var(--cad-border); border-radius: 10px; background: var(--cad-panel-glass);');
+	expect(root.querySelector('style')?.textContent).toContain(':host(.float) .tab.active { background: var(--cad-wash); border-color: var(--cad-accent); }');
+	expect(root.querySelector('style')?.textContent).toContain(':host(.float.dim)');
+	tabs.remove();
+});
+
+test('a failed tab stays on the strip with an error mark', async () => {
+	const tabs = await shown('cad-document-tabs') as HTMLElement & { tabs: unknown[]; active: string };
+	tabs.tabs = [
+		{ id: 'a', name: 'Bracket', place: 'disk', kind: 'part' },
+		{ id: 'gone', name: 'Gone', kind: 'part', failed: true },
+	];
+	tabs.active = 'a';
+	await new Promise((resolve) => setTimeout(resolve, 20));
+	const root = tabs.shadowRoot as ShadowRoot;
+	const failed = root.querySelector('.tab[data-id="gone"]') as HTMLElement;
+	expect(failed.classList.contains('failed')).toBe(true);
+	expect(failed.querySelector('.mark.fail')?.getAttribute('aria-label')).toBe('Could not open Gone');
+	expect(failed.querySelector('.busy')).toBeNull();
 	tabs.remove();
 });
 

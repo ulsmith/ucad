@@ -1,3 +1,12 @@
+# 0.1.4
+
+- Floating glass docks, toolbar, status bar, and part tabs over the model
+- Docked layout, panel opacity, and toolbar park in Appearance
+- Floating panels fade while the pointer is on the canvas
+- Toolbar shows the tools for the current mode, and can park at the top, left, right, or bottom
+- Saved tabs appear at once, with a spinner while a part loads or you switch tabs
+- A tab that could not open stays on the strip with an error mark
+
 # 0.1.3
 
 - Position arrows keep the number, and the solid follows while you move

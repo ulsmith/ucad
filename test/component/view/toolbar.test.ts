@@ -66,7 +66,7 @@ test('the toolbar reports the tool that was pressed', async () => {
 	});
 	icon.getBoundingClientRect = () => ({ left: 0, right: 18, width: 18, top: 0, bottom: 18, height: 18, x: 0, y: 0, toJSON: () => ({}) }) as DOMRect;
 	expect(bar.iconStep()?.icon).toBe(18);
-	const label = groups[0]?.querySelector('span.name') as HTMLElement;
+	const label = groups[0]?.querySelector('button.name') as HTMLElement;
 	label?.dispatchEvent(new PointerEvent('pointerdown', { button: 2, clientX: 10, pointerId: 5, bubbles: true }));
 	label?.dispatchEvent(new PointerEvent('pointerdown', { button: 0, clientX: 10, pointerId: 5, bubbles: true }));
 	window.dispatchEvent(new PointerEvent('pointermove', { clientX: 12, pointerId: 5, bubbles: true }));
@@ -93,6 +93,18 @@ test('the toolbar hides sketch tools and the constraints that are not ready', as
 	expect(tool('line')).toBeNull();
 	expect(tool('coincident')).toBeNull();
 	expect(tool('flush')).toBeTruthy();
+	expect(bar.shadowRoot?.querySelector('[data-group="Solids"]')).toBeTruthy();
+	bar.sketching = true;
+	await paint();
+	expect(bar.shadowRoot?.querySelector('[data-group="Solids"]')).toBeNull();
+	expect(bar.shadowRoot?.querySelector('[data-group="Modify"]')).toBeNull();
+	expect(bar.shadowRoot?.querySelector('[data-group="Sketch"]')).toBeTruthy();
+	bar.sketching = false;
+	bar.assembly = true;
+	await paint();
+	expect(bar.shadowRoot?.querySelector('[data-group="Sketch"]')).toBeNull();
+	expect(bar.shadowRoot?.querySelector('[data-group="Solids"]')).toBeNull();
+	expect(bar.shadowRoot?.querySelector('[data-group="Constraints"]')).toBeTruthy();
 	bar.remove();
 });
 
@@ -103,10 +115,19 @@ test('the merge icon is a joined outline, unlike diff', async () => {
 	expect(merge).toBe('M3 4.5h10.5V9H21v10.5H10.5V15H3z');
 	expect(diff).toContain('M2 3h13v13H2z');
 	expect(merge).not.toBe(diff);
+	const sketchGroup = bar.shadowRoot?.querySelector('[data-group="Sketch"] button.name path')?.getAttribute('d') || '';
+	const modifyGroup = bar.shadowRoot?.querySelector('[data-group="Modify"] button.name path')?.getAttribute('d') || '';
+	expect(sketchGroup).toBe('M6 17l1-4 9-9 3 3-9 9z');
+	expect(bar.shadowRoot?.querySelector('[data-group="Sketch"] button.name')?.innerHTML || '').not.toContain('M3.5 20.5h17');
+	expect(modifyGroup).toBe('M5 19V10.5A5.5 5.5 0 0 1 10.5 5H19v14H5z');
+	expect(modifyGroup).not.toBe(bar.shadowRoot?.querySelector('[data-group="Solids"] button.name path')?.getAttribute('d') || '');
+	expect(bar.shadowRoot?.querySelector('[data-group="Compound"] button.name rect')).toBeTruthy();
+	expect(bar.shadowRoot?.querySelector('[data-group="Tools"] button.name path')?.getAttribute('d') || '').toBe('M15.2 4.6a3.8 3.8 0 0 0-3.4 5.5L5.2 16.7 7.3 18.8l6.6-6.6a3.8 3.8 0 0 0 5.5-3.4l-2.3 2.3-2.4-2.4z');
+	expect(bar.shadowRoot?.querySelector('style')?.textContent || '').toContain('.group button.name { display: grid; place-items: center; box-sizing: border-box; width: 32px; height: 32px; padding: 0; background: transparent; color: var(--cad-muted); border: 1px solid var(--cad-border);');
 	bar.remove();
 });
 
-test('a narrow toolbar folds each group to its name and scrolls', async () => {
+test('a narrow toolbar folds each group to its icon and scrolls', async () => {
 	const bar = await shown('cad-toolbar');
 	Object.defineProperty(bar, 'clientWidth', { configurable: true, value: 280 });
 	bar.fit();
@@ -115,6 +136,8 @@ test('a narrow toolbar folds each group to its name and scrolls', async () => {
 	const sketch = bar.shadowRoot?.querySelector('[data-group="Sketch"]') as HTMLElement;
 	expect(sketch?.querySelectorAll('button[data-tool]').length).toBe(0);
 	expect(sketch?.querySelector('button[aria-label="More Sketch"]')).toBeTruthy();
+	expect(sketch?.querySelector('button.name')?.getAttribute('aria-label')).toContain('Sketch');
+	expect(sketch?.textContent?.trim()).toBe('');
 	expect(bar.shadowRoot?.querySelector('style')?.textContent).toContain('overflow-x: auto');
 	const more = bar.shadowRoot?.querySelector('button[aria-label="More Sketch"]') as HTMLButtonElement;
 	more?.click();
@@ -128,6 +151,64 @@ test('a narrow toolbar folds each group to its name and scrolls', async () => {
 	bar.remove();
 });
 
+test('a short side-parked toolbar folds each group to its icon', async () => {
+	const bar = await shown('cad-toolbar');
+	Object.defineProperty(bar, 'clientHeight', { configurable: true, value: 220 });
+	bar.classList.add('park-right');
+	bar.fit();
+	await paint();
+	expect(bar.sharedCount()).toBe(0);
+	const sketch = bar.shadowRoot?.querySelector('[data-group="Sketch"]') as HTMLElement;
+	expect(sketch?.querySelectorAll('button[data-tool]').length).toBe(0);
+	expect(sketch?.querySelector('button[aria-label="More Sketch"]')).toBeTruthy();
+	expect(bar.shadowRoot?.querySelector('style')?.textContent).toContain(':host(.park-right)');
+	expect(bar.shadowRoot?.querySelector('style')?.textContent).toContain('overflow-y: auto');
+	expect(bar.shadowRoot?.querySelector('style')?.textContent).toContain(':host(.menu-open)');
+	expect(bar.shadowRoot?.querySelector('style')?.textContent).toContain(':host(.park-right.wrap)');
+	expect(bar.shadowRoot?.querySelector('style')?.textContent).toContain('padding: 4px 6px');
+	expect(bar.shadowRoot?.querySelector('style')?.textContent).toContain('padding: 4px');
+	expect(bar.shadowRoot?.querySelector('style')?.textContent).toContain(':host(.park-left) button[aria-label^="More "] svg { transform: rotate(-90deg); }');
+	expect(bar.shadowRoot?.querySelector('style')?.textContent).toContain(':host(.park-right) button[aria-label^="More "] svg { transform: rotate(90deg); }');
+	bar.remove();
+});
+
+test('a tall side-parked toolbar keeps every tool', async () => {
+	const bar = await shown('cad-toolbar');
+	Object.defineProperty(bar, 'clientHeight', { configurable: true, value: 2400 });
+	bar.classList.add('park-left');
+	bar.fit();
+	await paint();
+	expect(bar.sharedCount()).toBeGreaterThan(0);
+	expect(bar.shadowRoot?.querySelector('[data-group="Modify"] button[aria-label="More Modify"]')).toBeNull();
+	bar.remove();
+});
+
+test('a side toolbar grows again when a fold left spare height', async () => {
+	const bar = await shown('cad-toolbar') as HTMLElement & { fit: () => void; sharedCount: () => number; usedHeight: () => number; fitCeiling: number; fitWidth: number; caps: number[]; capKey: string };
+	bar.classList.add('park-left');
+	Object.defineProperty(bar, 'clientHeight', { configurable: true, value: 800 });
+	const measure = (height: number) => {
+		[...(bar.shadowRoot?.querySelectorAll('.group') || [])].forEach((group) => {
+			(group as HTMLElement).getBoundingClientRect = () => ({ left: 0, right: 40, width: 40, top: 0, bottom: height, height, x: 0, y: 0, toJSON: () => ({}) }) as DOMRect;
+			const icon = group.querySelector('button.icon') as HTMLElement | null;
+			if (icon) icon.getBoundingClientRect = () => ({ left: 0, right: 32, width: 32, top: 0, bottom: 32, height: 32, x: 0, y: 0, toJSON: () => ({}) }) as DOMRect;
+		});
+	};
+	bar.caps = bar.orderedGroups().map(() => 0);
+	bar.capKey = '';
+	bar.fitCeiling = 0;
+	bar.fitWidth = 800;
+	bar.updateTemplate();
+	await paint();
+	measure(70);
+	expect(bar.usedHeight()).toBeGreaterThan(0);
+	expect(bar.usedHeight()).toBeLessThan(800);
+	bar.fit();
+	await paint();
+	expect(bar.sharedCount()).toBeGreaterThan(0);
+	bar.remove();
+});
+
 test('a sideways swipe leaves the groups, and a one second hold moves one', async () => {
 	const bar = await shown('cad-toolbar');
 	const orders: string[][] = [];
@@ -136,8 +217,9 @@ test('a sideways swipe leaves the groups, and a one second hold moves one', asyn
 	groups.forEach((group, index) => {
 		group.getBoundingClientRect = () => ({ left: index * 120, right: index * 120 + 100, width: 100, top: 8, bottom: 40, height: 32, x: index * 120, y: 8, toJSON: () => ({}) }) as DOMRect;
 	});
-	const label = groups[0]?.querySelector('span.name') as HTMLElement;
+	const label = groups[0]?.querySelector('button.name') as HTMLElement;
 	expect(bar.shadowRoot?.querySelector('style')?.textContent).toContain('touch-action: none');
+	expect(bar.shadowRoot?.querySelector('style')?.textContent).toContain(':host(.float.dim)');
 	const before = (bar.groupOrder() as string[]).join();
 	let scrolled = 0;
 	Object.defineProperty(bar, 'scrollLeft', { configurable: true, get: () => scrolled, set: (value: number) => { scrolled = value; } });
@@ -182,7 +264,7 @@ test('a measured toolbar grows and shrinks the icons that fit', async () => {
 	await paint();
 	measure();
 	expect(bar.usedWidth()).toBeGreaterThan(0);
-	const label = bar.shadowRoot?.querySelector('span.name') as HTMLElement;
+	const label = bar.shadowRoot?.querySelector('button.name') as HTMLElement;
 	label.dispatchEvent(new PointerEvent('pointerdown', { button: 0, clientX: 20, clientY: 20, pointerId: 9, bubbles: true }));
 	window.dispatchEvent(new TouchEvent('touchmove', { bubbles: true, cancelable: true }));
 	window.dispatchEvent(new PointerEvent('pointerup', { clientX: 20, clientY: 20, pointerId: 9, bubbles: true }));

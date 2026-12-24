@@ -52,3 +52,35 @@ test('appearance can dock the floating panels and toolbar', async () => {
 	expect(floats).toEqual([false, true]);
 	appearance.remove();
 });
+
+test('appearance can set panel opacity and park the toolbar', async () => {
+	const appearance = await shown('cad-appearance') as HTMLElement & { glass: number; bar: string };
+	const glasses: number[] = [];
+	const bars: string[] = [];
+	appearance.addEventListener('glass', (event) => glasses.push(Number((event as CustomEvent).detail.glass)));
+	appearance.addEventListener('bar', (event) => bars.push(String((event as CustomEvent).detail.bar)));
+	appearance.glass = 80;
+	appearance.bar = 'top';
+	await new Promise((resolve) => setTimeout(resolve, 30));
+	const slider = appearance.shadowRoot?.querySelector('input[type="range"]') as HTMLInputElement;
+	slider.value = '55';
+	slider.dispatchEvent(new Event('input', { bubbles: true }));
+	await new Promise((resolve) => setTimeout(resolve, 30));
+	expect(appearance.glass).toBe(55);
+	const buttons = () => [...appearance.shadowRoot?.querySelectorAll('button') || []] as HTMLButtonElement[];
+	buttons().find((button) => button.textContent === 'Left')?.click();
+	await new Promise((resolve) => setTimeout(resolve, 30));
+	expect(appearance.bar).toBe('left');
+	buttons().find((button) => button.textContent === 'Right')?.click();
+	await new Promise((resolve) => setTimeout(resolve, 30));
+	expect(appearance.bar).toBe('right');
+	buttons().find((button) => button.textContent === 'Bottom')?.click();
+	await new Promise((resolve) => setTimeout(resolve, 30));
+	expect(appearance.bar).toBe('bottom');
+	buttons().find((button) => button.textContent === 'Top')?.click();
+	await new Promise((resolve) => setTimeout(resolve, 30));
+	expect(appearance.bar).toBe('top');
+	expect(glasses).toEqual([55]);
+	expect(bars).toEqual(['left', 'right', 'bottom', 'top']);
+	appearance.remove();
+});

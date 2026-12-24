@@ -32,18 +32,21 @@ class CadDocumentTabs extends CustomHTMLElement {
 	}
 
 	static template(this: CadDocumentTabs) {
-		const source: { id: string; name: string; place?: string; where?: string; dirty?: boolean; kind?: string; loading?: boolean }[] = this.tabs || [];
+		const source: { id: string; name: string; place?: string; where?: string; dirty?: boolean; kind?: string; loading?: boolean; failed?: boolean }[] = this.tabs || [];
 		const order: string[] | null = this.dragOrder;
 		const tabs = order ? order.map((id) => source.find((tab) => tab.id === id)).filter((tab): tab is typeof source[number] => !!tab) : source;
 		return html`
 			<style>
 				:host { display: flex; align-items: flex-end; gap: 4px; min-width: 0; min-height: 36px; padding: 6px 8px 0; background: var(--cad-page); border-bottom: 1px solid var(--cad-line); overflow-x: hidden; overflow-y: hidden; scrollbar-width: thin; scrollbar-color: var(--cad-border) transparent; }
-				:host(.float) { align-items: center; padding: 6px 8px 2px; background: transparent; border-bottom: 0; }
+				:host(.float) { box-sizing: border-box; align-items: center; min-height: 0; padding: 4px 6px; border: 1px solid var(--cad-border); border-radius: 10px; background: var(--cad-panel-glass); box-shadow: 0 8px 24px var(--cad-overlay); backdrop-filter: blur(14px); transition: opacity 160ms ease; }
+				:host(.float.dim) { opacity: 0.42; }
+				:host(.float.dim:hover), :host(.float.dim:focus-within) { opacity: 1; }
+				:host(.float.sorting) { overflow: visible; }
 				:host(.held), :host(.held) .tab, :host(.held) .tab button { cursor: move; }
 				.tab { display: flex; align-items: center; flex: 0 0 auto; background: var(--cad-inset); border: 1px solid var(--cad-line); border-bottom: 0; border-radius: 6px 6px 0 0; cursor: pointer; user-select: none; }
 				.tab.active { background: var(--cad-panel); border-color: var(--cad-border); }
 				:host(.float) .tab { border-bottom: 1px solid var(--cad-line); border-radius: 8px; }
-				:host(.float) .tab.active { background: var(--cad-panel-glass); border-color: var(--cad-border); box-shadow: 0 4px 12px var(--cad-overlay); backdrop-filter: blur(14px); }
+				:host(.float) .tab.active { background: var(--cad-wash); border-color: var(--cad-accent); }
 				.tab.dragging { z-index: 5; box-shadow: 0 8px 18px rgba(0, 0, 0, 0.28); }
 				.tab.renaming, .tab.renaming:active { cursor: auto; }
 				button { background: transparent; color: var(--cad-text); border: 0; font: inherit; cursor: pointer; }
@@ -54,11 +57,16 @@ class CadDocumentTabs extends CustomHTMLElement {
 				.mark.kind { margin-left: 4px; }
 				.tab.active .mark { color: var(--cad-accent); }
 				.mark.dirty, .tab.active .mark.dirty { opacity: 0.3; }
+				.mark.fail, .tab.active .mark.fail { color: var(--cad-error); }
+				.tab.failed button.name { color: var(--cad-error); }
 				.mark svg, button svg { pointer-events: none; }
 				.mark svg { width: 16px; height: 16px; }
 				.busy { flex: none; width: 14px; height: 14px; margin-left: 8px; border: 2px solid color-mix(in srgb, var(--cad-accent) 35%, var(--cad-border)); border-top-color: var(--cad-accent); border-radius: 50%; animation: tab-spin 0.7s linear infinite; }
 				@keyframes tab-spin { to { transform: rotate(360deg); } }
-				@media (prefers-reduced-motion: reduce) { .busy { animation: none; } }
+				@media (prefers-reduced-motion: reduce) {
+					.busy { animation: none; }
+					:host(.float) { transition: none; }
+				}
 				button.close { color: var(--cad-muted); padding: 6px 10px 6px 4px; cursor: pointer; }
 				button.edit, button.save { color: var(--cad-muted); padding: 6px 4px; display: grid; cursor: pointer; }
 				button.save { color: var(--cad-accent); }
@@ -78,10 +86,12 @@ class CadDocumentTabs extends CustomHTMLElement {
 				}
 			</style>
 			${tabs.map((tab) => html`
-				<div class="tab ${tab.id === this.active ? 'active' : ''} ${this.editingId === tab.id ? 'renaming' : ''} ${this.dragId === tab.id ? 'dragging' : ''}" data-id=${tab.id} aria-busy=${tab.loading ? 'true' : 'false'} @pointerdown=${(event: PointerEvent) => this.dragStart(event, tab.id)} @contextmenu=${(event: MouseEvent) => this.openMenu(event, tab.id)} @pointerenter=${(event: PointerEvent) => this.tipName(event, tab.name)} @pointerleave=${() => hideTip()}>
+				<div class="tab ${tab.id === this.active ? 'active' : ''} ${this.editingId === tab.id ? 'renaming' : ''} ${this.dragId === tab.id ? 'dragging' : ''} ${tab.failed && !tab.loading ? 'failed' : ''}" data-id=${tab.id} aria-busy=${tab.loading ? 'true' : 'false'} @pointerdown=${(event: PointerEvent) => this.dragStart(event, tab.id)} @contextmenu=${(event: MouseEvent) => this.openMenu(event, tab.id)} @pointerenter=${(event: PointerEvent) => this.tipName(event, tab.name)} @pointerleave=${() => hideTip()}>
 					${tab.loading
 						? html`<span class="busy" role="status" aria-label=${`Loading ${tab.name}`}></span>`
-						: html`<span class="mark ${tab.dirty ? 'dirty' : ''}" role="img" aria-label=${tab.where || 'Not saved yet'} @click=${() => { if (this.editingId !== tab.id) this.pick(tab.id); }} @pointerenter=${(event: PointerEvent) => showTip(event.currentTarget as HTMLElement, tab.where || 'Not saved yet')} @pointerleave=${(event: PointerEvent) => this.restoreTip(event, tab.name)}>${placeGlyph(tab.place)}</span>`}
+						: tab.failed
+							? html`<span class="mark fail" role="img" aria-label=${`Could not open ${tab.name}`} @click=${() => { if (this.editingId !== tab.id) this.pick(tab.id); }} @pointerenter=${(event: PointerEvent) => showTip(event.currentTarget as HTMLElement, `Could not open ${tab.name}`)} @pointerleave=${(event: PointerEvent) => this.restoreTip(event, tab.name)}>${failGlyph()}</span>`
+							: html`<span class="mark ${tab.dirty ? 'dirty' : ''}" role="img" aria-label=${tab.where || 'Not saved yet'} @click=${() => { if (this.editingId !== tab.id) this.pick(tab.id); }} @pointerenter=${(event: PointerEvent) => showTip(event.currentTarget as HTMLElement, tab.where || 'Not saved yet')} @pointerleave=${(event: PointerEvent) => this.restoreTip(event, tab.name)}>${placeGlyph(tab.place)}</span>`}
 					<span class="mark kind" role="img" aria-label=${tab.kind === 'assembly' ? 'Assembly' : 'Part'} @click=${() => { if (this.editingId !== tab.id) this.pick(tab.id); }} @pointerenter=${(event: PointerEvent) => showTip(event.currentTarget as HTMLElement, tab.kind === 'assembly' ? 'Assembly' : 'Part')} @pointerleave=${(event: PointerEvent) => this.restoreTip(event, tab.name)}>${kindGlyph(tab.kind)}</span>
 					${tab.id === this.active && this.editingId === tab.id
 						? html`
@@ -265,14 +275,19 @@ class CadDocumentTabs extends CustomHTMLElement {
 	/** Take the tab out of the row so the others close up, then hold it under the pointer. */
 	liftTab() {
 		const tab = this.tabNode(this.dragId);
+
 		if (!tab) return;
+
+		const height = this.getBoundingClientRect().height;
 		this.moved = true;
 		this.classList.add('sorting');
 		tab.classList.add('dragging');
 		tab.style.position = 'fixed';
-		tab.style.top = `${this.dragTop}px`;
 		tab.style.width = `${this.dragWidth}px`;
 		tab.style.pointerEvents = 'none';
+		this.style.minHeight = `${height}px`;
+		this.style.overflow = 'visible';
+		this.placeHeld(tab, this.dragX - this.dragOffsetX, this.dragTop);
 		try { this.setPointerCapture(this.pointerId); } catch { /* The pointer may already be gone. */ }
 	}
 
@@ -283,8 +298,10 @@ class CadDocumentTabs extends CustomHTMLElement {
 	park(clientX: number) {
 		const tab = this.tabNode(this.dragId);
 		const flow = this.flowNodes();
+
 		if (!tab) return;
-		tab.style.left = `${clientX - this.dragOffsetX}px`;
+
+		this.placeHeld(tab, clientX - this.dragOffsetX, this.dragTop);
 		for (const node of flow) {
 			node.style.marginLeft = '';
 			node.style.marginRight = '';
@@ -350,10 +367,13 @@ class CadDocumentTabs extends CustomHTMLElement {
 			node.style.marginRight = '';
 		}
 		this.classList.remove('sorting');
+		this.style.overflow = '';
+		this.style.minHeight = '';
 		this.dragId = '';
 		this.dragOrder = null;
 		this.pointerId = 0;
 		this.moved = false;
+		this.scheduleFit();
 	}
 
 	stopDrag() {
@@ -374,6 +394,20 @@ class CadDocumentTabs extends CustomHTMLElement {
 		const node = this.shadowRoot?.querySelector(`.tab[data-id="${CSS.escape(id)}"]`);
 		return node instanceof HTMLElement ? node : null;
 	}
+
+	/** Place a held tab at viewport coordinates. Glass makes a fixed offset relative to the strip. */
+	placeHeld(tab: HTMLElement, left: number, top: number) {
+		tab.style.left = '0px';
+		tab.style.top = '0px';
+		const origin = tab.getBoundingClientRect();
+		tab.style.left = `${left - origin.left}px`;
+		tab.style.top = `${top - origin.top}px`;
+	}
+}
+
+/** Warning mark for a tab that could not be opened. */
+function failGlyph() {
+	return svg`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v5"/><path d="M12 16h.01"/></svg>`;
 }
 
 function placeGlyph(place?: string) {
