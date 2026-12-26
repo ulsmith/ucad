@@ -36,6 +36,8 @@ type CadPage = HTMLElement & {
 	rightWidth: number;
 	floatChrome: boolean;
 	glassChrome: number;
+	blurChrome: number;
+	fadeChrome: number;
 	barPark: string;
 	loadingTabs: string[];
 	failedTabs: string[];
@@ -108,6 +110,8 @@ class CadTemplateWorkspace extends CustomHTMLElement {
 		const floating = !!page && page.floatChrome !== false && !narrow;
 		const park = floating && (page?.barPark === 'left' || page?.barPark === 'right' || page?.barPark === 'bottom') ? page.barPark : 'top';
 		const glass = Math.round(Math.min(100, Math.max(40, Number(page?.glassChrome) || 80)));
+		const blur = Math.round(Math.min(24, Math.max(0, Number.isFinite(Number(page?.blurChrome)) ? Number(page?.blurChrome) : 14)));
+		const fade = Math.round(Math.min(100, Math.max(40, Number.isFinite(Number(page?.fadeChrome)) ? Number(page?.fadeChrome) : 42)));
 		const tab = 28;
 		const keep = tab + 48;
 		const leftWidth = Number(page?.leftWidth) || 240;
@@ -144,6 +148,8 @@ class CadTemplateWorkspace extends CustomHTMLElement {
 					background: var(--cad-page);
 					color: var(--cad-text);
 					--cad-panel-glass: color-mix(in srgb, var(--cad-panel) ${glass}%, transparent);
+					--cad-panel-blur: ${blur > 0 ? `blur(${blur}px)` : 'none'};
+					--cad-panel-fade: ${fade / 100};
 					--dock-inset-left: ${dockInsetLeft};
 					--dock-inset-right: ${dockInsetRight};
 				}

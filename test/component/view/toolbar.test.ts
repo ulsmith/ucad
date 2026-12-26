@@ -220,6 +220,7 @@ test('a sideways swipe leaves the groups, and a one second hold moves one', asyn
 	const label = groups[0]?.querySelector('button.name') as HTMLElement;
 	expect(bar.shadowRoot?.querySelector('style')?.textContent).toContain('touch-action: none');
 	expect(bar.shadowRoot?.querySelector('style')?.textContent).toContain(':host(.float.dim)');
+	expect(bar.shadowRoot?.querySelector('style')?.textContent).toContain('backdrop-filter: var(--cad-panel-blur, blur(14px))');
 	const before = (bar.groupOrder() as string[]).join();
 	let scrolled = 0;
 	Object.defineProperty(bar, 'scrollLeft', { configurable: true, get: () => scrolled, set: (value: number) => { scrolled = value; } });

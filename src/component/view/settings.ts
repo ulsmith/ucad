@@ -46,7 +46,7 @@ class CadSettings extends CustomHTMLElement {
 				p { margin: 0; color: var(--cad-muted); font-size: 13px; }
 				p.problem { color: var(--cad-error); }
 				.actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 8px; }
-				.actions button { background: var(--cad-hover); color: var(--cad-text); border: 1px solid var(--cad-border); border-radius: 4px; padding: 6px 10px; font: inherit; cursor: pointer; }
+				.actions button { background: var(--cad-hover); color: var(--cad-text); border: 1px solid var(--cad-border); border-radius: 4px; padding: 2px 8px; min-height: 24px; font: inherit; font-size: 12px; line-height: 1.2; cursor: pointer; }
 				.actions button.quiet { background: transparent; }
 				.actions button:disabled { opacity: 0.45; cursor: default; }
 			</style>

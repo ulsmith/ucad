@@ -122,6 +122,7 @@ test('a loading tab shows a spinner until the part is ready', async () => {
 	expect(root.querySelector('style')?.textContent).toContain(':host(.float) { box-sizing: border-box; align-items: center; min-height: 0; padding: 4px 6px; border: 1px solid var(--cad-border); border-radius: 10px; background: var(--cad-panel-glass);');
 	expect(root.querySelector('style')?.textContent).toContain(':host(.float) .tab.active { background: var(--cad-wash); border-color: var(--cad-accent); }');
 	expect(root.querySelector('style')?.textContent).toContain(':host(.float.dim)');
+	expect(root.querySelector('style')?.textContent).toContain('backdrop-filter: var(--cad-panel-blur, blur(14px))');
 	tabs.remove();
 });
 

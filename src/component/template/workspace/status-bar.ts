@@ -36,8 +36,8 @@ class CadStatusBar extends CustomHTMLElement {
 		return html`
 			<style>
 				:host { display: flex; flex-direction: column; min-height: 0; background: var(--cad-panel); border-top: 1px solid var(--cad-line); color: var(--cad-muted); font-size: 12px; }
-				:host(.float) { max-height: 168px; background: var(--cad-panel-glass); border: 1px solid var(--cad-border); border-radius: 10px; box-shadow: 0 8px 24px var(--cad-overlay); backdrop-filter: blur(14px); overflow: hidden; transition: opacity 160ms ease; }
-				:host(.float.dim) { opacity: 0.42; }
+				:host(.float) { max-height: 168px; background: var(--cad-panel-glass); border: 1px solid var(--cad-border); border-radius: 10px; box-shadow: 0 8px 24px var(--cad-overlay); backdrop-filter: var(--cad-panel-blur, blur(14px)); overflow: hidden; transition: opacity 160ms ease; }
+				:host(.float.dim) { opacity: var(--cad-panel-fade, 0.42); }
 				:host(.float.dim:hover), :host(.float.dim:focus-within) { opacity: 1; }
 				:host(.float) .log { flex: 1; min-height: 0; }
 				:host(.working) { animation: working-pulse 1.15s ease-in-out infinite; }

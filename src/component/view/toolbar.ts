@@ -172,8 +172,8 @@ class CadToolbar extends CustomHTMLElement {
 		return html`
 			<style>
 				:host { position: relative; display: flex; flex-wrap: nowrap; gap: 10px; align-items: center; min-width: 0; padding: 4px 6px; border-bottom: 1px solid var(--cad-line); background: var(--cad-panel); overflow-x: auto; overflow-y: hidden; scrollbar-width: thin; scrollbar-color: var(--cad-border) transparent; }
-				:host(.float) { border: 1px solid var(--cad-border); border-radius: 10px; background: var(--cad-panel-glass); box-shadow: 0 8px 24px var(--cad-overlay); backdrop-filter: blur(14px); transition: opacity 160ms ease; }
-				:host(.float.dim) { opacity: 0.42; }
+				:host(.float) { border: 1px solid var(--cad-border); border-radius: 10px; background: var(--cad-panel-glass); box-shadow: 0 8px 24px var(--cad-overlay); backdrop-filter: var(--cad-panel-blur, blur(14px)); transition: opacity 160ms ease; }
+				:host(.float.dim) { opacity: var(--cad-panel-fade, 0.42); }
 				:host(.float.dim:hover), :host(.float.dim:focus-within) { opacity: 1; }
 				:host(.park-left), :host(.park-right) { flex-direction: column; align-items: stretch; overflow-x: hidden; overflow-y: auto; padding: 4px; }
 				:host(.park-left) button[aria-label^="More "] svg { transform: rotate(-90deg); }

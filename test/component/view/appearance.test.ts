@@ -62,7 +62,7 @@ test('appearance can set panel opacity and park the toolbar', async () => {
 	appearance.glass = 80;
 	appearance.bar = 'top';
 	await new Promise((resolve) => setTimeout(resolve, 30));
-	const slider = appearance.shadowRoot?.querySelector('input[type="range"]') as HTMLInputElement;
+	const slider = appearance.shadowRoot?.querySelector('input[aria-label="Panel opacity"]') as HTMLInputElement;
 	slider.value = '55';
 	slider.dispatchEvent(new Event('input', { bubbles: true }));
 	await new Promise((resolve) => setTimeout(resolve, 30));
@@ -82,5 +82,33 @@ test('appearance can set panel opacity and park the toolbar', async () => {
 	expect(appearance.bar).toBe('top');
 	expect(glasses).toEqual([55]);
 	expect(bars).toEqual(['left', 'right', 'bottom', 'top']);
+	appearance.remove();
+});
+
+test('appearance can set panel blur and the canvas fade amount', async () => {
+	const appearance = await shown('cad-appearance') as HTMLElement & { panelBlur: number; fade: number };
+	const blurs: number[] = [];
+	const fades: number[] = [];
+	appearance.addEventListener('blur', (event) => blurs.push(Number((event as CustomEvent).detail.blur)));
+	appearance.addEventListener('fade', (event) => fades.push(Number((event as CustomEvent).detail.fade)));
+	appearance.panelBlur = 14;
+	appearance.fade = 42;
+	await new Promise((resolve) => setTimeout(resolve, 30));
+	const blur = appearance.shadowRoot?.querySelector('input[aria-label="Panel blur"]') as HTMLInputElement;
+	blur.value = '6';
+	blur.dispatchEvent(new Event('input', { bubbles: true }));
+	await new Promise((resolve) => setTimeout(resolve, 30));
+	expect(appearance.panelBlur).toBe(6);
+	const fade = appearance.shadowRoot?.querySelector('input[aria-label="Fade on canvas"]') as HTMLInputElement;
+	fade.value = '70';
+	fade.dispatchEvent(new Event('input', { bubbles: true }));
+	await new Promise((resolve) => setTimeout(resolve, 30));
+	expect(appearance.fade).toBe(70);
+	fade.value = '100';
+	fade.dispatchEvent(new Event('input', { bubbles: true }));
+	await new Promise((resolve) => setTimeout(resolve, 30));
+	expect(appearance.fade).toBe(100);
+	expect(blurs).toEqual([6]);
+	expect(fades).toEqual([70, 100]);
 	appearance.remove();
 });

@@ -199,22 +199,33 @@ export class CadFiles extends CustomHTMLElement {
 		return null;
 	}
 
+	/** Open a computer part from its file when that file still has this id, otherwise from the copy stored here. */
 	async loadComputerPart(id: string): Promise<CadDocument | null> {
 		const path = diskPathFor(id);
 		if (path) {
-			const opened = await this.page.openDisk(path);
-			return opened?.id === id ? opened : null;
+			try {
+				const opened = await this.page.openDisk(path);
+
+				if (opened?.id === id) return opened;
+			} catch {
+				/* The copy stored on this computer can still open the tab. */
+			}
 		}
 		const handle = await handleFor(id);
 		if (handle?.kind === 'file') {
-			const text = await (await handle.getFile()).text();
+			try {
+				const text = await (await handle.getFile()).text();
 
-			if (!text.trim()) throw new Error('That file is empty.');
+				if (!text.trim()) throw new Error('That file is empty.');
 
-			const created = await loadDiskPart(cadFileJson(text));
-			rememberHome(created.id, 'computer');
-			await rememberHandle(created.id, handle);
-			return created.id === id ? created : null;
+				const created = await loadDiskPart(cadFileJson(text));
+				rememberHome(created.id, 'computer');
+				await rememberHandle(created.id, handle);
+
+				if (created.id === id) return created;
+			} catch {
+				/* The copy stored on this computer can still open the tab. */
+			}
 		}
 		try {
 			const opened = await this.page.loadPart(id) as CadDocument;

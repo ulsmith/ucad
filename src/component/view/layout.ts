@@ -245,6 +245,8 @@ export class CadLayout extends CustomHTMLElement {
 
 	saveLayout() {
 		const glass = Number(this.page.glassChrome);
+		const blur = Number(this.page.blurChrome);
+		const fade = Number(this.page.fadeChrome);
 		writeLayout({
 			left: this.page.leftPanels,
 			right: this.page.rightPanels,
@@ -254,6 +256,8 @@ export class CadLayout extends CustomHTMLElement {
 			heights: this.page.panelHeights || {},
 			float: this.page.floatChrome !== false,
 			glass: Number.isFinite(glass) ? Math.round(Math.min(100, Math.max(40, glass))) : 80,
+			blur: Number.isFinite(blur) ? Math.round(Math.min(24, Math.max(0, blur))) : 14,
+			fade: Number.isFinite(fade) ? Math.round(Math.min(100, Math.max(40, fade))) : 42,
 			bar: this.page.barPark === 'left' || this.page.barPark === 'right' || this.page.barPark === 'bottom' ? this.page.barPark : 'top',
 		});
 	}
@@ -342,7 +346,9 @@ export class CadLayout extends CustomHTMLElement {
 		const root = this.page.getRootNode();
 		const chrome = root instanceof ShadowRoot ? root : this.page.shadowRoot;
 		const floating = this.page.floatChrome !== false && !this.page.displayLimited();
-		chrome?.querySelectorAll('cad-docks.float, cad-document-tabs.float, cad-toolbar.float, cad-status-bar.float').forEach((panel) => panel.classList.toggle('dim', !!on && floating));
+		const fade = Number(this.page.fadeChrome);
+		const amount = Number.isFinite(fade) ? Math.round(Math.min(100, Math.max(40, fade))) : 42;
+		chrome?.querySelectorAll('cad-docks.float, cad-document-tabs.float, cad-toolbar.float, cad-status-bar.float').forEach((panel) => panel.classList.toggle('dim', !!on && floating && amount < 100));
 	}
 
 	placeDrawer() {

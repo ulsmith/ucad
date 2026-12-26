@@ -654,3 +654,28 @@ test('files restore, save, and move parts on Drive and an account', async () => 
 		document.querySelector('cad-files')?.remove();
 	}
 });
+
+test('a file open still restores when the cad file keeps its own id', async () => {
+	const page = await guestPage();
+	try {
+		const document = await seedCube(page);
+		const text = JSON.stringify({ cad: 1, name: 'Hook', document });
+		const handleNode = { kind: 'file' as const, name: 'Hook.cad.json', text, lastModified: Date.now() };
+		const handle = file(handleNode, new Map([[handleNode.name, handleNode]]));
+		await page.readComputerFile({ name: 'Hook.cad.json', text: async () => text } as File, handle);
+		await settled(page);
+		const id = page.document?.id || '';
+		expect(id).toBeTruthy();
+		expect(id).not.toBe(document.id);
+		const restored = await page.loadComputerPart(id);
+		expect(restored?.id).toBe(id);
+		expect(restored?.name).toBe('Hook');
+		expect(await page.restoreOpenPart(id)).toBe(true);
+		handle.getFile = async () => {
+			throw new Error('The file could not be read.');
+		};
+		expect((await page.loadComputerPart(id))?.id).toBe(id);
+	} finally {
+		page.remove();
+	}
+});

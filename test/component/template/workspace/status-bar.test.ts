@@ -51,6 +51,7 @@ test('the status bar shows the note, the log, and the end of a mode', async () =
 	expect(bar.classList.contains('float')).toBe(true);
 	expect(root.querySelector('style')?.textContent).toContain(':host(.float)');
 	expect(root.querySelector('style')?.textContent).toContain(':host(.float.dim)');
+	expect(root.querySelector('style')?.textContent).toContain('backdrop-filter: var(--cad-panel-blur, blur(14px))');
 	bar.remove();
 });
 

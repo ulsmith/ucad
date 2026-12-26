@@ -21,6 +21,8 @@
 	--cad-overlay: #0008;
 	--cad-panel-float: #1c1f24ee;
 	--cad-panel-glass: #1c1f24cc;
+	--cad-panel-blur: blur(14px);
+	--cad-panel-fade: 0.42;
 	--cad-measure: #f3e6d4;
 	--cad-help: #ffffff;
 	--cad-help-mark: #3a414b;
@@ -49,6 +51,8 @@
 	--cad-overlay: #1d1a1655;
 	--cad-panel-float: #fbfaf7f2;
 	--cad-panel-glass: #fbfaf7cc;
+	--cad-panel-blur: blur(14px);
+	--cad-panel-fade: 0.42;
 	--cad-measure: #3a2a1a;
 	--cad-help: #3f3a34;
 	--cad-help-mark: #ffffff;

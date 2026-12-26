@@ -38,8 +38,8 @@ class CadDocumentTabs extends CustomHTMLElement {
 		return html`
 			<style>
 				:host { display: flex; align-items: flex-end; gap: 4px; min-width: 0; min-height: 36px; padding: 6px 8px 0; background: var(--cad-page); border-bottom: 1px solid var(--cad-line); overflow-x: hidden; overflow-y: hidden; scrollbar-width: thin; scrollbar-color: var(--cad-border) transparent; }
-				:host(.float) { box-sizing: border-box; align-items: center; min-height: 0; padding: 4px 6px; border: 1px solid var(--cad-border); border-radius: 10px; background: var(--cad-panel-glass); box-shadow: 0 8px 24px var(--cad-overlay); backdrop-filter: blur(14px); transition: opacity 160ms ease; }
-				:host(.float.dim) { opacity: 0.42; }
+				:host(.float) { box-sizing: border-box; align-items: center; min-height: 0; padding: 4px 6px; border: 1px solid var(--cad-border); border-radius: 10px; background: var(--cad-panel-glass); box-shadow: 0 8px 24px var(--cad-overlay); backdrop-filter: var(--cad-panel-blur, blur(14px)); transition: opacity 160ms ease; }
+				:host(.float.dim) { opacity: var(--cad-panel-fade, 0.42); }
 				:host(.float.dim:hover), :host(.float.dim:focus-within) { opacity: 1; }
 				:host(.float.sorting) { overflow: visible; }
 				:host(.held), :host(.held) .tab, :host(.held) .tab button { cursor: move; }

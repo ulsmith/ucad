@@ -1,3 +1,10 @@
+# 0.1.5
+
+- Panel blur in Appearance
+- Fade on canvas is a 40% to 100% slider. 100% keeps the floating panels as they are
+- Settings dialogs use smaller buttons
+- fix for a file opened in another window failing to restore on refresh
+
 # 0.1.4
 
 - Floating glass docks, toolbar, status bar, and part tabs over the model

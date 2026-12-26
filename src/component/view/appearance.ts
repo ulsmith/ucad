@@ -8,7 +8,7 @@ import '../common/sheet';
 /**
  * @view @component CadViewAppearance
  *
- * Light or dark, perspective or parallel, floating chrome, panel opacity, toolbar park, and whether often-used tools rise to the front.
+ * Light or dark, perspective or parallel, floating chrome, panel opacity, panel blur, canvas fade amount, toolbar park, and whether often-used tools rise to the front.
  */
 class CadAppearance extends CustomHTMLElement {
 	constructor() {
@@ -19,11 +19,13 @@ class CadAppearance extends CustomHTMLElement {
 		this.frequent = false;
 		this.float = true;
 		this.glass = 80;
+		this.panelBlur = 14;
+		this.fade = 42;
 		this.bar = 'top';
 	}
 
 	static get observedProperties() {
-		return ['light', 'parallel', 'frequent', 'float', 'glass', 'bar'];
+		return ['light', 'parallel', 'frequent', 'float', 'glass', 'panelBlur', 'fade', 'bar'];
 	}
 
 	static template(this: CadAppearance) {
@@ -36,7 +38,7 @@ class CadAppearance extends CustomHTMLElement {
 				.setting .value { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
 				.setting .value small { color: var(--cad-muted); font-weight: 400; }
 				.actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 8px; }
-				.actions button { background: var(--cad-hover); color: var(--cad-text); border: 1px solid var(--cad-border); border-radius: 4px; padding: 6px 10px; font: inherit; cursor: pointer; }
+				.actions button { background: var(--cad-hover); color: var(--cad-text); border: 1px solid var(--cad-border); border-radius: 4px; padding: 2px 8px; min-height: 24px; font: inherit; font-size: 12px; line-height: 1.2; cursor: pointer; }
 				.actions button[aria-pressed='true'] { border-color: var(--cad-accent); color: var(--cad-accent); }
 				.actions button:focus-visible, input[type='range']:focus-visible { outline: 2px solid var(--cad-accent); outline-offset: 2px; }
 				input[type='range'] { width: 140px; min-height: 24px; accent-color: var(--cad-accent); }
@@ -80,11 +82,29 @@ class CadAppearance extends CustomHTMLElement {
 					</div>
 				</section>
 				<section>
-					<h3>Panel opacity<cad-help .subject=${'Panel opacity'} .text=${'How solid the floating panels, tabs, toolbar, and status bar look over the model. Cad keeps the choice on this computer.'}></cad-help></h3>
+					<h3>Panel opacity<cad-help .subject=${'Panel opacity'} .text=${'How solid the floating panels, tabs, toolbar, and status bar look over the model. This still applies when they fade over the canvas. Cad keeps the choice on this computer.'}></cad-help></h3>
 					<div class="setting">
 						<span class="value">Panel opacity <small>${Number(this.glass) || 80}%</small></span>
 						<div class="actions">
 							<input type="range" min="40" max="100" step="1" aria-label="Panel opacity" .value=${String(Number(this.glass) || 80)} @input=${(event: Event) => this.setGlass(Number((event.target as HTMLInputElement).value))} />
+						</div>
+					</div>
+				</section>
+				<section>
+					<h3>Panel blur<cad-help .subject=${'Panel blur'} .text=${'How much the model is blurred behind the floating panels, tabs, toolbar, and status bar. Cad keeps the choice on this computer.'}></cad-help></h3>
+					<div class="setting">
+						<span class="value">Panel blur <small>${Number.isFinite(Number(this.panelBlur)) ? Number(this.panelBlur) : 14}px</small></span>
+						<div class="actions">
+							<input type="range" min="0" max="24" step="1" aria-label="Panel blur" .value=${String(Number.isFinite(Number(this.panelBlur)) ? Number(this.panelBlur) : 14)} @input=${(event: Event) => this.setBlur(Number((event.target as HTMLInputElement).value))} />
+						</div>
+					</div>
+				</section>
+				<section>
+					<h3>Fade on canvas<cad-help .subject=${'Fade on canvas'} .text=${'How solid the floating panels, tabs, toolbar, and status bar stay while the pointer is on the model. 100% keeps them as they are. Hover or focus brings a panel back. Cad keeps the choice on this computer.'}></cad-help></h3>
+					<div class="setting">
+						<span class="value">Fade on canvas <small>${Number.isFinite(Number(this.fade)) ? Number(this.fade) : 42}%</small></span>
+						<div class="actions">
+							<input type="range" min="40" max="100" step="1" aria-label="Fade on canvas" .value=${String(Number.isFinite(Number(this.fade)) ? Number(this.fade) : 42)} @input=${(event: Event) => this.setFade(Number((event.target as HTMLInputElement).value))} />
 						</div>
 					</div>
 				</section>
@@ -139,6 +159,18 @@ class CadAppearance extends CustomHTMLElement {
 	setGlass(value: number) {
 		this.glass = Number.isFinite(value) ? Math.round(Math.min(100, Math.max(40, value))) : 80;
 		this.dispatchEvent(new CustomEvent('glass', { detail: { glass: this.glass }, bubbles: true }));
+	}
+
+	/** Set how much the model is blurred behind the floating chrome, from 0 to 24. */
+	setBlur(value: number) {
+		this.panelBlur = Number.isFinite(value) ? Math.round(Math.min(24, Math.max(0, value))) : 14;
+		this.dispatchEvent(new CustomEvent('blur', { detail: { blur: this.panelBlur }, bubbles: true }));
+	}
+
+	/** Set how solid the floating chrome stays over the canvas, from 40 to 100. */
+	setFade(value: number) {
+		this.fade = Number.isFinite(value) ? Math.round(Math.min(100, Math.max(40, value))) : 42;
+		this.dispatchEvent(new CustomEvent('fade', { detail: { fade: this.fade }, bubbles: true }));
 	}
 
 	/** Park the floating toolbar at the top, left, right, or bottom. */
