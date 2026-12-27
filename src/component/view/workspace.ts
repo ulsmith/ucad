@@ -535,6 +535,7 @@ class CadWorkspace extends CustomHTMLElement {
 		else if (detail.action === 'undo') this.undo().catch((error) => { this.error = error.message; });
 		else if (detail.action === 'redo') this.redo().catch((error) => { this.error = error.message; });
 		else if (detail.action === 'copy') this.copySelection();
+		else if (detail.action === 'save-part') void this.saveAsPart(String(this.selected || ''));
 		else if (detail.action === 'paste') this.pasteSelection();
 		else if (detail.action === 'delete') this.deleteSelection();
 		else if (detail.action === 'sketch') {

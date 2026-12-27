@@ -679,3 +679,27 @@ test('a file open still restores when the cad file keeps its own id', async () =
 		page.remove();
 	}
 });
+
+test('a selected body can be saved as its own part', async () => {
+	const page = await guestPage();
+	try {
+		const original = await seedCube(page);
+		page.selected = '';
+		page.picked = [];
+		await page.saveAsPart('');
+		expect(page.status).toMatch(/select/i);
+		expect(page.document?.id).toBe(original.id);
+		const cube = original.features.find((feature) => feature.type === 'cube');
+		page.selected = cube?.id || '';
+		page.picked = cube?.id ? [cube.id] : [];
+		await page.saveAsPart(page.selected);
+		await settled(page);
+		expect(page.document?.id).not.toBe(original.id);
+		expect((page.document?.bodies || []).length).toBeGreaterThan(0);
+		expect(page.document?.features.some((feature) => feature.type === 'cube')).toBe(true);
+		expect((page.documentTabs() as { id: string }[]).some((tab) => tab.id === original.id)).toBe(true);
+		expect(page.status).toMatch(/own part/i);
+	} finally {
+		page.remove();
+	}
+});

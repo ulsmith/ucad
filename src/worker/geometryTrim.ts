@@ -33,6 +33,10 @@ export function edgeRoom(solid, edge) {
 		for (const face of faces) {
 			let across = Infinity;
 			let beside = Infinity;
+			const sides = sideRuns(face, edge);
+			for (const run of sides) {
+				if (run.width > 0.08 && run.width < beside) beside = run.width;
+			}
 			for (const other of face.edges) {
 				if (other.isSame(edge)) continue;
 				if (edge.geomType === 'CIRCLE' && other.geomType === 'CIRCLE') {
@@ -43,11 +47,8 @@ export function edgeRoom(solid, edge) {
 				const ends = edgeEnds(edge);
 				const tips = edgeEnds(other);
 				const joined = ends.some((end) => tips.some((tip) => Math.hypot(end[0] - tip[0], end[1] - tip[1], end[2] - tip[2]) < 0.05));
-				if (joined) {
-					const width = leavingRoom(edge, other);
-					if (width > 0.08 && width < beside) beside = width;
-					continue;
-				}
+				if (joined) continue;
+				if (sides.some((run) => run.edges.some((item) => item.isSame(other)))) continue;
 				const distance = measureDistanceBetween(probe, other);
 				if (distance > 0.08 && distance < across) across = distance;
 			}
@@ -82,6 +83,12 @@ export function leavingRoom(edge, other) {
 	}
 	if (!shared || !far) return 0;
 
+	return cornerRoom(edge, shared, far);
+}
+
+/** Perpendicular distance from this edge to a point reached from one of its corners. */
+function cornerRoom(edge, shared, far) {
+	const ends = edgeEnds(edge);
 	const step = [far[0] - shared[0], far[1] - shared[1], far[2] - shared[2]];
 	const span = Math.hypot(step[0], step[1], step[2]);
 
@@ -95,6 +102,88 @@ export function leavingRoom(edge, other) {
 	if (dot > 0.985) return 0;
 
 	return span * Math.sqrt(Math.max(0, 1 - dot * dot));
+}
+
+/** Straight runs that leave this edge, including a side split into collinear pieces. */
+function sideRuns(face, edge) {
+	const runs = [];
+	for (const other of face.edges) {
+		if (other.isSame(edge)) continue;
+		if (edge.geomType === 'CIRCLE' && other.geomType === 'CIRCLE') {
+			const left = circleSpec(edge);
+			const right = circleSpec(other);
+			if (left && right && sameCircle(left, right)) continue;
+		}
+		const width = leavingRoom(edge, other);
+		if (!(width > 0.08)) continue;
+		const chain = [other];
+		let cursor = other;
+		for (let guard = 0; guard < face.edges.length; guard++) {
+			const next = straightNext(face, edge, chain, cursor);
+			if (!next) break;
+			chain.push(next);
+			cursor = next;
+		}
+		const shared = sharedCorner(edge, other);
+		const far = chainFar(chain, edge);
+		const reach = shared && far ? cornerRoom(edge, shared, far) : width;
+		runs.push({ edges: chain, width: reach > 0.08 ? reach : width });
+	}
+	return runs;
+}
+
+/** The next line on this face that keeps going straight from the end of the side. */
+function straightNext(face, edge, chain, cursor) {
+
+	if (cursor.geomType !== 'LINE') return null;
+
+	const far = chainFar(chain, edge);
+
+	if (!far) return null;
+
+	for (const other of face.edges) {
+		if (other.isSame(edge) || other.geomType !== 'LINE') continue;
+		if (chain.some((item) => item.isSame(other))) continue;
+		if (!edgeEnds(other).some((tip) => closePoint(tip, far))) continue;
+		if (!sameRun(cursor, other)) continue;
+		return other;
+	}
+	return null;
+}
+
+/** The corner where this side meets the edge being rounded. */
+function sharedCorner(edge, other) {
+	const ends = edgeEnds(edge);
+	const tips = edgeEnds(other);
+	return ends.find((end) => tips.some((tip) => closePoint(end, tip))) || null;
+}
+
+/** The far end of a side run, away from the edge being rounded. */
+function chainFar(chain, edge) {
+	const last = chain[chain.length - 1];
+	const previous = chain.length > 1 ? chain[chain.length - 2] : edge;
+	const ends = edgeEnds(last);
+	const prev = edgeEnds(previous);
+	return ends.find((end) => !prev.some((tip) => closePoint(end, tip))) || null;
+}
+
+/** True when two points sit on the same corner. */
+function closePoint(left, right) {
+	return Math.hypot(left[0] - right[0], left[1] - right[1], left[2] - right[2]) < 0.05;
+}
+
+/** True when two lines run the same way. */
+function sameRun(left, right) {
+	const a = edgeEnds(left);
+	const b = edgeEnds(right);
+	const dir = (ends) => {
+		const step = [ends[1][0] - ends[0][0], ends[1][1] - ends[0][1], ends[1][2] - ends[0][2]];
+		const span = Math.hypot(step[0], step[1], step[2]) || 1;
+		return [step[0] / span, step[1] / span, step[2] / span];
+	};
+	const da = dir(a);
+	const db = dir(b);
+	return Math.abs(da[0] * db[0] + da[1] * db[1] + da[2] * db[2]) > 0.985;
 }
 
 /** True when the modeller refused the size, rather than losing the edge itself. */

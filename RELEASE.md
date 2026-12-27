@@ -1,3 +1,9 @@
+# 0.1.6
+
+- Save as part from Edit, or from a right-click on a body or a solid
+- fix for a round stopping at a split rim when the face continues
+- fix for a ghost staying after the selection is cleared
+
 # 0.1.5
 
 - Panel blur in Appearance

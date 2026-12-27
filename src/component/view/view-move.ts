@@ -103,6 +103,7 @@ export class CadViewMove extends CustomHTMLElement {
 			...selects,
 			...(move ? [move] : []),
 			{ id: 'copy', label: 'Copy', hint: 'Ctrl+C' },
+			{ id: 'save-part', label: 'Save as part' },
 			{ id: 'hide', label: 'Hide', hint: 'Ctrl+H' },
 			...compound,
 			{ id: 'delete', label: 'Delete', hint: 'Del' },
@@ -162,6 +163,7 @@ export class CadViewMove extends CustomHTMLElement {
 			if (id) this.page.emit({ movePart: id });
 		}
 		if (action === 'copy') this.page.emit({ solidMenu: 'copy', id: menu.id });
+		if (action === 'save-part') this.page.emit({ solidMenu: 'save', id: menu.id });
 		if (action === 'hide') this.page.emit({ solidMenu: 'hide', id: menu.id });
 		if (action === 'paste') this.page.emit({ solidMenu: 'paste' });
 		if (action === 'undo') this.page.emit({ solidMenu: 'undo' });

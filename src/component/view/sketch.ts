@@ -286,6 +286,10 @@ export class CadSketch extends CustomHTMLElement {
 			this.page.copyIds(this.page.chosenIds(String(detail.id || '')));
 			return;
 		}
+		if (detail.solidMenu === 'save') {
+			void this.page.saveAsPart(String(detail.id || ''));
+			return;
+		}
 		if (detail.solidMenu === 'paste') {
 			this.page.pastePart('', '');
 			return;

@@ -244,6 +244,9 @@ class CadMenuBar extends CustomHTMLElement {
 				<button type="button" @click=${() => this.act({ action: 'undo' })}>Undo<span class="hint">(Ctrl+Z)</span></button>
 				<button type="button" @click=${() => this.act({ action: 'redo' })}>Redo<span class="hint">(Ctrl+Y, Ctrl+Shift+Z)</span></button>
 				<button type="button" @click=${() => this.act({ action: 'copy' })}>Copy<span class="hint">(Ctrl+C)</span></button>
+				<span class="hold" @pointerenter=${(event: PointerEvent) => { if (!this.openPart) showTip(event.currentTarget as HTMLElement, this.assembly ? 'Open a part to save a piece of it.' : 'Open a part first'); }} @pointerleave=${() => hideTip()}>
+					<button type="button" ?disabled=${!this.openPart} @click=${() => this.act({ action: 'save-part' })}>Save as part</button>
+				</span>
 				<button type="button" @click=${() => this.act({ action: 'paste' })}>Paste<span class="hint">(Ctrl+V)</span></button>
 				<button type="button" @click=${() => this.act({ action: 'delete' })}>Delete<span class="hint">(Del)</span></button>
 				<cad-submenu .label=${'Part'} .disabled=${!this.openPart} .reason=${this.openPart ? '' : 'Open a part first'}>

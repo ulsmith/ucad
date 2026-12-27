@@ -622,6 +622,47 @@ export class CadFiles extends CustomHTMLElement {
 		writeOpenTabs(this.page.user?.id || 'guest', stored, active);
 	}
 
+	/** Opens a new part that holds the selected body or solid, and leaves the current part as it is. */
+	async saveAsPart(id = '') {
+		const document = this.page.document as CadDocument | null;
+
+		if (!document) return;
+
+		if (this.page.isAssembly(document)) {
+			this.page.status = 'Open a part to save a piece of it.';
+
+			return;
+		}
+
+		const anchor = id || String(this.page.selected || '');
+		const ids = this.page.chosenIds(anchor) as string[];
+
+		if (ids.some((item) => this.page.insidePart(item))) {
+			this.page.status = this.page.partTabNote();
+
+			return;
+		}
+
+		const built = this.page.partFromIds(ids) as CadDocument | null;
+
+		if (!built) {
+			this.page.status = 'Select a body or a solid to save as a part.';
+
+			return;
+		}
+
+		return this.page.trackFile('Saving…', async () => {
+			const name = built.name || 'Part';
+			const created = await api('/documents', { method: 'POST', body: { name, file: { cad: 1, name, document: { ...built, name } } } });
+			rememberHome(created.id, this.page.user?.guest ? 'computer' : 'account');
+			await this.page.refreshDocuments();
+			this.page.adopt(created);
+			this.page.status = `Saved ${created.name} as its own part.`;
+
+			return created;
+		});
+	}
+
 	async createDocument(kind: string) {
 		return this.page.trackFile('Creating…', async () => {
 			const names: Record<string, string> = { blank: 'Part', assembly: 'Assembly' };

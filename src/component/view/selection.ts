@@ -1,6 +1,8 @@
 import CustomHTMLElement from 'custom-web-component';
 import { html } from 'lit-html';
 import { api } from '@/service/Api';
+import { createBlank } from '@/kernel/Part';
+import { pasteCarried } from '@/kernel/partCopy';
 import { selectionRoots } from '@/kernel/partTree';
 import { bodyFolder, carriedCopy, combineId, duplicateCopied, type CarriedCopy } from '@/library/localShape';
 import { enqueueOp } from '@/service/queue';
@@ -31,6 +33,42 @@ export class CadSelection extends CustomHTMLElement {
 		const ids = anchor && picked.includes(anchor) ? picked : (anchor ? [anchor] : picked);
 		const roots = selectionRoots(document, ids);
 		return roots.length ? roots : ids.filter(Boolean);
+	}
+
+	/** A new part whose bodies hold this selection and the features it needs. */
+	partFromIds(ids: string[]): CadDocument | null {
+		const document = this.page.document as CadDocument | null;
+
+		if (!document || !ids.length) return null;
+
+		const usable = ids.filter((id) => document.features.some((feature) => feature.id === id) || (document.bodies || []).some((body) => body.id === id));
+
+		if (!usable.length) return null;
+
+		const carried = carriedCopy(document, usable);
+
+		if (!carried) return null;
+
+		const first = usable[0];
+		const named = document.features.find((feature) => feature.id === first)?.name
+			|| (document.bodies || []).find((body) => body.id === first)?.name
+			|| document.name
+			|| 'Part';
+		const label = usable.length > 1 ? `${document.name || 'Part'} part` : named;
+		const next = createBlank('part', label) as unknown as CadDocument;
+		try {
+			pasteCarried(next as never, { features: carried.features, parameters: carried.parameters, bodies: carried.bodies } as never, carried.roots);
+		} catch {
+			return null;
+		}
+		next.name = label;
+		const sourceNames = carried.roots.map((id) => carried.bodies.find((body) => body.id === id)?.name).filter((name): name is string => !!name);
+		(next.bodies || []).forEach((body, index) => {
+			if (sourceNames[index]) body.name = sourceNames[index];
+			else if (body.name?.endsWith(' copy')) body.name = body.name.slice(0, -5);
+		});
+
+		return next;
 	}
 
 	copyIds(ids: string[]) {
@@ -179,6 +217,7 @@ export class CadSelection extends CustomHTMLElement {
 		this.page.pickPart(String(detail.id || ''), !!detail.toggle, !!detail.keep);
 	}
 
+	/** Drops the current pick, including a ghost drawn for a consumed or hidden part. */
 	clearSelection() {
 		this.page.compoundPick = '';
 		this.page.compoundAnchor = '';
@@ -190,6 +229,7 @@ export class CadSelection extends CustomHTMLElement {
 		this.page.faceTriangle = null;
 		this.page.edgeMarks = [];
 		this.page.status = this.page.kernelNote();
+		this.page.scheduleGhosts();
 	}
 
 	pickPart(id: string, shift = false, keep = false, fromFace = false) {

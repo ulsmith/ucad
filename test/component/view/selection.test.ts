@@ -1,6 +1,25 @@
 /** @jest-environment jsdom */
 import { expect, test } from '@jest/globals';
-import { guestPage, seedCube, settled } from '../../fixtures/page.ts';
+import { guestPage, seedCube, settled, until } from '../../fixtures/page.ts';
+
+test('clearing the selection also drops a leftover ghost', async () => {
+	const page = await guestPage();
+	try {
+		const document = await seedCube(page);
+		const cube = document.features.find((feature) => feature.type === 'cube');
+		page.picked = [cube?.id || ''];
+		page.selected = cube?.id || '';
+		page.ghosts = [{ id: cube?.id || 'cube-1', mesh: { positions: [0, 0, 0], indices: [0] }, placement: { x: 0, y: 0, z: 0, rx: 0, ry: 0, rz: 0 } }];
+		page.clearSelection();
+		await until(() => !(page.ghosts as unknown[]).length);
+		expect(page.picked).toEqual([]);
+		expect(page.selected).toBe('');
+		expect(page.ghosts).toEqual([]);
+	} finally {
+		await settled(page);
+		page.remove();
+	}
+});
 
 test('selection copies, deletes, combines, and renames parts', async () => {
 	const page = await guestPage();

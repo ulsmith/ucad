@@ -2,7 +2,7 @@
   "id": "file",
   "title": "File",
   "group": "File",
-  "words": ["file", "new", "open", "save", "export", "recent", "insert", "assembly", "stl", "step", "tab", "tabs", "close"],
+  "words": ["file", "new", "open", "save", "export", "recent", "insert", "assembly", "stl", "step", "tab", "tabs", "close", "body"],
   "pages": [
     {
       "title": "New part",
@@ -55,6 +55,12 @@
       "title": "Save as",
       "figure": "mark.svg",
       "rule": "File, Save As stores a copy on this computer under a new name. The shortcut is Ctrl+Shift+S. File, Save to Google Drive stores a copy there.",
+      "steps": []
+    },
+    {
+      "title": "Save as part",
+      "figure": "mark.svg",
+      "rule": "Right-click a body or a solid, then Save as part. Edit, Save as part does the same for the selection. uCad opens a new part whose body is that piece. The part you started from stays as it was.",
       "steps": []
     },
     {

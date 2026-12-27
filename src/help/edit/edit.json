@@ -2,7 +2,7 @@
   "id": "edit",
   "title": "Edit",
   "group": "Edit",
-  "words": ["edit", "undo", "redo", "copy", "paste", "delete", "version", "versions"],
+  "words": ["edit", "undo", "redo", "copy", "paste", "delete", "version", "versions", "save", "body"],
   "refusals": ["Copy a part to paste another.", "Open a part to paste into."],
   "pages": [
     {
@@ -22,6 +22,14 @@
       "figure": "mark.svg",
       "rule": "Edit, Copy copies the selected part. The shortcut is Ctrl+C.",
       "steps": []
+    },
+    {
+      "title": "Save as part",
+      "figure": "mark.svg",
+      "rule": "Edit, Save as part opens the selection as a new part with its own body. Right-click a body or a solid for the same command.",
+      "steps": [
+        { "text": "The part you started from is left as it was." }
+      ]
     },
     {
       "title": "Paste",

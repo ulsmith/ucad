@@ -84,7 +84,7 @@ export class CadTreeMenu extends CustomHTMLElement {
 		if (menu.kind === 'feature') {
 			const feature = this.page.featureAt(menu.id);
 			const selects = this.page.selectItems(menu.id);
-			const items: ContextItem[] = [...selects, { id: 'rename', label: 'Rename' }, { id: 'copy', label: 'Copy', hint: 'Ctrl+C' }, { ...paste }, ...compound];
+			const items: ContextItem[] = [...selects, { id: 'rename', label: 'Rename' }, { id: 'copy', label: 'Copy', hint: 'Ctrl+C' }, { id: 'save-part', label: 'Save as part' }, { ...paste }, ...compound];
 		if (feature?.type === 'sketch') {
 			items.splice(selects.length, 0, { id: 'sketch-start', label: 'Sketch start' }, { id: 'drag', label: 'Move', disabled: this.page.rowHidden(feature.id) });
 			items.push(
@@ -111,7 +111,7 @@ export class CadTreeMenu extends CustomHTMLElement {
 		if (menu.kind === 'folder') return [{ id: 'rename', label: 'Rename' }, paste, hidden(menu.id), { id: 'delete', label: 'Delete', hint: 'Del' }, ...this.page.exportChoices()];
 		if (menu.kind === 'body') {
 			const shape = this.page.movableShape(menu.id);
-			const items: ContextItem[] = [...this.page.selectItems(menu.id), { id: 'rename', label: 'Rename' }, { id: 'copy', label: 'Copy', hint: 'Ctrl+C' }, { ...paste }, ...compound];
+			const items: ContextItem[] = [...this.page.selectItems(menu.id), { id: 'rename', label: 'Rename' }, { id: 'copy', label: 'Copy', hint: 'Ctrl+C' }, { id: 'save-part', label: 'Save as part' }, { ...paste }, ...compound];
 			if (shape) items.push({ id: 'drag', label: 'Move', disabled: this.page.rowHidden(shape) });
 			items.push(hidden(menu.id), { id: 'delete', label: 'Delete', hint: 'Del' }, ...this.page.exportChoices());
 			return items;
@@ -170,6 +170,7 @@ export class CadTreeMenu extends CustomHTMLElement {
 			return;
 		}
 		if (action === 'copy') this.page.dispatchEvent(new CustomEvent('copy', { detail: { id: menu.id }, bubbles: true }));
+		if (action === 'save-part') this.page.dispatchEvent(new CustomEvent('savepart', { detail: { id: menu.id }, bubbles: true }));
 		if (action === 'drag') {
 			const id = menu.kind === 'body' ? this.page.movableShape(menu.id) : menu.id;
 			if (id) this.page.dispatchEvent(new CustomEvent('drag', { detail: { id }, bubbles: true }));

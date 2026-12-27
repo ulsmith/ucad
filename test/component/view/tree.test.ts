@@ -508,6 +508,7 @@ test('the part tree selects, renames, and offers a menu for each row', async () 
 	tree.addEventListener('remove', () => events.push('remove'));
 	tree.addEventListener('fasten', () => events.push('fasten'));
 	tree.addEventListener('compound', () => events.push('compound'));
+	tree.addEventListener('savepart', () => events.push('savepart'));
 	const cube = document.features.find((feature) => feature.type === 'cube');
 	const body = document.bodies?.[0];
 	tree.features = document.features;
@@ -526,13 +527,18 @@ test('the part tree selects, renames, and offers a menu for each row', async () 
 	expect(events).toContain('select');
 	tree.openMenu(new MouseEvent('contextmenu', { clientX: 8, clientY: 8, bubbles: true }), 'feature', cube?.id || '');
 	expect(tree.menuItems().some((item: { id: string }) => item.id === 'copy')).toBe(true);
+	expect(tree.menuItems().some((item: { id: string }) => item.id === 'save-part')).toBe(true);
 	tree.act('copy');
 	expect(events).toContain('copy');
+	tree.openMenu(new MouseEvent('contextmenu', { bubbles: true }), 'feature', cube?.id || '');
+	tree.act('save-part');
+	expect(events).toContain('savepart');
 	tree.openMenu(new MouseEvent('contextmenu', { bubbles: true }), 'feature', cube?.id || '');
 	tree.act('rename');
 	await paint();
 	expect(tree.shadowRoot?.querySelector('input.name')).toBeTruthy();
 	tree.openMenu(new MouseEvent('contextmenu', { bubbles: true }), 'body', body?.id || '');
+	expect(tree.menuItems().some((item: { id: string }) => item.id === 'save-part')).toBe(true);
 	tree.act('drag');
 	tree.openMenu(new MouseEvent('contextmenu', { bubbles: true }), 'folder', 'folder-1');
 	tree.act('delete');
