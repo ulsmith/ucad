@@ -50,3 +50,21 @@ test('the context menu picks an item, opens a branch, and closes from the backdr
 	menu.remove();
 });
 
+test('an open context menu is lifted out of a clipping panel', async () => {
+	const clip = document.createElement('div');
+	clip.style.cssText = 'width: 80px; height: 80px; overflow: hidden; backdrop-filter: blur(8px);';
+	document.body.appendChild(clip);
+	const menu = document.createElement('cad-context-menu');
+	clip.appendChild(menu);
+	await new Promise((resolve) => setTimeout(resolve, 40));
+	menu.open = true;
+	menu.x = 40;
+	menu.y = 40;
+	menu.items = [{ id: 'rename', label: 'Rename' }];
+	await new Promise((resolve) => setTimeout(resolve, 20));
+	const panel = menu.shadowRoot?.querySelector('.panel') as HTMLElement;
+	expect(panel.getAttribute('popover')).toBe('manual');
+	expect(menu.shadowRoot?.querySelector('button.backdrop')?.getAttribute('popover')).toBe('manual');
+	clip.remove();
+});
+

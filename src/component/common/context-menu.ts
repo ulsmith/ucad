@@ -48,6 +48,8 @@ class CadContextMenu extends CustomHTMLElement {
 					position: fixed;
 					inset: 0;
 					z-index: 20;
+					width: 100%;
+					height: 100%;
 					margin: 0;
 					padding: 0;
 					border: 0;
@@ -56,12 +58,20 @@ class CadContextMenu extends CustomHTMLElement {
 				}
 				.panel {
 					position: fixed;
+					inset: auto;
 					z-index: 21;
 					left: ${Number(this.x) || 0}px;
 					top: ${Number(this.y) || 0}px;
+					right: auto;
+					bottom: auto;
+					width: max-content;
+					height: max-content;
 					min-width: 220px;
+					margin: 0;
 					padding: 4px;
+					overflow: visible;
 					background: var(--cad-panel);
+					color: var(--cad-text);
 					border: 1px solid var(--cad-border);
 					border-radius: 6px;
 				}
@@ -97,8 +107,8 @@ class CadContextMenu extends CustomHTMLElement {
 					border-radius: 6px;
 				}
 			</style>
-			<button class="backdrop" type="button" aria-label="Close menu" @click=${() => this.close()} @contextmenu=${(event: Event) => this.block(event)}></button>
-			<div class="panel">
+			<button class="backdrop" type="button" popover="manual" aria-label="Close menu" @click=${() => this.close()} @contextmenu=${(event: Event) => this.block(event)}></button>
+			<div class="panel" popover="manual">
 				${items.map((item) => item.children?.length ? html`
 					<div class=${this.sub === item.id ? 'branch open' : 'branch'} @mouseenter=${() => this.hover(item)} @mouseleave=${() => this.leave(item)}>
 						<button class="item" type="button" @click=${() => this.hover(item)}>${item.label}<span class="arrow">▸</span></button>
@@ -136,6 +146,7 @@ class CadContextMenu extends CustomHTMLElement {
 	}
 
 	templateUpdated() {
+		this.lift();
 		const panel = this.shadowRoot?.querySelector('.panel') as HTMLElement | null;
 		if (!panel) return;
 		const rect = panel.getBoundingClientRect();
@@ -149,6 +160,18 @@ class CadContextMenu extends CustomHTMLElement {
 			flyout.style.right = 'calc(100% - 4px)';
 		}
 		if (box.bottom > window.innerHeight - 8) flyout.style.top = `${Math.max(-4, window.innerHeight - 8 - box.height - rect.top)}px`;
+	}
+
+	/** Puts the open menu in the top layer so a dock cannot clip it. */
+	lift() {
+		const root = this.shadowRoot;
+
+		if (!root) return;
+		for (const node of [root.querySelector('button.backdrop'), root.querySelector('.panel')]) {
+			const item = node as (HTMLElement & { showPopover?: () => void }) | null;
+			if (!item?.showPopover || item.matches(':popover-open')) continue;
+			item.showPopover();
+		}
 	}
 
 	close() {
