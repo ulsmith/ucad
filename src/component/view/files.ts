@@ -252,11 +252,12 @@ export class CadFiles extends CustomHTMLElement {
 	async refreshDocuments() {
 		if (this.page.user?.guest) {
 			this.page.documents = summaries(await listParts('guest'));
-			return;
+		} else {
+			const listed = await api('/documents');
+			this.page.documents = listed.documents || [];
+			this.page.library = listed.folders || [];
 		}
-		const listed = await api('/documents');
-		this.page.documents = listed.documents || [];
-		this.page.library = listed.folders || [];
+		await this.page.resolveSources();
 	}
 
 	async refreshComputer() {
@@ -812,7 +813,7 @@ export class CadFiles extends CustomHTMLElement {
 				if (access === 'cancel') return;
 				await this.page.keepDrive(this.page.document.name, driveFolderFor(id));
 				if (this.page.isAssembly() && this.page.document?.id === id) {
-					for (const instance of this.page.document.instances || []) await this.page.persistPartDisk(instance.source);
+					for (const instance of this.page.document.instances || []) await this.page.persistPartDisk(await this.page.liveSourceId(instance.source, instance.name));
 				}
 				this.page.noteSaved(id);
 				return;
@@ -830,7 +831,7 @@ export class CadFiles extends CustomHTMLElement {
 				await this.page.persistDiskName(id, this.page.document?.name || name);
 			}
 			if (this.page.isAssembly() && this.page.document?.id === id) {
-				for (const instance of this.page.document.instances || []) await this.page.persistPartDisk(instance.source);
+				for (const instance of this.page.document.instances || []) await this.page.persistPartDisk(await this.page.liveSourceId(instance.source, instance.name));
 			}
 			rememberHome(id, 'computer');
 			this.page.noteSaved(id);
@@ -1273,12 +1274,9 @@ export class CadFiles extends CustomHTMLElement {
 
 			const parsed = cadFileJson(text);
 			const name = typeof parsed?.name === 'string' ? parsed.name : parsed?.document?.name;
-			const created = await localCall('/documents', { method: 'POST', body: { name, file: parsed } }, 'guest');
+			const created = await loadDiskPart(parsed, typeof name === 'string' ? name : undefined);
 			rememberHome(created.id, 'computer');
-			if (handle) {
-				const { rememberHandle } = await import('@/service/desk');
-				await rememberHandle(created.id, handle);
-			}
+			if (handle) await rememberHandle(created.id, handle);
 			await this.page.openedLocal(created, insert);
 		} catch (error) {
 			this.page.error = (error as Error).message;

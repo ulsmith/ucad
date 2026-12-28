@@ -138,12 +138,12 @@ export function orderInstances(document: CadDocument, id: string, before: string
 }
 
 export function refreshInstance(instance: Instance, source: CadDocument): Instance {
-	if (source.id !== instance.source) throw new RebuildError('That part does not match this insert');
 	if (isAssembly(source)) throw new RebuildError('An assembly cannot insert another assembly');
 	const tree = copyInstanceTree(source);
 	const next: Instance = {
 		...instance,
 		name: instance.name || source.name,
+		source: source.id,
 		version: source.version,
 		bodies: copyInstanceBodies(source),
 		features: tree.features,

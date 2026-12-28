@@ -257,7 +257,7 @@ async function instance(id: string, body: Record<string, any>, desk: DeskName) {
 	const part = await requirePart(id, desk);
 	const current = part.document.instances?.find((item: { id: string; source: string }) => item.id === body.instance);
 	if (!current) throw new CommitError('Inserted part not found', 404);
-	const source = await requirePart(current.source, desk);
+	const source = await requirePart(String(body.source || current.source), desk);
 	const made = updateInstance(part.document as any, body.instance, source.document as any, body.version);
 	return edit(id, [made.op], true, undefined, desk);
 }

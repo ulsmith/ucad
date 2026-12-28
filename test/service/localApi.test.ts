@@ -36,6 +36,9 @@ test('guest documents can be created, renamed, copied, and removed', async () =>
 	expect(inserted.instances).toHaveLength(1);
 	const refreshed = await localCall(`/document/${assembly.id}/instance`, { method: 'POST', body: { instance: inserted.instances[0].id } }, 'guest');
 	expect(refreshed.instances[0].source).toBe(created.id);
+	const moved = await localCall(`/document/${created.id}/copy`, { method: 'POST', body: { name: 'Moved' } }, 'guest');
+	const relinked = await localCall(`/document/${assembly.id}/instance`, { method: 'POST', body: { instance: inserted.instances[0].id, source: moved.id } }, 'guest');
+	expect(relinked.instances[0].source).toBe(moved.id);
 	const copy = await localCall(`/document/${created.id}/copy`, { method: 'POST', body: { name: 'Copy' } }, 'guest');
 	expect(copy.name).toBe('Copy');
 	const folder = await localCall('/library', { method: 'POST', body: { name: 'Jobs' } }, 'guest');

@@ -55,6 +55,7 @@ function applyStored(document: CadDocument, op: Op): CadDocument {
 		const instance = document.instances?.find((item) => item.id === op.instance);
 		if (!instance) throw new RebuildError('Inserted part not found');
 		instance.version = op.version;
+		if (op.source) instance.source = op.source;
 		if (op.name) instance.name = op.name;
 		instance.bodies = structuredClone(op.bodies);
 		if (op.features) instance.features = structuredClone(op.features);

@@ -93,7 +93,7 @@ test('refreshing an insert takes the new mesh and drops a rollback that is gone'
 	expect(next.version).toBe(9);
 	expect(next.muted).toBeUndefined();
 	expect(next.rollback).toBeUndefined();
-	expect(() => refreshInstance(inserted, { ...fresh, id: 'other' } as never)).toThrow(/does not match/);
+	expect(refreshInstance(inserted, { ...fresh, id: 'other' } as never).source).toBe('other');
 	expect(() => refreshInstance(inserted, assembly as never)).toThrow(RebuildError);
 });
 

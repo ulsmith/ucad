@@ -284,6 +284,7 @@ export function updateInstance(document: CadDocument, instanceId: string, source
 		op: {
 			type: 'update',
 			instance: instanceId,
+			source: next.source,
 			version: next.version,
 			name: next.name,
 			bodies: next.bodies,

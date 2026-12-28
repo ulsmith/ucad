@@ -318,7 +318,7 @@ export type Pull = { face: string; distance: number };
 export type Op =
 	| { type: 'place'; body?: string; instance?: string; placement: Placement }
 	| { type: 'insert'; instance: Instance }
-	| { type: 'update'; instance: string; version: number; name?: string; bodies: Body[]; features?: Feature[]; folders?: { id: string; name: string }[]; parameters?: Parameters; muted?: string[]; rollback?: string }
+	| { type: 'update'; instance: string; source?: string; version: number; name?: string; bodies: Body[]; features?: Feature[]; folders?: { id: string; name: string }[]; parameters?: Parameters; muted?: string[]; rollback?: string }
 	| { type: 'set'; name: string; value: number }
 	| { type: 'feature'; command: { command: string; plane?: 'xy' | 'xz' | 'yz' | 'face'; frame?: SketchFrame; distance?: number; radius?: number; target?: string; mode?: 'new' | 'fuse' | 'tool'; count?: number; spacing?: number; direction?: 'x' | 'y' | 'z'; mirror?: 'yz' | 'xz'; into?: string; extent?: 'one' | 'both' | 'face'; until?: string; toward?: [number, number, number] } }
 	| { type: 'sketch'; edit: SketchEdit }

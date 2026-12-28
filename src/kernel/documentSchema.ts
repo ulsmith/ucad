@@ -160,6 +160,7 @@ export const OpSchema = z.discriminatedUnion('type', [
 	z.object({
 		type: z.literal('update'),
 		instance: z.string(),
+		source: z.string().optional(),
 		version: z.number(),
 		name: z.string().max(120).optional(),
 		bodies: z.array(InstanceBodySchema),

@@ -1,7 +1,9 @@
 /** @jest-environment jsdom */
 import { expect, test } from '@jest/globals';
-import { readPart, savePart } from '@/service/desk';
+import { readPart, rememberHandle, savePart } from '@/service/desk';
 import { loadDiskPart } from '@/service/localApi';
+import { writeOpenTabs } from '@/component/view/workspace-lib';
+import { file } from '../../fixtures/directoryHandle.ts';
 import { guestPage, mesh, seedCube, settled } from '../../fixtures/page.ts';
 
 test('assembly helpers insert, fasten, hinge, and refuse edits on a part', async () => {
@@ -147,6 +149,39 @@ test('an assembly can update a part after that part is opened from its file', as
 		expect(placed && page.partStale(placed)).toBe(true);
 		page.documents = [{ id: part.id, version: 2 }];
 		expect(placed && page.partStale(placed)).toBe(true);
+	} finally {
+		await settled(page);
+		page.remove();
+	}
+});
+
+test('an assembly can update a part after a later file open saved it under a new id', async () => {
+	writeOpenTabs('guest', [], '');
+	const page = await guestPage();
+	try {
+		const part = await seedCube(page);
+		page.onAction({ detail: { action: 'new-assembly' } });
+		await settled(page);
+		await page.insertPart(part.id);
+		await settled(page);
+		expect(page.document?.instances?.[0]?.source).toBe(part.id);
+		const stored = await readPart('guest', part.id);
+		if (!stored?.document) throw new Error('The part was not stored.');
+		const nextId = 'saved-shin';
+		const saved = { ...stored.document, id: nextId, version: 5 };
+		await savePart({ ...stored, id: nextId, key: '', version: 5, document: saved });
+		const handleNode = { kind: 'file' as const, name: `${part.name}.cad.json`, text: JSON.stringify({ cad: 1, name: part.name, document: saved }), lastModified: Date.now() };
+		const handle = file(handleNode, new Map([[handleNode.name, handleNode]]));
+		await rememberHandle(part.id, handle);
+		await rememberHandle(nextId, handle);
+		await page.refreshDocuments();
+		const placed = page.document?.instances?.[0];
+		expect(placed?.source).toBe(part.id);
+		expect(placed && page.partStale(placed)).toBe(true);
+		await page.updateInstance(placed?.id || '');
+		await settled(page);
+		expect(page.document?.instances?.[0]?.version).toBe(5);
+		expect(page.document?.instances?.[0]?.source).toBe(nextId);
 	} finally {
 		await settled(page);
 		page.remove();

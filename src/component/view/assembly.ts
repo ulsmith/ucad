@@ -1,12 +1,13 @@
 import CustomHTMLElement from 'custom-web-component';
 import { html } from 'lit-html';
 import { api } from '@/service/Api';
-import { readPart, savePart } from '@/service/desk';
-import { driveConfigured, driveFolderFor, rememberDriveFile, writeDriveText } from '@/service/drive';
+import { handleFor, readPart, savePart } from '@/service/desk';
+import { diskPathFor, readDiskText } from '@/service/disk';
+import { driveConfigured, driveFileFor, driveFolderFor, readDriveText, rememberDriveFile, writeDriveText } from '@/service/drive';
 import { knownHome, rememberHome } from '@/service/mode';
 import { fastenedIds, hingePlacement } from '@/kernel/placementMath';
 import { CadDocument, Feature, Instance } from '@/types/document';
-import { instanceGhost, nextJointId, prefixFeature, nextPartLabel } from './workspace-lib';
+import { cadFileJson, instanceGhost, nextJointId, prefixFeature, nextPartLabel } from './workspace-lib';
 
 /**
  * @view @component CadViewAssembly
@@ -68,7 +69,100 @@ export class CadAssembly extends CustomHTMLElement {
 			if (item.kind === 'assembly') continue;
 			versions[item.id] = Number(item.version) || 1;
 		}
+		const live = this.page.sourceLive as Record<string, number> | undefined;
+		if (live) {
+			for (const [id, version] of Object.entries(live)) versions[id] = version;
+		}
 		return versions;
+	}
+
+	/** The saved part id for an insert, following the file when a later open wrote a new id. */
+	liveSourceKey(sourceId: string): string {
+		const live = this.page.sourceLiveIds as Record<string, string> | undefined;
+
+		return (sourceId && live?.[sourceId]) || sourceId;
+	}
+
+	/** Read the id currently stored in the part file linked to this insert. */
+	async fileSourceId(sourceId: string, name = ''): Promise<string> {
+		const fromText = (text: string) => {
+			try {
+				const parsed = cadFileJson(text) as { id?: string; document?: { id?: string } };
+				return String(parsed.document?.id || parsed.id || '');
+			} catch {
+				return '';
+			}
+		};
+		try {
+			const handle = await handleFor(sourceId);
+			if (handle?.kind === 'file') {
+				const id = fromText(await (await handle.getFile()).text());
+				if (id) return id;
+			}
+		} catch {
+			/* The copy stored here can still name the part. */
+		}
+		try {
+			const path = diskPathFor(sourceId);
+			if (path) {
+				const id = fromText(await readDiskText(path));
+				if (id) return id;
+			}
+		} catch {
+			/* The computer folder may not be open. */
+		}
+		try {
+			const drive = driveFileFor(sourceId);
+			if (drive) {
+				const id = fromText(await readDriveText(drive));
+				if (id) return id;
+			}
+		} catch {
+			/* Drive may be signed out. */
+		}
+		if (name && this.page.computerAccess === 'ready') {
+			const files = ((this.page.computerFiles || []) as { id: string; name: string }[]).filter((item) => item.name === name);
+			if (files.length === 1) {
+				try {
+					const id = fromText(await readDiskText(files[0].id));
+					if (id) return id;
+				} catch {
+					/* The listed file may have moved. */
+				}
+			}
+		}
+		return '';
+	}
+
+	/** The desk part this insert should follow. */
+	async liveSourceId(sourceId: string, name = ''): Promise<string> {
+		const fileId = await this.fileSourceId(sourceId, name);
+		const listed = (this.page.documents || []) as { id: string; name: string; kind?: string }[];
+		if (fileId && listed.some((item) => item.id === fileId && item.kind !== 'assembly')) return fileId;
+		if (listed.some((item) => item.id === sourceId)) return sourceId;
+		const named = listed.filter((item) => item.kind !== 'assembly' && item.name === name);
+		if (name && named.length === 1) return named[0].id;
+		if (fileId) return fileId;
+
+		return sourceId;
+	}
+
+	/** Refresh the versions used to decide whether an insert can be updated. */
+	async resolveSources() {
+		const versions: Record<string, number> = {};
+		const ids: Record<string, string> = {};
+		const listed = (this.page.documents || []) as { id: string; version?: number }[];
+		if (this.page.isAssembly()) {
+			for (const instance of (this.page.document?.instances || []) as Instance[]) {
+				const live = await this.liveSourceId(instance.source, instance.name);
+				ids[instance.source] = live;
+				const version = Number(listed.find((item) => item.id === live)?.version) || 0;
+				if (version) versions[instance.source] = version;
+			}
+		}
+		this.page.sourceLive = versions;
+		this.page.sourceLiveIds = ids;
+		this.page.updateTemplate();
 	}
 
 	beginInsert() {
@@ -115,7 +209,9 @@ export class CadAssembly extends CustomHTMLElement {
 		const document = this.page.document as CadDocument | null;
 		if (!document || !this.page.isAssembly(document)) return;
 		try {
-			const next = await api('/document/' + document.id + '/instance', { method: 'POST', body: { instance: instanceId, version: document.version } });
+			const instance = (document.instances || []).find((item) => item.id === instanceId);
+			const source = instance ? await this.liveSourceId(instance.source, instance.name) : '';
+			const next = await api('/document/' + document.id + '/instance', { method: 'POST', body: { instance: instanceId, source, version: document.version } });
 			this.page.takeServer(document.id, next);
 			if (!quiet) this.page.status = 'Updated from the saved part.';
 			await this.page.refreshDocuments();
@@ -134,7 +230,7 @@ export class CadAssembly extends CustomHTMLElement {
 				|| (!(instance.bodies || []).length && !!(instance.features || []).length);
 			if (!missingTree && !missingMesh) continue;
 			try {
-				const source = await api('/document/' + instance.source) as CadDocument;
+				const source = await api('/document/' + await this.liveSourceId(instance.source, instance.name)) as CadDocument;
 				if (this.page.document?.id !== assembly.id) return;
 				// Empty meshes need a refill even when the part file was reopened at a new version.
 				if (!missingMesh && Number(source.version) !== instance.version) continue;
