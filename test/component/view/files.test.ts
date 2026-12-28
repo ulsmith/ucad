@@ -176,17 +176,41 @@ test('switching tabs marks the tab being opened as loading', async () => {
 		await settled(page);
 		const second = page.document?.id || '';
 		expect(second).not.toBe(first.id);
-		const held = page.loadComputerPart.bind(page);
-		let release: ((value: typeof first | null) => void) | null = null;
-		page.loadComputerPart = () => new Promise((resolve) => { release = resolve; });
+		const held = page.flushWork.bind(page);
+		let release: (() => void) | null = null;
+		page.flushWork = () => new Promise<void>((resolve) => { release = resolve; });
 		const pending = page.openTab(first.id);
 		await settled(page);
 		expect(page.loadingTabs).toContain(first.id);
 		expect(page.documentTabs().find((tab: { id: string; loading?: boolean }) => tab.id === first.id)?.loading).toBe(true);
-		release?.(first);
+		release?.();
 		await pending;
 		expect(page.loadingTabs).toEqual([]);
-		page.loadComputerPart = held;
+		page.flushWork = held;
+		for (const tab of [...(page.tabs as { id: string }[])]) await page.closeTab(tab.id, true);
+	} finally {
+		await settled(page);
+		page.remove();
+	}
+});
+
+test('switching tabs keeps unsaved work on a part opened from a file', async () => {
+	const page = await guestPage();
+	try {
+		const document = await seedCube(page);
+		await writeDiskText('', document.name, JSON.stringify({ cad: 1, name: document.name, document }));
+		rememberDiskPath(document.id, `${document.name}.cad.json`);
+		rememberHome(document.id, 'computer');
+		page.renameFile('Edited block');
+		await settled(page);
+		expect(page.document?.name).toBe('Edited block');
+		page.onAction({ detail: { action: 'new' } });
+		await settled(page);
+		expect(page.document?.id).not.toBe(document.id);
+		await page.openTab(document.id);
+		await settled(page);
+		expect(page.document?.id).toBe(document.id);
+		expect(page.document?.name).toBe('Edited block');
 		for (const tab of [...(page.tabs as { id: string }[])]) await page.closeTab(tab.id, true);
 	} finally {
 		await settled(page);

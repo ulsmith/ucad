@@ -1,3 +1,9 @@
+# 0.1.7
+
+- fix for switching tabs reloading a part and losing unsaved work
+- Assemblies can turn workspace grids on or off
+- fix for Update staying greyed out after a saved part used in an assembly is opened again
+
 # 0.1.6
 
 - Save as part from Edit, or from a right-click on a body or a solid

@@ -220,7 +220,8 @@ export class CadAssembly extends CustomHTMLElement {
 
 	partStale(instance: Instance): boolean {
 		const known = Number(this.page.sourceVersions()[instance.source] || 0);
-		return known > instance.version;
+
+		return known > 0 && known !== instance.version;
 	}
 
 	partView(instance: Instance): CadDocument {

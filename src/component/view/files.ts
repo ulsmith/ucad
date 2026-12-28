@@ -298,8 +298,11 @@ export class CadFiles extends CustomHTMLElement {
 		this.page.computerFolders = listed.access === 'ready' ? listed.folders : [];
 	}
 
+	/** Show a tab. An already open part comes from the copy on this computer, so unsaved work stays. */
 	async openTab(id: string, keep: boolean = false) {
+
 		if (!id) return;
+
 		if (!keep && id === this.page.document?.id) return;
 		this.markTabLoading(id);
 		return this.page.trackFile('Opening…', async () => {
@@ -312,6 +315,16 @@ export class CadFiles extends CustomHTMLElement {
 					return;
 				}
 				try {
+					const held = (this.page.tabs || []).some((tab: { id: string }) => tab.id === id);
+					if (held) {
+						const stored = await readPart(home === 'account' ? 'account' : 'guest', id);
+						if (stored?.document?.id === id) {
+							this.page.adopt(stored.document as CadDocument);
+							this.clearTabFailed(id);
+
+							return;
+						}
+					}
 					if (home === 'computer') {
 						const opened = await this.page.loadComputerPart(id);
 						if (!opened) throw new Error('That part could not be opened.');

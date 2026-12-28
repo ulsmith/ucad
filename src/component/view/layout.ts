@@ -568,8 +568,16 @@ export class CadLayout extends CustomHTMLElement {
 		if (Number.isFinite(detail.at)) this.page.sectionAt = detail.at as number;
 	}
 
+	/** Planes shown in the view. An assembly keeps one set for the workspace. */
 	workspaceGrids() {
-		const bodies = (this.page.document as CadDocument | null)?.bodies || [];
+		const document = this.page.document as CadDocument | null;
+		if (document?.kind === 'assembly') {
+			const grids = document.grids;
+
+			if (!grids) return { xy: true, xz: false, yz: false };
+			return { xy: grids.xy !== false, xz: !!grids.xz, yz: !!grids.yz };
+		}
+		const bodies = document?.bodies || [];
 		if (!bodies.some((body) => body.grids)) return { xy: true, xz: false, yz: false };
 		return {
 			xy: bodies.some((body) => !body.grids || body.grids.xy !== false),
@@ -578,21 +586,38 @@ export class CadLayout extends CustomHTMLElement {
 		};
 	}
 
+	/** Turn one workspace plane on or off for the selected body, or for the open assembly. */
 	setBodyGrids(id: string, plane: string, on: boolean) {
-		if (this.page.isAssembly() || this.page.insidePart(id)) {
+		if (this.page.insidePart(id)) {
 			this.page.status = this.page.partTabNote();
+
 			return;
 		}
 		const document = this.page.document as CadDocument | null;
-		const body = document?.bodies?.find((item) => item.id === id);
-		if (!document || !body || (plane !== 'xy' && plane !== 'xz' && plane !== 'yz')) return;
+		if (!document || (plane !== 'xy' && plane !== 'xz' && plane !== 'yz')) return;
+		if (this.page.isAssembly()) {
+			const grids = {
+				xy: document.grids?.xy !== false,
+				xz: !!document.grids?.xz,
+				yz: !!document.grids?.yz,
+				[plane]: on,
+			};
+			this.page.document = { ...document, grids };
+			void this.page.sendArrange({ type: 'grids', body: id || document.id, ...grids });
+
+			return;
+		}
+		const body = document.bodies?.find((item) => item.id === id);
+
+		if (!body) return;
+
 		const grids = {
 			xy: body.grids?.xy !== false,
 			xz: !!body.grids?.xz,
 			yz: !!body.grids?.yz,
 			[plane]: on,
 		};
-		this.page.document = { ...document, bodies: document.bodies.map((item) => item.id === id ? { ...item, grids } : item) };
+		this.page.document = { ...document, bodies: (document.bodies || []).map((item) => item.id === id ? { ...item, grids } : item) };
 		void this.page.sendArrange({ type: 'grids', body: id, ...grids });
 	}
 

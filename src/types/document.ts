@@ -148,6 +148,7 @@ export type CadDocument = {
 	configurations?: Configurations;
 	features: Feature[];
 	bodies?: Body[];
+	grids?: { xy?: boolean; xz?: boolean; yz?: boolean };
 	instances?: Instance[];
 	joints?: Joint[];
 	constraints?: SolidConstraint[];

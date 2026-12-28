@@ -71,6 +71,10 @@ function applyStored(document: CadDocument, op: Op): CadDocument {
 		return document;
 	}
 	if (op.type === 'grids') {
+		if (document.kind === 'assembly') {
+			document.grids = { xy: op.xy, xz: op.xz, yz: op.yz };
+			return document;
+		}
 		const body = document.bodies.find((item) => item.id === op.body);
 		if (!body) throw new RebuildError('Body not found');
 		body.grids = { xy: op.xy, xz: op.xz, yz: op.yz };
@@ -261,6 +265,10 @@ export function inverse(op: Op, before: CadDocument): Op {
 		return { type: 'order', feature: op.feature, before: instances[index + 1]?.id || '', part: true };
 	}
 	if (op.type === 'grids') {
+		if (before.kind === 'assembly') {
+			const grids = before.grids;
+			return { type: 'grids', body: op.body, xy: grids ? grids.xy !== false : true, xz: !!grids?.xz, yz: !!grids?.yz };
+		}
 		const body = before.bodies.find((item) => item.id === op.body);
 		const grids = body?.grids;
 		return { type: 'grids', body: op.body, xy: grids ? grids.xy !== false : true, xz: !!grids?.xz, yz: !!grids?.yz };

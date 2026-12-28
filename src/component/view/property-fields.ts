@@ -36,7 +36,7 @@ export class CadPropertyFields extends CustomHTMLElement {
 		const bodies = bodiesOf(document, ids);
 		const names = ids.map((id) => selectionLabel(document, id));
 		const list = names.length <= 4 ? names.join(', ') : `${names.slice(0, 3).join(', ')} and ${names.length - 3} more`;
-		const shown = shared.length > 0 || !!threads || !!bodies;
+		const shown = shared.length > 0 || !!threads || !!bodies || document.kind === 'assembly';
 		return html`
 			<h2>Selection<cad-help .subject=${'Selection'} .text=${'Only a value that every selected part has is shown. A blank box means those parts differ. The value you type is set on each of them.'}></cad-help></h2>
 			<p class="note">${ids.length} selected: ${list}</p>
@@ -45,7 +45,7 @@ export class CadPropertyFields extends CustomHTMLElement {
 			${sizes.map((field) => this.page.sharedInput(field, ids.length))}
 			${this.page.sharedPose(places, ids.length)}
 			${bodies ? this.page.colourMany(bodies) : ''}
-			${bodies ? this.page.gridMany(bodies) : ''}
+			${bodies ? this.page.gridMany(bodies) : document?.kind === 'assembly' ? this.page.gridMany([{ id: document.id, grids: document.grids }]) : ''}
 			${shown ? '' : html`<p class="note">These parts share nothing you can edit.</p>`}
 		`;
 	}

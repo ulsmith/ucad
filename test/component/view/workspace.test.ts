@@ -1620,9 +1620,10 @@ test('a workspace can keep a live copy, paste from another part, and open a pack
 			const shown = host.features.filter((id) => id.startsWith('cube')).slice(1);
 			await page.buildPartial(page.document?.id || '', { key: 'partial-1', bodyId: host.id, hidden: [host.features[0]], recipe: page.localRecipe(shown) });
 		}
-		expect(page.partStale({ id: 'inst-1', source: page.document?.id || '', version: 999 })).toBe(false);
+		expect(page.partStale({ id: 'inst-1', source: page.document?.id || '', version: 999 })).toBe(true);
 		page.documents = [{ id: page.document?.id || '', version: 9 }];
 		expect(page.partStale({ id: 'inst-1', source: page.document?.id || '', version: 1 })).toBe(true);
+		expect(page.partStale({ id: 'inst-1', source: page.document?.id || '', version: 9 })).toBe(false);
 		expect(page.gatheredCenter({ features: (page.document?.features || []).map((feature) => feature.id) })).toBeTruthy();
 		await rememberComputerDirectory(root);
 		await page.refreshComputer();

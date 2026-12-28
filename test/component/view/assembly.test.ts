@@ -1,5 +1,7 @@
 /** @jest-environment jsdom */
 import { expect, test } from '@jest/globals';
+import { readPart, savePart } from '@/service/desk';
+import { loadDiskPart } from '@/service/localApi';
 import { guestPage, mesh, seedCube, settled } from '../../fixtures/page.ts';
 
 test('assembly helpers insert, fasten, hinge, and refuse edits on a part', async () => {
@@ -111,6 +113,61 @@ test('placed parts resolve picks, stale versions, and a missing mesh', async () 
 			page.linkedOp({ type: 'rename', id: 'inst-1:cube-1' });
 		}
 		expect(page.document?.kind).toBe('assembly');
+	} finally {
+		await settled(page);
+		page.remove();
+	}
+});
+
+test('an assembly can update a part after that part is opened from its file', async () => {
+	const page = await guestPage();
+	try {
+		const part = await seedCube(page);
+		const stored = await readPart('guest', part.id);
+		if (!stored?.document) throw new Error('The part was not stored.');
+		stored.document = { ...stored.document, version: 4 };
+		stored.version = 4;
+		await savePart(stored);
+		page.adopt(stored.document as never);
+		page.onAction({ detail: { action: 'new-assembly' } });
+		await settled(page);
+		await page.insertPart(part.id);
+		await settled(page);
+		const instance = page.document?.instances?.[0];
+		expect(instance?.version).toBe(4);
+		const reopened = await loadDiskPart({ cad: 1, name: stored.name, document: stored.document });
+		expect(reopened.version).toBe(4);
+		const again = await readPart('guest', part.id);
+		if (!again?.document) throw new Error('The reopened part was not stored.');
+		again.document = { ...again.document, version: 5 };
+		again.version = 5;
+		await savePart(again);
+		await page.refreshDocuments();
+		const placed = page.document?.instances?.[0];
+		expect(placed && page.partStale(placed)).toBe(true);
+		page.documents = [{ id: part.id, version: 2 }];
+		expect(placed && page.partStale(placed)).toBe(true);
+	} finally {
+		await settled(page);
+		page.remove();
+	}
+});
+
+test('an assembly can turn workspace grids off and add another plane', async () => {
+	const page = await guestPage();
+	try {
+		page.onAction({ detail: { action: 'new-assembly' } });
+		await settled(page);
+		expect(page.document?.kind).toBe('assembly');
+		expect(page.workspaceGrids()).toEqual({ xy: true, xz: false, yz: false });
+		page.setBodyGrids(page.document?.id || '', 'xy', false);
+		await settled(page);
+		expect(page.error || '').toBe('');
+		expect(page.document?.grids).toMatchObject({ xy: false });
+		expect(page.workspaceGrids()).toEqual({ xy: false, xz: false, yz: false });
+		page.setBodyGrids(page.document?.id || '', 'xz', true);
+		await settled(page);
+		expect(page.workspaceGrids()).toMatchObject({ xy: false, xz: true });
 	} finally {
 		await settled(page);
 		page.remove();

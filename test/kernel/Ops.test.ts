@@ -218,6 +218,9 @@ test('colour, grids, rename, edge, and versions cover the remaining arrange ops'
 	expect(built.instances?.[0].colour).toBe('#112233');
 	applyOp(built, { type: 'colour', body: 'a', colour: '' });
 	expect(built.instances?.[0].colour).toBeUndefined();
+	expect(inverse({ type: 'grids', body: built.id, xy: false, xz: true, yz: false }, built)).toMatchObject({ type: 'grids', xy: true, xz: false, yz: false });
+	applyOp(built, { type: 'grids', body: built.id, xy: false, xz: true, yz: false });
+	expect(built.grids).toMatchObject({ xy: false, xz: true });
 	applyOp(built, { type: 'joint', id: 'joint-1', a: 'a', b: 'b' });
 	applyOp(built, { type: 'place', instance: 'a', placement: { ...identityPlacement(), x: 4 } });
 	expect(built.instances?.[1].placement.x).toBe(4);

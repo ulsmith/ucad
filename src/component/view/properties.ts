@@ -233,7 +233,7 @@ class CadProperties extends CustomHTMLElement {
 			${this.poseSection(document, places)}
 			${instance ? this.colourChoices(instance, 'Colour is for this part in the assembly. The part file stays as it is. Grey uses the colours saved on the part. Custom is any other colour.') : ''}
 			${body ? this.colourChoices(body) : ''}
-			${body ? this.gridChoices(body) : ''}
+			${document?.kind === 'assembly' ? this.gridChoices({ id: document.id, grids: document.grids }) : body ? this.gridChoices(body) : ''}
 			`}
 		`;
 	}

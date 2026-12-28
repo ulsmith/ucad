@@ -122,7 +122,8 @@ export class CadTreeMenu extends CustomHTMLElement {
 			const instances = (this.page.instances || []) as Instance[];
 			const joints = (this.page.joints || []) as Joint[];
 			const instance = instances.find((item) => item.id === menu.id);
-			const stale = !!instance && Number((this.page.sources || {})[instance.source] || 0) > instance.version;
+			const known = Number((this.page.sources || {})[instance?.source || ''] || 0);
+			const stale = !!instance && known > 0 && known !== instance.version;
 			const picked = ((this.page.picked || []) as string[]).filter((id) => instances.some((item) => item.id === id));
 			const other = picked.find((id) => id !== menu.id);
 			const held = (id: string) => fastenedAlready(joints, menu.id, id);

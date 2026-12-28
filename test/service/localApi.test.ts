@@ -1,6 +1,6 @@
 import { expect, test } from '@jest/globals';
 import { setGeometryTransport } from '@/kernel/Geometry';
-import { guestDocuments, localCall, uploadBornParts } from '@/service/localApi';
+import { guestDocuments, loadDiskPart, localCall, uploadBornParts } from '@/service/localApi';
 import { savePart } from '@/service/desk';
 import { createBlank } from '@/kernel/Part';
 import { CommitError } from '@/kernel/LocalCommit';
@@ -72,4 +72,16 @@ test('a part born on this computer can be uploaded', async () => {
 	});
 	const moved = await uploadBornParts(async () => ({ id: 'cloud-born', name: 'Born', features: [], version: 1 }));
 	expect(moved).toEqual([{ from: 'born-1', to: 'cloud-born', document: { id: 'cloud-born', name: 'Born', features: [], version: 1 } }]);
+});
+
+test('opening a saved part keeps the version stored in the file', async () => {
+	setGeometryTransport({
+		connected: () => true,
+		close: async () => undefined,
+		post: async () => ({ bodies: [mesh], step: 'STEP', timings: { totalMs: 1 } }),
+	});
+	const document = createBlank('file-1', 'Bracket');
+	document.version = 7;
+	const opened = await loadDiskPart({ cad: 1, name: 'Bracket', document });
+	expect(opened.version).toBe(7);
 });

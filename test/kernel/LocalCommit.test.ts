@@ -91,6 +91,9 @@ test('blank, plate, and rejected files go through the local rebuild', async () =
 	expect(() => updateInstance(blank, 'missing', blank)).toThrow(/assembly/);
 	const file = await importPart('part-3', { ...blank, name: 'Saved' }, 'Imported');
 	expect(file.name).toBe('Imported');
+	expect(file.version).toBe(blank.version);
+	const kept = await importPart('part-3b', { ...blank, name: 'Saved', version: 6 }, 'Kept');
+	expect(kept.version).toBe(6);
 	setGeometryTransport(transport(true));
 	await expect(importSolid('part-4', { format: 'stl', data: 'solid' }, 'Mesh')).rejects.toThrow(/bad solid/);
 	await expect(importPart('part-5', { name: 'nope' })).rejects.toThrow(/not a Cad part/);

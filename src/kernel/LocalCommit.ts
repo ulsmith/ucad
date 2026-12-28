@@ -59,13 +59,15 @@ export async function importPart(id: string, raw: unknown, name?: string): Promi
 	if (!source) throw new CommitError('That file is not a Cad part', 400);
 	const label = partName(name || String(source.name || ''), 'Part');
 	const blank = createBlank(id, label);
+	const kept = Number(source.version);
+	const version = Number.isFinite(kept) && kept >= 1 ? kept : 1;
 	const document = ensureBodies({
 		...blank,
 		...source,
 		id,
 		name: label,
 		kernel: 'opencascade',
-		version: 1,
+		version,
 		updated: new Date().toISOString(),
 	} as CadDocument).document;
 	// An assembly shows copied part meshes. There is no feature tree to rebuild here.
@@ -73,12 +75,13 @@ export async function importPart(id: string, raw: unknown, name?: string): Promi
 	if (isAssembly(document)) {
 		document.kind = 'assembly';
 		document.instances = document.instances || [];
+		document.version = version;
 		clearSlice(document);
 		await refillAssemblyMeshes(document);
 		return document;
 	}
 	try {
-		const built = await rebuilt(document, 1);
+		const built = await rebuilt(document, version);
 		built.id = id;
 		built.name = label;
 		return built;

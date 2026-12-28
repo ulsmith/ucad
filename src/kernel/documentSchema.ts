@@ -540,6 +540,11 @@ export const DocumentSchema = z.object({
 			parts: z.array(z.object({ id: z.string(), start: z.number(), count: z.number() })).optional(),
 		}).optional(),
 	}).strict()),
+	grids: z.object({
+		xy: z.boolean().optional(),
+		xz: z.boolean().optional(),
+		yz: z.boolean().optional(),
+	}).optional(),
 	instances: z.array(InstanceSchema).optional(),
 	joints: z.array(z.object({
 		id: z.string().regex(/^joint-\d+$/),
