@@ -222,7 +222,7 @@ class CadMenuBar extends CustomHTMLElement {
 				</cad-submenu>
 				<cad-submenu .label=${'Insert'}>
 					<span class="hold" @pointerenter=${(event: PointerEvent) => { if (!this.assembly) showTip(event.currentTarget as HTMLElement, 'Open an assembly first'); }} @pointerleave=${() => hideTip()}>
-						<button type="button" ?disabled=${!this.assembly} @click=${() => this.act({ action: 'insert' })}>Part into assembly</button>
+						<button type="button" ?disabled=${!this.assembly} @click=${() => this.act({ action: 'insert' })}>Insert into assembly</button>
 						<button type="button" ?disabled=${!this.assembly} @click=${() => this.act({ action: 'new-part' })}>New part in assembly</button>
 					</span>
 				</cad-submenu>

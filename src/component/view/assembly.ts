@@ -66,7 +66,6 @@ export class CadAssembly extends CustomHTMLElement {
 	sourceVersions(): Record<string, number> {
 		const versions: Record<string, number> = {};
 		for (const item of this.page.documents || []) {
-			if (item.kind === 'assembly') continue;
 			versions[item.id] = Number(item.version) || 1;
 		}
 		const live = this.page.sourceLive as Record<string, number> | undefined;
@@ -138,9 +137,9 @@ export class CadAssembly extends CustomHTMLElement {
 	async liveSourceId(sourceId: string, name = ''): Promise<string> {
 		const fileId = await this.fileSourceId(sourceId, name);
 		const listed = (this.page.documents || []) as { id: string; name: string; kind?: string }[];
-		if (fileId && listed.some((item) => item.id === fileId && item.kind !== 'assembly')) return fileId;
+		if (fileId && listed.some((item) => item.id === fileId)) return fileId;
 		if (listed.some((item) => item.id === sourceId)) return sourceId;
-		const named = listed.filter((item) => item.kind !== 'assembly' && item.name === name);
+		const named = listed.filter((item) => item.name === name);
 		if (name && named.length === 1) return named[0].id;
 		if (fileId) return fileId;
 

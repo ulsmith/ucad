@@ -249,7 +249,7 @@ async function filePart(id: string, body: Record<string, any>, desk: DeskName) {
 async function insert(id: string, body: Record<string, any>, desk: DeskName) {
 	const part = await requirePart(id, desk);
 	const source = await requirePart(String(body.source || ''), desk);
-	const made = insertPart(part.document as any, source.document as any, body.version);
+	const made = await insertPart(part.document as any, source.document as any, body.version, (sourceId) => deskDocument(sourceId, desk));
 	return edit(id, [made.op], true, undefined, desk);
 }
 
@@ -258,7 +258,7 @@ async function instance(id: string, body: Record<string, any>, desk: DeskName) {
 	const current = part.document.instances?.find((item: { id: string; source: string }) => item.id === body.instance);
 	if (!current) throw new CommitError('Inserted part not found', 404);
 	const source = await requirePart(String(body.source || current.source), desk);
-	const made = updateInstance(part.document as any, body.instance, source.document as any, body.version);
+	const made = await updateInstance(part.document as any, body.instance, source.document as any, body.version, (sourceId) => deskDocument(sourceId, desk));
 	return edit(id, [made.op], true, undefined, desk);
 }
 
@@ -295,6 +295,12 @@ async function requirePart(id: string, desk: DeskName): Promise<StoredPart & { d
 	const part = await readPart(desk, id);
 	if (!part?.document) throw new CommitError(part ? 'Open this part once while you are online, and it stays on this computer.' : 'Document not found', part ? 400 : 404);
 	return part as StoredPart & { document: Record<string, any> };
+}
+
+/** A nested insert may need another assembly file to check for a cycle. A missing file is skipped. */
+async function deskDocument(id: string, desk: DeskName) {
+	const part = await readPart(desk, id);
+	return (part?.document as any) || null;
 }
 
 /** Load a working file into the computer desk, keeping the id stored in the file. */

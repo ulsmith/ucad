@@ -21,7 +21,7 @@
     {
       "title": "New assembly",
       "figure": "mark.svg",
-      "rule": "File, New, Assembly starts an assembly. An assembly holds parts. It is not where you sketch.",
+      "rule": "File, New, Assembly starts an assembly. An assembly holds parts and other assemblies. It is not where you sketch.",
       "steps": []
     },
     {
@@ -33,9 +33,9 @@
     {
       "title": "Insert",
       "figure": "mark.svg",
-      "rule": "Insert puts a part into the open assembly. Open an assembly first.",
+      "rule": "Insert puts a saved part or assembly into the open assembly. Open an assembly first.",
       "steps": [
-        { "text": "Part into assembly picks a saved part." },
+        { "text": "Insert into assembly picks a saved part or assembly." },
         { "text": "New part in assembly makes a blank part inside it." }
       ]
     },

@@ -155,6 +155,29 @@ test('an assembly can update a part after that part is opened from its file', as
 	}
 });
 
+test('an assembly marks an inserted assembly stale when that assembly is newer', async () => {
+	const page = await guestPage();
+	try {
+		page.onAction({ detail: { action: 'new-assembly' } });
+		await settled(page);
+		const legId = page.document?.id || '';
+		page.onAction({ detail: { action: 'new-assembly' } });
+		await settled(page);
+		await page.insertPart(legId);
+		await settled(page);
+		const placed = page.document?.instances?.[0];
+		expect(placed?.source).toBe(legId);
+		const newer = (placed?.version || 1) + 1;
+		page.documents = [{ id: legId, kind: 'assembly', version: newer }];
+		page.sourceLive = { [legId]: newer };
+		expect(page.sourceVersions()[legId]).toBe(newer);
+		expect(placed && page.partStale(placed)).toBe(true);
+	} finally {
+		await settled(page);
+		page.remove();
+	}
+});
+
 test('an assembly can update a part after a later file open saved it under a new id', async () => {
 	writeOpenTabs('guest', [], '');
 	const page = await guestPage();

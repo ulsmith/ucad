@@ -23,7 +23,7 @@ class CadFileAsk extends CustomHTMLElement {
 
 	static template(this: CadFileAsk) {
 		const ask = String(this.ask || 'open');
-		const title = ask === 'save-as' ? 'Save as' : ask === 'insert' ? 'Insert part' : 'Open';
+		const title = ask === 'save-as' ? 'Save as' : ask === 'insert' ? 'Insert' : 'Open';
 		const local = ask === 'save-as' ? 'Save on this computer' : 'Local file';
 		const cloud = ask === 'save-as' ? 'Save to cloud account' : 'Cloud file';
 		const drive = ask === 'save-as' ? 'Save to Google Drive' : 'Google Drive';

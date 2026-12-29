@@ -26,9 +26,9 @@ export function createAssembly(id: string, name = 'Assembly'): CadDocument {
 	};
 }
 
-/** Copy the solid meshes from a part for an assembly instance. An empty part is allowed, so it can be inserted before it has a shape. */
+/** Copy the solid meshes from a part or a nested assembly. An empty source is allowed, so it can be inserted before it has a shape. */
 export function copyInstanceBodies(source: CadDocument): Body[] {
-	if (isAssembly(source)) throw new RebuildError('An assembly cannot insert another assembly');
+	if (isAssembly(source)) return flattenAssembly(source);
 	const bodies = (source.bodies || []).filter((body) => body.mesh?.indices?.length);
 	return bodies.map((body) => ({
 		id: body.id,
@@ -38,6 +38,46 @@ export function copyInstanceBodies(source: CadDocument): Body[] {
 		mesh: cloneMesh(body.mesh as Mesh),
 		...(body.colour ? { colour: body.colour } : {}),
 	}));
+}
+
+/** Solids from an assembly, with each nested pose already applied. */
+function flattenAssembly(source: CadDocument): Body[] {
+	const rows: Body[] = [];
+	for (const instance of source.instances || []) {
+		for (const body of instance.bodies || []) {
+			if (!body.mesh?.indices?.length) continue;
+			const colour = instance.colour || body.colour;
+			rows.push({
+				id: `${instance.id}:${body.id}`,
+				name: body.name || instance.name,
+				features: [],
+				placement: composePlacements(instance.placement, body.placement),
+				mesh: cloneMesh(body.mesh as Mesh),
+				...(colour ? { colour } : {}),
+			});
+		}
+	}
+	return rows;
+}
+
+/** True when `source` is `targetId`, or an assembly that holds that assembly at any depth. */
+export async function holdsAssembly(
+	source: CadDocument,
+	targetId: string,
+	read: (id: string) => Promise<CadDocument | null> = async () => null,
+	seen?: Set<string>,
+): Promise<boolean> {
+	if (source.id === targetId) return true;
+	if (!isAssembly(source)) return false;
+	const walked = seen || new Set<string>();
+	if (walked.has(source.id)) return false;
+	walked.add(source.id);
+	for (const instance of source.instances || []) {
+		if (instance.source === targetId) return true;
+		const nested = await read(instance.source);
+		if (nested && await holdsAssembly(nested, targetId, read, walked)) return true;
+	}
+	return false;
 }
 
 /** The part tree at the version copied into the assembly. The part file stays the source. */
@@ -108,7 +148,6 @@ export function instancePlacementOf(document: CadDocument, instanceId: string, p
 
 export function buildInstance(document: CadDocument, source: CadDocument, id?: string, name?: string): Instance {
 	if (source.id === document.id) throw new RebuildError('An assembly cannot insert itself');
-	if (isAssembly(source)) throw new RebuildError('An assembly cannot insert another assembly');
 	const instanceId = id || nextInstanceId(document);
 	if ((document.instances || []).some((item) => item.id === instanceId)) throw new RebuildError('That part is already listed');
 	return {
@@ -138,7 +177,6 @@ export function orderInstances(document: CadDocument, id: string, before: string
 }
 
 export function refreshInstance(instance: Instance, source: CadDocument): Instance {
-	if (isAssembly(source)) throw new RebuildError('An assembly cannot insert another assembly');
 	const tree = copyInstanceTree(source);
 	const next: Instance = {
 		...instance,

@@ -75,7 +75,7 @@ export class CadTreeMenu extends CustomHTMLElement {
 		const paste = { id: 'paste', label: 'Paste', hint: 'Ctrl+V', disabled: !this.page.clip };
 		const hidden = (id: string): ContextItem => ({ id: 'hide', label: this.page.rowEyeHidden(id) ? 'Show' : 'Hide', hint: 'Ctrl+H', disabled: this.page.rowLocked(id) });
 		const nested = ((this.page.instances || []) as Instance[]).find((item) => menu.id.startsWith(`${item.id}:`));
-		if (nested) return [hidden(menu.id), { id: 'open-source', label: 'Open part' }];
+		if (nested) return [hidden(menu.id), { id: 'open-source', label: 'Open' }];
 		const compound: ContextItem[] = [
 			{ id: 'merge', label: 'Merge', disabled: this.page.combineIds().length < 1 },
 			{ id: 'diff', label: 'Diff', disabled: this.page.combineIds().length < 1 },
@@ -131,7 +131,7 @@ export class CadTreeMenu extends CustomHTMLElement {
 				? [{ id: 'fasten', label: `Fasten to ${instances.find((item) => item.id === other)?.name || other}` }]
 				: instances.filter((item) => item.id !== menu.id && !held(item.id)).map((item) => ({ id: `fasten:${item.id}`, label: `Fasten to ${item.name || item.id}` }));
 			return [
-				{ id: 'open-source', label: 'Open part' },
+				{ id: 'open-source', label: 'Open' },
 				{ id: 'update', label: 'Update', disabled: !stale },
 				{ id: 'drag', label: 'Move' },
 				...fasten,
@@ -141,7 +141,7 @@ export class CadTreeMenu extends CustomHTMLElement {
 				...this.page.exportChoices(),
 			];
 		}
-		if (this.page.assembly) return [{ id: 'new-part', label: 'New part' }, { id: 'insert', label: 'Insert part' }];
+		if (this.page.assembly) return [{ id: 'new-part', label: 'New part' }, { id: 'insert', label: 'Insert' }];
 		const end = this.page.rollback ? [{ id: 'rollend', label: 'Roll to the end' }] : [];
 		return [{ id: 'body', label: 'New body' }, ...end, paste];
 	}

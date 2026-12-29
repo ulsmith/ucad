@@ -127,7 +127,7 @@ class CadFileBrowser extends CustomHTMLElement {
 	static template(this: CadFileBrowser) {
 		const shelf = String(this.shelf || '');
 		const directories = this.browserFolders();
-		const shown = this.browserFiles().filter((item) => !(this.inserting && (item.kind === 'assembly' || item.id === this.assemblyId)));
+		const shown = this.browserFiles().filter((item) => !(this.inserting && item.id === this.assemblyId));
 		const picked = shown.find((item) => item.id === this.libraryPick);
 		const folderTarget = directories.find((folder) => folder.id === this.libraryFolder) || directories.find((folder) => folder.id === this.libraryPick);
 		const mode = String(this.libraryMode || '');
@@ -136,7 +136,7 @@ class CadFileBrowser extends CustomHTMLElement {
 		const pendingParent = mode === 'folder' ? String(this.libraryParent || '') : '';
 		const nested = folderTarget ? (this.library || []).some((folder: Folder) => folder.parent === folderTarget.id) : false;
 		const saving = this.fileIntent === 'save' || this.fileIntent === 'save-as';
-		const title = this.inserting ? 'Insert part' : saving ? 'Save as' : 'Open';
+		const title = this.inserting ? 'Insert' : saving ? 'Save as' : 'Open';
 		const folderSelected = directories.some((folder) => folder.id === this.libraryPick);
 		const crumbs = this.browserCrumbs();
 		const canMakeFolder = this.filePlace === 'drive' || (!this.guest && this.cloud);

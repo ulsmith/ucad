@@ -1,7 +1,7 @@
 import { Body, CadDocument, Mesh, Op, PlacementInput, PrintSettings, Pull, SketchEdit, SketchFeature } from '@/types/model';
 import { applyOp, arranges, changesGeometry, inverse, placementOf } from '@/kernel/Ops';
 import { createBlank, PartCommand } from '@/kernel/Part';
-import { assemblyBodies, buildInstance, createAssembly, isAssembly, refreshInstance } from '@/kernel/Assembly';
+import { assemblyBodies, buildInstance, createAssembly, holdsAssembly, isAssembly, refreshInstance } from '@/kernel/Assembly';
 import { crossBodyDiff, ensureBodies } from '@/kernel/Migrate';
 import { applyPoint, composePlacements, identityPlacement, isIdentityPlacement } from '@/kernel/placementMath';
 import { compoundBodies } from '@/kernel/Geometry';
@@ -267,19 +267,37 @@ export function updateOps(document: CadDocument, parameters: Record<string, numb
 	return ops;
 }
 
-export function insertPart(document: CadDocument, source: CadDocument, version?: number): { op: Op } {
+export async function insertPart(
+	document: CadDocument,
+	source: CadDocument,
+	version?: number,
+	read: (id: string) => Promise<CadDocument | null> = async () => null,
+): Promise<{ op: Op }> {
 	if (!isAssembly(document)) throw new CommitError('Only an assembly can insert a part', 400);
 	if ((version ?? document.version) !== document.version) throw new CommitError('The part changed in another tab', 409);
-	if (isAssembly(source)) throw new CommitError('An assembly cannot insert another assembly', 400);
-	return { op: { type: 'insert', instance: buildInstance(document, source) } };
+	const ready = await readySource(source);
+	if (await holdsAssembly(ready, document.id, read)) throw new CommitError(ready.id === document.id ? 'An assembly cannot insert itself' : 'An assembly cannot contain itself', 400);
+	try {
+		return { op: { type: 'insert', instance: buildInstance(document, ready) } };
+	} catch (error) {
+		throw asCommit(error);
+	}
 }
 
-export function updateInstance(document: CadDocument, instanceId: string, source: CadDocument, version?: number): { op: Op } {
+export async function updateInstance(
+	document: CadDocument,
+	instanceId: string,
+	source: CadDocument,
+	version?: number,
+	read: (id: string) => Promise<CadDocument | null> = async () => null,
+): Promise<{ op: Op }> {
 	if (!isAssembly(document)) throw new CommitError('Only an assembly can update an inserted part', 400);
 	if ((version ?? document.version) !== document.version) throw new CommitError('The part changed in another tab', 409);
 	const instance = document.instances?.find((item) => item.id === instanceId);
 	if (!instance) throw new CommitError('Inserted part not found', 404);
-	const next = refreshInstance(instance, source);
+	const ready = await readySource(source);
+	if (await holdsAssembly(ready, document.id, read)) throw new CommitError(ready.id === document.id ? 'An assembly cannot insert itself' : 'An assembly cannot contain itself', 400);
+	const next = refreshInstance(instance, ready);
 	return {
 		op: {
 			type: 'update',
@@ -295,6 +313,14 @@ export function updateInstance(document: CadDocument, instanceId: string, source
 			rollback: next.rollback || '',
 		},
 	};
+}
+
+/** A nested assembly is copied after its missing meshes are rebuilt. The stored source file is left alone. */
+async function readySource(source: CadDocument): Promise<CadDocument> {
+	if (!isAssembly(source)) return source;
+	const copy = structuredClone(source);
+	await refillAssemblyMeshes(copy);
+	return copy;
 }
 
 export async function hiddenMesh(document: CadDocument, bodyId: string, hidden: string[]): Promise<Mesh> {
@@ -326,22 +352,43 @@ export async function exportStep(document: CadDocument, read: (id: string) => Pr
 async function assemblyStep(document: CadDocument, read: (id: string) => Promise<CadDocument | null>): Promise<string> {
 	const bodies: { id: string; recipe: import('@/kernel/Geometry').SolidRecipe }[] = [];
 	const placements: CadDocument['bodies'][number]['placement'][] = [];
-	for (const instance of document.instances || []) {
-		const found = await read(instance.source);
-		const source = found ? structuredClone(found) : null;
-		if (!source) throw new CommitError(`Inserted part ${instance.name} is not on this computer`, 400);
-		if (isAssembly(source)) throw new CommitError('An assembly cannot contain another assembly', 400);
-		if (Number(source.version) !== instance.version) throw new CommitError(`${instance.name || instance.id} is newer than the copy in this assembly. Update it before exporting STEP.`, 400);
-		const plan = solidPlan(source);
-		for (let index = 0; index < plan.bodies.length; index += 1) {
-			bodies.push({ id: `${instance.id}:${plan.bodies[index].id}`, recipe: plan.bodies[index].recipe });
-			placements.push(composePlacements(instance.placement, plan.placements[index]));
-		}
-	}
+	await gatherAssemblyStep(document, identityPlacement(), '', bodies, placements, read, new Set([document.id]));
 	if (!bodies.length) throw new CommitError('The assembly has no solid', 400);
 	const built = await compoundBodies(document.id, bodies, placements);
 	if (!built.step) throw new CommitError('The assembly has no solid', 400);
 	return built.step;
+}
+
+/** Collect STEP solids from parts, walking a nested assembly when an insert is itself an assembly. */
+async function gatherAssemblyStep(
+	document: CadDocument,
+	outer: CadDocument['bodies'][number]['placement'],
+	prefix: string,
+	bodies: { id: string; recipe: import('@/kernel/Geometry').SolidRecipe }[],
+	placements: CadDocument['bodies'][number]['placement'][],
+	read: (id: string) => Promise<CadDocument | null>,
+	seen: Set<string>,
+): Promise<void> {
+	for (const instance of document.instances || []) {
+		const found = await read(instance.source);
+		const source = found ? structuredClone(found) : null;
+		if (!source) throw new CommitError(`Inserted part ${instance.name} is not on this computer`, 400);
+		if (Number(source.version) !== instance.version) throw new CommitError(`${instance.name || instance.id} is newer than the copy in this assembly. Update it before exporting STEP.`, 400);
+		const placed = composePlacements(outer, instance.placement);
+		const path = prefix ? `${prefix}:${instance.id}` : instance.id;
+		if (isAssembly(source)) {
+			if (seen.has(source.id) || source.id === document.id) throw new CommitError('An assembly cannot contain itself', 400);
+			seen.add(source.id);
+			await gatherAssemblyStep(source, placed, path, bodies, placements, read, seen);
+			seen.delete(source.id);
+			continue;
+		}
+		const plan = solidPlan(source);
+		for (let index = 0; index < plan.bodies.length; index += 1) {
+			bodies.push({ id: `${path}:${plan.bodies[index].id}`, recipe: plan.bodies[index].recipe });
+			placements.push(composePlacements(placed, plan.placements[index]));
+		}
+	}
 }
 
 async function rebuilt(document: CadDocument, version: number, drive: string[] = [], settle = false): Promise<CadDocument> {

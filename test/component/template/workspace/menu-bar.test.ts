@@ -52,14 +52,14 @@ test('the menu bar sends file, sketch, and view actions', async () => {
 	(view.querySelector('button.toggle') as HTMLButtonElement).click();
 	bar.menu = 'file';
 	await paint();
-	for (const label of ['Part', 'Assembly', 'Open', 'Save', 'Save As', 'STL', 'STEP', 'Part into assembly', 'New part in assembly']) {
+	for (const label of ['Part', 'Assembly', 'Open', 'Save', 'Save As', 'STL', 'STEP', 'Insert into assembly', 'New part in assembly']) {
 		[...(file.querySelectorAll('button') as NodeListOf<HTMLButtonElement>)].find((button) => button.textContent?.startsWith(label))?.click();
 	}
 	bar.assembly = true;
 	bar.openPart = true;
 	bar.menu = 'file';
 	await paint();
-	[...(file.querySelectorAll('button') as NodeListOf<HTMLButtonElement>)].find((button) => button.textContent === 'Part into assembly')?.click();
+	[...(file.querySelectorAll('button') as NodeListOf<HTMLButtonElement>)].find((button) => button.textContent === 'Insert into assembly')?.click();
 	[...(file.querySelectorAll('button') as NodeListOf<HTMLButtonElement>)].find((button) => button.textContent === 'New part in assembly')?.click();
 	bar.menu = 'edit';
 	await paint();

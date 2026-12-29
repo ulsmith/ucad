@@ -86,9 +86,9 @@ test('blank, plate, and rejected files go through the local rebuild', async () =
 	expect(plate.features.some((feature) => feature.type === 'extrude')).toBe(true);
 	expect(plate.mesh.indices.length).toBeGreaterThan(0);
 	const assembly = createAssembly('asm-1', 'Asm');
-	expect(() => insertPart(blank, blank)).toThrow(/assembly/);
-	expect(() => insertPart(assembly, assembly)).toThrow(/another assembly/);
-	expect(() => updateInstance(blank, 'missing', blank)).toThrow(/assembly/);
+	await expect(insertPart(blank, blank)).rejects.toThrow(/assembly/);
+	await expect(insertPart(assembly, assembly)).rejects.toThrow(/itself/);
+	await expect(updateInstance(blank, 'missing', blank)).rejects.toThrow(/assembly/);
 	const file = await importPart('part-3', { ...blank, name: 'Saved' }, 'Imported');
 	expect(file.name).toBe('Imported');
 	expect(file.version).toBe(blank.version);
@@ -109,8 +109,17 @@ test('a cube exports as STL and STEP, and an assembly needs its inserted parts',
 	assembly.instances = [{ id: 'inst-1', name: 'Src', source: cube.id, version: cube.version, placement: { x: 0, y: 0, z: 0, rx: 0, ry: 0, rz: 0 }, bodies: [] }];
 	await expect(exportStep(assembly)).rejects.toThrow(/not on this computer/);
 	await expect(exportStep(assembly, async () => null)).rejects.toThrow(/not on this computer/);
-	await expect(exportStep(assembly, async () => assembly)).rejects.toThrow(/another assembly/);
+	await expect(exportStep(assembly, async () => assembly)).rejects.toThrow(/itself/);
 	expect(await exportStep(assembly, async () => cube)).toBe('STEP');
+	const leg = createAssembly('leg-1', 'Leg');
+	const placedLeg = await insertPart(leg, cube);
+	if (placedLeg.op.type !== 'insert') throw new Error('insert');
+	leg.instances = [placedLeg.op.instance];
+	const body = createAssembly('body-1', 'Body');
+	const placedBody = await insertPart(body, leg);
+	if (placedBody.op.type !== 'insert') throw new Error('insert');
+	body.instances = [placedBody.op.instance];
+	expect(await exportStep(body, async (id) => (id === leg.id ? leg : id === cube.id ? cube : null))).toBe('STEP');
 	const imported = await importPart('asm-2', assembly, 'Copied');
 	expect(imported.kind).toBe('assembly');
 	await expect(replayDocument(assembly, { type: 'feature', command: { command: 'cube' } }, 2)).rejects.toThrow(/no features/);
@@ -129,9 +138,9 @@ test('a cube exports as STL and STEP, and an assembly needs its inserted parts',
 		{ type: 'place', instance: 'inst-1', placement: expect.objectContaining({ x: 6 }) },
 	]);
 	await expect(hiddenMesh(cube, 'missing', [])).rejects.toThrow(/Body not found/);
-	const placed = insertPart(assembly, cube);
+	const placed = await insertPart(assembly, cube);
 	expect(placed.op.type).toBe('insert');
-	const next = updateInstance(assembly, 'inst-1', cube);
+	const next = await updateInstance(assembly, 'inst-1', cube);
 	expect(next.op.type).toBe('update');
 });
 

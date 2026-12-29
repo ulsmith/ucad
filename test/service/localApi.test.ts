@@ -34,6 +34,12 @@ test('guest documents can be created, renamed, copied, and removed', async () =>
 	const assembly = await localCall('/documents', { method: 'POST', body: { name: 'Asm', kind: 'assembly' } }, 'guest');
 	const inserted = await localCall(`/document/${assembly.id}/insert`, { method: 'POST', body: { source: created.id } }, 'guest');
 	expect(inserted.instances).toHaveLength(1);
+	const body = await localCall('/documents', { method: 'POST', body: { name: 'Body', kind: 'assembly' } }, 'guest');
+	const nested = await localCall(`/document/${body.id}/insert`, { method: 'POST', body: { source: assembly.id } }, 'guest');
+	expect(nested.instances).toHaveLength(1);
+	expect(nested.instances[0].source).toBe(assembly.id);
+	expect(nested.instances[0].bodies.length).toBeGreaterThan(0);
+	await expect(localCall(`/document/${assembly.id}/insert`, { method: 'POST', body: { source: body.id } }, 'guest')).rejects.toThrow(/itself/);
 	const refreshed = await localCall(`/document/${assembly.id}/instance`, { method: 'POST', body: { instance: inserted.instances[0].id } }, 'guest');
 	expect(refreshed.instances[0].source).toBe(created.id);
 	const moved = await localCall(`/document/${created.id}/copy`, { method: 'POST', body: { name: 'Moved' } }, 'guest');

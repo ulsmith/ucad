@@ -1,6 +1,5 @@
 import { expect, test } from '@jest/globals';
-import { assemblyBodies, buildInstance, copyInstanceBodies, copyInstanceTree, createAssembly, instancePlacementOf, isAssembly, nextInstanceId, orderInstances, refreshInstance, seatInstance } from '@/kernel/Assembly';
-import { RebuildError } from '@/kernel/RebuildError';
+import { assemblyBodies, buildInstance, copyInstanceBodies, copyInstanceTree, createAssembly, holdsAssembly, instancePlacementOf, isAssembly, nextInstanceId, orderInstances, refreshInstance, seatInstance } from '@/kernel/Assembly';
 
 const placement = { x: 2, y: 0, z: 0, rx: 0, ry: 0, rz: 0 };
 
@@ -30,7 +29,7 @@ function source() {
 	};
 }
 
-test('an assembly starts empty and refuses another assembly', () => {
+test('an assembly starts empty and can copy another assembly as flattened solids', () => {
 	const assembly = createAssembly('asm');
 	expect(isAssembly(assembly)).toBe(true);
 	expect(isAssembly(null)).toBe(false);
@@ -38,7 +37,7 @@ test('an assembly starts empty and refuses another assembly', () => {
 	expect(seatInstance(assembly)).toEqual({ x: 0, y: 0, z: 0, rx: 0, ry: 0, rz: 0 });
 	expect(nextInstanceId(assembly)).toBe('part-1');
 	expect(assemblyBodies(assembly)).toEqual([]);
-	expect(() => copyInstanceBodies(assembly as never)).toThrow(RebuildError);
+	expect(copyInstanceBodies(assembly as never)).toEqual([]);
 });
 
 test('an inserted part copies the mesh and the tree, and keeps its own name', () => {
@@ -57,7 +56,10 @@ test('an inserted part copies the mesh and the tree, and keeps its own name', ()
 	expect(named.name).toBe('Part');
 	expect(() => buildInstance(assembly as never, part as never, 'part-1')).toThrow(/already listed/);
 	expect(() => buildInstance(assembly as never, { ...part, id: 'asm' } as never)).toThrow(/itself/);
-	expect(() => buildInstance({ ...assembly, id: 'other' } as never, assembly as never)).toThrow(/another assembly/);
+	const nested = buildInstance({ ...assembly, id: 'other' } as never, assembly as never);
+	expect(nested.source).toBe('asm');
+	expect(nested.bodies).toHaveLength(1);
+	expect(nested.bodies[0].id).toBe('part-1:body-1');
 });
 
 test('display bodies use the world pose, and order remembers a drop', () => {
@@ -94,7 +96,7 @@ test('refreshing an insert takes the new mesh and drops a rollback that is gone'
 	expect(next.muted).toBeUndefined();
 	expect(next.rollback).toBeUndefined();
 	expect(refreshInstance(inserted, { ...fresh, id: 'other' } as never).source).toBe('other');
-	expect(() => refreshInstance(inserted, assembly as never)).toThrow(RebuildError);
+	expect(refreshInstance(inserted, assembly as never).bodies).toEqual([]);
 });
 
 test('copying a large insert mesh keeps every vertex', () => {
@@ -107,4 +109,42 @@ test('copying a large insert mesh keeps every vertex', () => {
 	expect(bodies[0].mesh.positions[179999]).toBe(179999);
 	expect(bodies[0].mesh.indices.length).toBe(180000);
 	expect(bodies[0].mesh.positions).not.toBe(positions);
+});
+
+test('an inserted assembly copies nested solids with the pose already applied', () => {
+	const leg = createAssembly('leg', 'Leg');
+	const part = source();
+	const shin = buildInstance(leg as never, part as never);
+	shin.placement = { x: 5, y: 0, z: 0, rx: 0, ry: 0, rz: 0 };
+	shin.colour = '#0a0';
+	leg.instances = [shin as never];
+	const bodies = copyInstanceBodies(leg as never);
+	expect(bodies).toHaveLength(1);
+	expect(bodies[0].id).toBe('part-1:body-1');
+	expect(bodies[0].placement.x).toBe(7);
+	expect(bodies[0].colour).toBe('#0a0');
+	expect(bodies[0].features).toEqual([]);
+	const body = createAssembly('body', 'Body');
+	const inserted = buildInstance(body as never, leg as never);
+	expect(inserted.name).toBe('Leg');
+	expect(inserted.bodies[0].id).toBe('part-1:body-1');
+	body.instances = [inserted as never];
+	expect(assemblyBodies(body as never)[0].id).toBe('part-1:part-1:body-1');
+	const fresh = createAssembly('leg', 'Leg');
+	fresh.version = 3;
+	fresh.instances = [{ ...shin, placement: { x: 8, y: 0, z: 0, rx: 0, ry: 0, rz: 0 } } as never];
+	expect(refreshInstance(inserted, fresh as never).bodies[0].placement.x).toBe(10);
+});
+
+test('an assembly cannot hold itself through a nested insert', async () => {
+	const body = createAssembly('body', 'Body');
+	const leg = createAssembly('leg', 'Leg');
+	const hip = createAssembly('hip', 'Hip');
+	leg.instances = [{ id: 'part-1', name: 'Body', source: 'body', version: 1, placement: seatInstance(leg), bodies: [] }];
+	hip.instances = [{ id: 'part-1', name: 'Leg', source: 'leg', version: 1, placement: seatInstance(hip), bodies: [] }];
+	expect(await holdsAssembly(leg as never, 'body')).toBe(true);
+	expect(await holdsAssembly(hip as never, 'body', async (id) => (id === 'leg' ? leg as never : null))).toBe(true);
+	expect(await holdsAssembly(hip as never, 'other', async (id) => (id === 'leg' ? leg as never : null))).toBe(false);
+	expect(await holdsAssembly(body as never, 'body')).toBe(true);
+	expect(() => buildInstance(body as never, body as never)).toThrow(/itself/);
 });
