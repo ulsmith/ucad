@@ -310,13 +310,34 @@ export class CadViewCamera extends CustomHTMLElement {
 	paintCompass(width, height) {
 		if (!this.page.compass || !this.page.compassCamera || !this.page.camera || !this.page.renderer) return;
 		const opacity = this.page.compassOpacity ?? 1;
+		const pixels = Math.max(1, Math.round(compassBox * (this.page.renderer.getPixelRatio() || 1)));
+		const camera = this.page.camera;
+		const target = this.page.controls?.target;
+		const key = [
+			themeName(),
+			pixels,
+			width,
+			height,
+			opacity,
+			camera.position.x,
+			camera.position.y,
+			camera.position.z,
+			camera.up.x,
+			camera.up.y,
+			camera.up.z,
+			target?.x,
+			target?.y,
+			target?.z,
+			camera.zoom,
+		].join(':');
 		if (opacity <= 0) {
 			const canvas = this.page.compassCanvas();
 			if (canvas) canvas.style.opacity = '0';
+			this.page.compassPaintKey = key;
 			return;
 		}
+		if (key === this.page.compassPaintKey && this.page.compassTarget) return;
 		this.page.aimCompass();
-		const pixels = Math.max(1, Math.round(compassBox * (this.page.renderer.getPixelRatio() || 1)));
 		if (!this.page.compassTarget) this.page.compassTarget = new THREE.WebGLRenderTarget(pixels, pixels);
 		else if (this.page.compassTarget.width !== pixels) this.page.compassTarget.setSize(pixels, pixels);
 		const clearAlpha = this.page.renderer.getClearAlpha();
@@ -331,6 +352,7 @@ export class CadViewCamera extends CustomHTMLElement {
 		this.page.renderer.setClearColor(compassClear, clearAlpha);
 		this.page.renderer.setViewport(0, 0, width, height);
 		this.page.blitCompass(opacity);
+		if (this.page.compassCanvas()) this.page.compassPaintKey = key;
 	}
 
 	/** The orientation canvas the compass is painted onto. */

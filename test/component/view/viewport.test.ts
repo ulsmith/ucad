@@ -1265,3 +1265,111 @@ test('a whole-body highlight and a move preview borrow the solid already on scre
 	expect(parts[1]?.matrix?.elements[12]).toBe(20);
 	view.disconnected();
 });
+
+test('the viewport draws once after a batch of property changes', async () => {
+	window.requestAnimationFrame = () => 1;
+	window.cancelAnimationFrame = () => undefined;
+	HTMLElement.prototype.setPointerCapture = () => undefined;
+	HTMLElement.prototype.releasePointerCapture = () => undefined;
+	HTMLElement.prototype.hasPointerCapture = () => false;
+	HTMLCanvasElement.prototype.getContext = (() => {
+		const context = new Proxy(
+			{},
+			{
+				get(_target, prop) {
+					if (prop === 'createImageData') return (width: number, height: number) => ({ width, height, data: new Uint8ClampedArray(width * height * 4) });
+					if (prop === 'measureText') return () => ({ width: 12 });
+					return () => undefined;
+				},
+				set() {
+					return true;
+				},
+			},
+		);
+		return context;
+	}) as unknown as typeof HTMLCanvasElement.prototype.getContext;
+
+	const view = await shown();
+	let draws = 0;
+	const draw = view.draw.bind(view);
+	view.draw = () => {
+		draws += 1;
+		draw();
+	};
+	view.mesh = quad('cube-1.end');
+	view.bodies = [{ id: 'body-1', features: ['cube-1'], mesh: quad('cube-1.end'), placement }];
+	view.picked = ['cube-1'];
+	expect(draws).toBe(0);
+	await Promise.resolve();
+	expect(draws).toBe(1);
+	view.draw();
+	expect(draws).toBe(2);
+	view.disconnected();
+});
+
+test('the compass is painted again only when the view, size, or theme changes', async () => {
+	window.requestAnimationFrame = () => 1;
+	window.cancelAnimationFrame = () => undefined;
+	HTMLElement.prototype.setPointerCapture = () => undefined;
+	HTMLElement.prototype.releasePointerCapture = () => undefined;
+	HTMLElement.prototype.hasPointerCapture = () => false;
+	HTMLCanvasElement.prototype.getContext = (() => {
+		const context = new Proxy(
+			{},
+			{
+				get(_target, prop) {
+					if (prop === 'createImageData') return (width: number, height: number) => ({ width, height, data: new Uint8ClampedArray(width * height * 4) });
+					if (prop === 'measureText') return () => ({ width: 12 });
+					return () => undefined;
+				},
+				set() {
+					return true;
+				},
+			},
+		);
+		return context;
+	}) as unknown as typeof HTMLCanvasElement.prototype.getContext;
+	await import('@/component/view/viewport');
+	const host = document.createElement('div');
+	const root = host.attachShadow({ mode: 'open' });
+	const orientation = document.createElement('cad-orientation');
+	const shadow = orientation.attachShadow({ mode: 'open' });
+	const compass = document.createElement('canvas');
+	compass.className = 'compass';
+	shadow.append(compass);
+	const view = document.createElement('cad-viewport') as View;
+	Object.defineProperty(view, 'clientWidth', { configurable: true, value: 800 });
+	Object.defineProperty(view, 'clientHeight', { configurable: true, value: 600 });
+	root.append(orientation, view);
+	document.body.append(host);
+	await new Promise((resolve) => setTimeout(resolve, 40));
+	const canvas = view.shadowRoot?.querySelector('canvas.gl') as HTMLCanvasElement;
+	canvas.getBoundingClientRect = () => ({ left: 0, top: 0, right: 800, bottom: 600, width: 800, height: 600, x: 0, y: 0, toJSON: () => ({}) });
+	Object.defineProperty(canvas, 'clientWidth', { value: 800 });
+	Object.defineProperty(canvas, 'clientHeight', { value: 600 });
+
+	const held = view as unknown as { renderer: { readRenderTargetPixels: (...args: unknown[]) => void } };
+	view.tick();
+	view.tick();
+	let reads = 0;
+	const read = held.renderer.readRenderTargetPixels.bind(held.renderer);
+	held.renderer.readRenderTargetPixels = (...args: unknown[]) => {
+		reads += 1;
+		read(...args);
+	};
+	view.tick();
+	expect(reads).toBe(0);
+	view.turnView('left');
+	view.tick();
+	expect(reads).toBe(1);
+	Object.defineProperty(view, 'clientWidth', { configurable: true, value: 640 });
+	view.tick();
+	expect(reads).toBe(2);
+	document.documentElement.dataset.theme = 'light';
+	window.dispatchEvent(new Event('cad-theme'));
+	view.tick();
+	expect(reads).toBe(3);
+	document.documentElement.dataset.theme = 'dark';
+	view.disconnected();
+	host.remove();
+});

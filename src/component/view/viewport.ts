@@ -49,6 +49,8 @@ class CadViewport extends CustomHTMLElement {
 		this.ends = [];
 		this.compassOpacity = 1;
 		this.compassFade = false;
+		this.compassPaintKey = '';
+		this.drawQueued = false;
 		this.revision = 0;
 		this.preview = null;
 		this.gesture = null;
@@ -134,7 +136,7 @@ class CadViewport extends CustomHTMLElement {
 				this.measureHover = null;
 				this.measureLive = '';
 			}
-			this.draw();
+			this.drawQueued = true;
 			return;
 		}
 		if (name === 'edgePick' && !this.edgePick) {
@@ -167,12 +169,22 @@ class CadViewport extends CustomHTMLElement {
 			this.syncCompany();
 			return;
 		}
+		this.drawQueued = true;
+	}
+
+	/** Draws once after a batch of viewport properties has changed. */
+	propertiesChanged() {
+
+		if (!this.drawQueued) return;
+
+		this.drawQueued = false;
 		this.draw();
 	}
 
 	templateUpdated() {
 		if (!this.renderer) this.mount();
 		this.sketchLock();
+		this.drawQueued = false;
 		this.draw();
 	}
 
@@ -196,6 +208,7 @@ class CadViewport extends CustomHTMLElement {
 		this.controls?.dispose();
 		this.compassTarget?.dispose();
 		this.compassTarget = null;
+		this.compassPaintKey = '';
 		this.compassQuad?.geometry?.dispose();
 		this.compassQuad?.material?.dispose();
 		this.renderer?.dispose();
