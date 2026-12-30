@@ -39,20 +39,24 @@ export function hideInstance(holder) {
 
 export const meshKeys = new WeakMap();
 
+/** A hash of the triangle lists. The same lists keep the same key even when the mesh object is new. */
 export function meshKey(mesh) {
-	const known = meshKeys.get(mesh);
-	if (known) return known;
+	const positions = mesh?.positions;
+	const indices = mesh?.indices;
+	const known = positions ? meshKeys.get(positions) : null;
+
+	if (known && known.indices === indices) return known.key;
 	let hash = 2166136261;
 	const mix = (value) => {
 		hash ^= value | 0;
 		hash = Math.imul(hash, 16777619);
 	};
-	mix(mesh.positions.length);
-	mix(mesh.indices.length);
-	for (let index = 0; index < mesh.indices.length; index++) mix(mesh.indices[index]);
-	for (let index = 0; index < mesh.positions.length; index++) mix(Math.round(mesh.positions[index] * 1000));
+	mix(positions?.length || 0);
+	mix(indices?.length || 0);
+	for (let index = 0; index < (indices?.length || 0); index++) mix(indices[index]);
+	for (let index = 0; index < (positions?.length || 0); index++) mix(Math.round(positions[index] * 1000));
 	const key = (hash >>> 0).toString(16);
-	meshKeys.set(mesh, key);
+	if (positions) meshKeys.set(positions, { indices, key });
 	return key;
 }
 

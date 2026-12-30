@@ -3,7 +3,7 @@ import { html } from 'lit-html';
 import * as THREE from 'three';
 import { applyPlacement } from '@/library/placement';
 import { sceneColors } from '@/library/theme';
-import { disposeObject, hiddenMatrix, lodGeometry, lodMaterial, meshGeometry, releaseGeometry, scratchMatrix, scratchPoint, scratchWorld } from './view-scene';
+import { disposeObject, hiddenMatrix, lodGeometry, lodMaterial, meshGeometry, outlineGeometry, releaseGeometry, scratchMatrix, scratchPoint, scratchWorld } from './view-scene';
 import { bodyPaint, companyMark, edgeTick, groupIndices, hideInstance, highlightGeometry, highlightMaterial, lodBox, markMesh, meshBounds, meshKey, namedOnMesh, paintKey, paintMesh, placeLodBox, primitiveBox, projectedPixels, projectedSize, samePaint, samePlacement, selectionEdges, selectionIndices, selectionMaterial, selectionShape, solidMaterial, triangleOwner, writeInstance, writePlacement } from './view-draw-lib';
 
 /**
@@ -172,10 +172,26 @@ export class CadViewDraw extends CustomHTMLElement {
 			const whole = owned || (features.length > 0 && features.every((id) => wanted.has(id)));
 			const chosen = whole ? features : features.filter((id) => wanted.has(id));
 			if (!whole && !chosen.length) continue;
-			const indices = selectionIndices(body.mesh, chosen, whole || wanted.has(body.id), this.page.primitiveBoxes(body), merged);
-			if (indices) {
-				this.page.attachMark(body, markMesh(body.mesh, indices, selectionMaterial()));
-				this.page.attachMark(body, selectionEdges(body.mesh, indices));
+			const shown = whole ? this.page.solidGeometry(body.id) : null;
+			if (shown) {
+				const fill = new THREE.Mesh(shown, selectionMaterial());
+				fill.userData = { kind: 'highlight', borrow: true };
+				const lines = new THREE.LineSegments(outlineGeometry(shown), new THREE.LineBasicMaterial({
+					color: 0xc45c12,
+					depthTest: false,
+					polygonOffset: true,
+					polygonOffsetFactor: -3,
+					polygonOffsetUnits: -3,
+				}));
+				lines.userData = { kind: 'highlight', borrow: true };
+				this.page.attachMark(body, fill);
+				this.page.attachMark(body, lines);
+			} else {
+				const indices = selectionIndices(body.mesh, chosen, whole || wanted.has(body.id), this.page.primitiveBoxes(body), merged);
+				if (indices) {
+					this.page.attachMark(body, markMesh(body.mesh, indices, selectionMaterial()));
+					this.page.attachMark(body, selectionEdges(body.mesh, indices));
+				}
 			}
 			if (whole) continue;
 			for (const id of chosen) {
@@ -213,6 +229,17 @@ export class CadViewDraw extends CustomHTMLElement {
 		return boxes;
 	}
 
+	/** The geometry already drawn for this body, or null when the body is not on screen. */
+	solidGeometry(bodyId) {
+		const holder = this.page.bodyObjects?.get(bodyId);
+
+		if (!holder) return null;
+
+		if (holder.isInstance) return holder.mesh?.geometry || null;
+
+		return holder.children?.find((child) => child.userData?.kind === 'solid')?.geometry || null;
+	}
+
 	attachMark(body, mark) {
 		const holder = this.page.bodyObjects?.get(body.id);
 		if (holder && !holder.isInstance && typeof holder.add === 'function') {
@@ -227,6 +254,22 @@ export class CadViewDraw extends CustomHTMLElement {
 
 	clearHighlights() {
 		this.page.clearKind('highlight');
+
+		if ((this.page.picked || []).length || this.page.face || this.page.placer) return;
+
+		this.page.dropOutlines();
+	}
+
+	/** Free cached outlines once nothing on screen is borrowing them. */
+	dropOutlines() {
+		const seen = new Set();
+		for (const body of this.page.bodies || []) {
+			const geometry = this.page.solidGeometry(body.id);
+			if (!geometry || seen.has(geometry) || !geometry.userData?.outline) continue;
+			seen.add(geometry);
+			geometry.userData.outline.dispose();
+			delete geometry.userData.outline;
+		}
 	}
 
 	clearKind(kind) {
@@ -289,7 +332,7 @@ export class CadViewDraw extends CustomHTMLElement {
 	drawGhosts() {
 		if (!this.page.group) return;
 		const ghosts = this.page.ghosts || [];
-		const key = ghosts.map((ghost) => `${ghost.id}:${ghost.selected ? 'pick' : 'show'}:${ghost.mesh?.indices?.length || 0}:${ghost.placement?.x || 0},${ghost.placement?.y || 0},${ghost.placement?.z || 0}`).join('|');
+		const key = ghosts.map((ghost) => `${ghost.id}:${ghost.selected ? 'pick' : 'show'}:${meshKey(ghost.mesh)}:${ghost.placement?.x || 0},${ghost.placement?.y || 0},${ghost.placement?.z || 0},${ghost.placement?.rx || 0},${ghost.placement?.ry || 0},${ghost.placement?.rz || 0}`).join('|');
 		if (key === this.page.ghostKey && this.page.group.children.some((child) => child.userData?.kind === 'ghost')) return;
 		this.page.ghostKey = key;
 		const stale = this.page.group.children.filter((child) => child.userData?.kind === 'ghost');
@@ -328,9 +371,10 @@ export class CadViewDraw extends CustomHTMLElement {
 
 	clearOverlay() {
 		if (!this.page.group) return;
+		const keep = ['placer', 'placer-mate', 'ghost'];
 		const remove = [];
 		for (const child of this.page.group.children) {
-			if (child.userData?.solidRoot) continue;
+			if (child.userData?.solidRoot || keep.includes(child.userData?.kind)) continue;
 			remove.push(child);
 		}
 		for (const child of remove) {

@@ -8,7 +8,8 @@ import { boundsCenter, settledPose, worldPivot } from '@/kernel/compoundMove';
 import { boundsAt, compose, snapMove, unrotate } from './moveSnap';
 import { selectChoices } from '../common/context-menu';
 import { sceneColors } from '@/library/theme';
-import { disposeObject, meshGeometry, round, scratchMatrix, snapTo } from './view-scene';
+import { disposeObject, meshGeometry, outlineGeometry, round, scratchMatrix, snapTo } from './view-scene';
+import { meshKey } from './view-draw-lib';
 import { segmentDistance } from './view-sketch-lib';
 
 /**
@@ -192,7 +193,7 @@ export class CadViewMove extends CustomHTMLElement {
 			return;
 		}
 		const company = placer.company || [];
-		const token = `${placer.id}:${placer.local ? 'local' : 'body'}:${placer.mesh.indices?.length || 0}:${company.map((item) => `${item.id}:${item.mesh?.indices?.length || 0}`).join(',')}`;
+		const token = `${placer.id}:${placer.local ? 'local' : 'body'}:${meshKey(placer.mesh)}:${company.map((item) => `${item.id}:${item.mesh ? meshKey(item.mesh) : ''}`).join(',')}`;
 		if (existing && token === this.page.placerToken) {
 			if (!(this.page.gesture?.kind === 'move' && this.page.gesture.moved)) this.page.restPlacer();
 			return;
@@ -220,20 +221,9 @@ export class CadViewMove extends CustomHTMLElement {
 			return;
 		}
 		const previewing = !!(this.page.poseRest?.mesh && placer.local);
-		if (!previewing) {
+		if (!previewing && !this.page.addShownPlacer(spin, placer.id, 'placer')) {
 			const geometry = meshGeometry(placer.mesh);
-			const solid = new THREE.Mesh(geometry, new THREE.MeshStandardMaterial({
-				color: sceneColors().accent,
-				transparent: true,
-				opacity: 0.45,
-				depthWrite: false,
-				roughness: 0.45,
-				metalness: 0,
-				side: THREE.DoubleSide,
-				polygonOffset: true,
-				polygonOffsetFactor: -2,
-				polygonOffsetUnits: -2,
-			}));
+			const solid = new THREE.Mesh(geometry, placerSkin());
 			solid.userData.kind = 'placer';
 			const edges = new THREE.LineSegments(new THREE.EdgesGeometry(geometry, 20), new THREE.LineBasicMaterial({ color: 0xf6d7a8 }));
 			edges.userData.kind = 'placer';
@@ -244,12 +234,48 @@ export class CadViewMove extends CustomHTMLElement {
 		this.page.group.add(holder);
 		for (const mate of company) {
 			if (!mate.mesh?.positions?.length) continue;
-			const mateHolder = placerPiece(mate.mesh);
+			const mateHolder = new THREE.Group();
 			mateHolder.userData = { kind: 'placer-mate', id: mate.id };
+			if (!this.page.addShownPlacer(mateHolder, mate.id, 'placer')) {
+				const piece = placerPiece(mate.mesh);
+				while (piece.children.length) mateHolder.add(piece.children[0]);
+			}
 			this.page.group.add(mateHolder);
 		}
 		this.page.applyClip();
 		this.page.restPlacer();
+	}
+
+	/** Draw a move preview from the solids already on screen. Returns false when those solids are missing. */
+	addShownPlacer(holder, id, kind) {
+		const pieces = (this.page.bodies || []).filter((body) => body.id === id || String(body.id || '').startsWith(`${id}:`));
+
+		if (!pieces.length || pieces.some((body) => !this.page.solidGeometry(body.id))) return false;
+		const nested = pieces.some((body) => body.id !== id);
+		const placed = nested ? (this.page.placements || []).find((item) => item.id === id) : null;
+
+		if (nested && !placed) return false;
+		const rest = { x: 0, y: 0, z: 0, rx: 0, ry: 0, rz: 0 };
+		for (const body of pieces) {
+			const geometry = this.page.solidGeometry(body.id);
+			const solid = new THREE.Mesh(geometry, placerSkin());
+			solid.userData = { kind, borrow: true };
+			solid.raycast = () => undefined;
+			const edges = new THREE.LineSegments(outlineGeometry(geometry), new THREE.LineBasicMaterial({ color: 0xf6d7a8 }));
+			edges.userData = { kind, borrow: true };
+			if (!nested) {
+				holder.add(solid);
+				holder.add(edges);
+				continue;
+			}
+			const part = new THREE.Group();
+			applyPlacement(part, carryPlacement(placed, rest, body.placement));
+			part.add(solid);
+			part.add(edges);
+			holder.add(part);
+		}
+
+		return true;
 	}
 
 	clearPlacerMates() {
@@ -726,11 +752,9 @@ export class CadViewMove extends CustomHTMLElement {
 	}
 }
 
-/** A translucent copy of the solid being placed. */
-function placerPiece(mesh) {
-	const holder = new THREE.Group();
-	const geometry = meshGeometry(mesh);
-	const solid = new THREE.Mesh(geometry, new THREE.MeshStandardMaterial({
+/** The see-through skin of a move preview. */
+function placerSkin() {
+	return new THREE.MeshStandardMaterial({
 		color: sceneColors().accent,
 		transparent: true,
 		opacity: 0.45,
@@ -741,7 +765,14 @@ function placerPiece(mesh) {
 		polygonOffset: true,
 		polygonOffsetFactor: -2,
 		polygonOffsetUnits: -2,
-	}));
+	});
+}
+
+/** A translucent copy of the solid being placed. */
+function placerPiece(mesh) {
+	const holder = new THREE.Group();
+	const geometry = meshGeometry(mesh);
+	const solid = new THREE.Mesh(geometry, placerSkin());
 	solid.userData.kind = 'placer';
 	solid.raycast = () => undefined;
 	const edges = new THREE.LineSegments(new THREE.EdgesGeometry(geometry, 20), new THREE.LineBasicMaterial({ color: 0xf6d7a8 }));

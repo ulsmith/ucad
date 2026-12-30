@@ -1186,3 +1186,82 @@ test('a rebuilt move ghost stays on the solid while a drag is in progress', asyn
 	expect(spin?.matrix.elements[14]).toBe(40);
 	view.disconnected();
 });
+
+test('a whole-body highlight and a move preview borrow the solid already on screen', async () => {
+	window.requestAnimationFrame = () => 1;
+	window.cancelAnimationFrame = () => undefined;
+	HTMLCanvasElement.prototype.getContext = (() => {
+		const context = new Proxy(
+			{},
+			{
+				get(_target, prop) {
+					if (prop === 'createImageData') return (width: number, height: number) => ({ width, height, data: new Uint8ClampedArray(width * height * 4) });
+					if (prop === 'measureText') return () => ({ width: 12 });
+					return () => undefined;
+				},
+				set() {
+					return true;
+				},
+			},
+		);
+		return context;
+	}) as unknown as typeof HTMLCanvasElement.prototype.getContext;
+	const view = await shown() as View & {
+		placer: { id: string; mesh: Mesh; local: boolean; spin: { rx: number; ry: number; rz: number } } | null;
+		ghosts: { id: string; mesh: Mesh; placement: Placement; selected?: boolean }[];
+		group: { children: { userData?: { kind?: string }; children?: unknown[] }[]; traverse: (visit: (object: { userData?: { kind?: string; borrow?: boolean }; geometry?: unknown }) => void) => void } | null;
+		bodyObjects: Map<string, { geometry?: unknown; children?: { userData?: { kind?: string }; geometry?: unknown }[]; isInstance?: boolean; mesh?: { geometry?: unknown } }>;
+		placements: { id: string; bodyId: string; local: boolean; x: number; y: number; z: number; rx: number; ry: number; rz: number }[];
+		solidGeometry: (bodyId: string) => unknown;
+	};
+	view.mesh = quad('cube-1.end');
+	view.bodies = [{ id: 'body-1', features: ['cube-1'], mesh: quad('cube-1.end'), placement }];
+	view.features = [{ id: 'cube-1' }];
+	view.picked = ['body-1'];
+	view.draw();
+	const holder = view.bodyObjects.get('body-1');
+	const solid = holder?.children?.find((child) => child.userData?.kind === 'solid');
+	const borrowed: unknown[] = [];
+	if (holder) {
+		(holder as { traverse: (visit: (object: { userData?: { kind?: string; borrow?: boolean }; geometry?: unknown }) => void) => void }).traverse((object) => {
+			if (object.userData?.kind === 'highlight' && object.userData.borrow) borrowed.push(object.geometry);
+		});
+	}
+	expect(borrowed.length).toBeGreaterThan(0);
+	expect(borrowed[0]).toBe(solid?.geometry);
+	view.picked = [];
+	view.draw();
+	const left: unknown[] = [];
+	if (holder) {
+		(holder as { traverse: (visit: (object: { userData?: { kind?: string } }) => void) => void }).traverse((object) => {
+			if (object.userData?.kind === 'highlight') left.push(object);
+		});
+	}
+	expect(left).toEqual([]);
+	view.ghosts = [{ id: 'ghost-1', mesh: quad('cube-1.end'), placement: { ...placement, rz: 0 } }];
+	view.draw();
+	const ghost = view.group?.children.find((child) => child.userData?.kind === 'ghost') as { rotation?: { z: number } } | undefined;
+	view.ghosts = [{ id: 'ghost-1', mesh: quad('cube-1.end'), placement: { ...placement, rz: 90 } }];
+	view.draw();
+	const turned = view.group?.children.find((child) => child.userData?.kind === 'ghost') as { rotation?: { z: number } } | undefined;
+	expect(turned).toBeTruthy();
+	expect(turned).not.toBe(ghost);
+	view.bodies = [
+		{ id: 'leg-1:body-1', features: ['cube-1'], mesh: quad('cube-1.end'), placement: { ...placement, x: 40 } },
+		{ id: 'leg-1:body-2', features: ['cube-2'], mesh: quad('cube-2.end'), placement: { ...placement, x: 60 } },
+	];
+	view.placements = [{ id: 'leg-1', bodyId: 'leg-1', local: false, x: 40, y: 0, z: 0, rx: 0, ry: 0, rz: 0 }];
+	view.placer = { id: 'leg-1', mesh: quad('cube-1.end'), local: false, spin: { rx: 0, ry: 0, rz: 0 } };
+	view.draw();
+	const preview: unknown[] = [];
+	view.group?.traverse((object) => {
+		if (object.userData?.kind === 'placer' && object.userData.borrow) preview.push(object.geometry);
+	});
+	expect(preview.length).toBeGreaterThan(0);
+	expect(preview).toContain(view.solidGeometry('leg-1:body-1'));
+	const spin = view.group?.children.find((child) => child.userData?.kind === 'placer') as { children?: { children?: { matrix?: { elements: number[] } }[] }[] } | undefined;
+	const parts = spin?.children?.[0]?.children || [];
+	expect(parts[0]?.matrix?.elements[12]).toBe(0);
+	expect(parts[1]?.matrix?.elements[12]).toBe(20);
+	view.disconnected();
+});

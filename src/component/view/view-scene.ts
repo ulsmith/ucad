@@ -49,9 +49,10 @@ export function meshGeometry(mesh) {
 	return geometry;
 }
 
+/** Free an object's own geometry and materials. Borrowed geometry stays with the solid it came from. */
 export function disposeObject(object) {
 	object.traverse((child) => {
-		releaseGeometry(child.geometry);
+		if (!child.userData?.borrow) releaseGeometry(child.geometry);
 		const materials = Array.isArray(child.material) ? child.material : child.material ? [child.material] : [];
 		for (const material of materials) {
 			if (material.userData?.company && material.map) material.map.dispose();
@@ -60,8 +61,25 @@ export function disposeObject(object) {
 	});
 }
 
+/** The outline of a solid, built once and kept with that geometry. */
+export function outlineGeometry(geometry) {
+
+	if (!geometry) return null;
+
+	if (!geometry.userData.outline) geometry.userData.outline = new THREE.EdgesGeometry(geometry, 20);
+
+	return geometry.userData.outline;
+}
+
+/** Dispose a geometry and the outline kept with it, unless the geometry is marked to keep. */
 export function releaseGeometry(geometry) {
+
 	if (!geometry || geometry.userData?.keep) return;
+
+	if (geometry.userData?.outline) {
+		geometry.userData.outline.dispose();
+		delete geometry.userData.outline;
+	}
 	geometry.disposeBoundsTree?.();
 	geometry.dispose();
 }
