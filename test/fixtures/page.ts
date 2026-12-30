@@ -65,14 +65,19 @@ export async function guestPage(): Promise<Page> {
 	localStorage.setItem('cad-welcome', 'off');
 	const shell = document.createElement('cad-template-workspace');
 	document.body.appendChild(shell);
-	await until(() => (shell.shadowRoot?.querySelector('cad-workspace') as Page | null)?.status);
+	await until(() => {
+		const page = shell.shadowRoot?.querySelector('cad-workspace') as Page | null;
+		return !!page?.status && !(page.loadingTabs as string[] | undefined)?.length;
+	}, 5000);
 	const page = shell.shadowRoot?.querySelector('cad-workspace') as Page;
 	page.remove = () => shell.remove();
 	return page;
 }
 
-/** Wait until queued edits and a short paint have finished. */
+/** Wait until queued edits, file work, and a short paint have finished. */
 export async function settled(page: Page) {
+	await page.editChain;
+	await until(() => !page.editing);
 	await page.editChain;
 	await new Promise((resolve) => setTimeout(resolve, 30));
 }

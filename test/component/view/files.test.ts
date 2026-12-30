@@ -7,7 +7,7 @@ import { rememberDriveFile } from '@/service/drive';
 import { forgetHome, rememberHome, setMode, setOnline } from '@/service/mode';
 import { writeOpenTabs } from '@/component/view/workspace-lib';
 import { directory, file } from '../../fixtures/directoryHandle.ts';
-import { guestPage, seedCube, settled } from '../../fixtures/page.ts';
+import { guestPage, seedCube, settled, until } from '../../fixtures/page.ts';
 
 test('files open, save, rename, and close a part on this computer', async () => {
 	const page = await guestPage();
@@ -163,6 +163,30 @@ test('restore shows every saved tab before the parts have finished loading', asy
 		expect(page.failedTabs).toEqual(['slow-1']);
 		expect(page.documentTabs().find((tab: { id: string; failed?: boolean }) => tab.id === 'slow-1')?.failed).toBe(true);
 		await page.closeTab('slow-1', true);
+		page.fetchOpenPart = held;
+	} finally {
+		await settled(page);
+		page.remove();
+	}
+});
+
+test('restore leaves a part opened while the saved tabs are still loading', async () => {
+	const page = await guestPage();
+	try {
+		const document = await seedCube(page);
+		const held = page.fetchOpenPart.bind(page);
+		const waits: ((value: typeof document | null) => void)[] = [];
+		page.fetchOpenPart = () => new Promise((resolve) => { waits.push(resolve); });
+		const pending = page.restoreTabsNow([{ id: document.id, name: document.name }], document.id);
+		await settled(page);
+		page.onAction({ detail: { action: 'new' } });
+		await until(() => page.document?.id && page.document.id !== document.id);
+		const created = page.document?.id || '';
+		expect(created).toBeTruthy();
+		waits[0](document);
+		await pending;
+		expect(page.document?.id).toBe(created);
+		expect(page.document?.features || []).toEqual([]);
 		page.fetchOpenPart = held;
 	} finally {
 		await settled(page);

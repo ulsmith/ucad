@@ -67,6 +67,7 @@ export class CadFiles extends CustomHTMLElement {
 		const loaded = new Map<string, CadDocument>();
 		const failed: string[] = [];
 		let skippedCloud = false;
+		let shown = this.page.document?.id || '';
 		const sequence = [...pending];
 		const activeAt = sequence.findIndex((tab) => tab.id === active);
 		if (activeAt > 0) sequence.unshift(...sequence.splice(activeAt, 1));
@@ -82,7 +83,11 @@ export class CadFiles extends CustomHTMLElement {
 					loaded.set(tab.id, document);
 					this.page.rememberKind(tab.id, document.kind);
 					this.page.tabs = (this.page.tabs || []).map((item: { id: string; name: string }) => item.id === tab.id ? { id: tab.id, name: document.name || tab.name } : item);
-					if (!this.page.document || tab.id === active) this.page.adopt(document);
+					const current = this.page.document?.id || '';
+					if ((!current || current === shown) && (!current || tab.id === active)) {
+						this.page.adopt(document);
+						shown = document.id;
+					}
 					this.clearTabFailed(tab.id);
 				} else if (knownHome(tab.id) === 'account' && this.page.user?.guest) {
 					skippedCloud = true;
@@ -99,14 +104,20 @@ export class CadFiles extends CustomHTMLElement {
 		const opened = pending.filter((tab) => loaded.has(tab.id));
 		this.page.tabs = (this.page.tabs || []).map((tab: { id: string; name: string }) => ({ id: tab.id, name: loaded.get(tab.id)?.name || tab.name }));
 		if (!opened.length) {
+			if (this.page.document && this.page.document.id !== shown) {
+				this.page.storeTabs();
+
+				return;
+			}
 			this.page.document = null;
 			this.page.releaseView();
 			this.page.storeTabs();
 			this.page.status = skippedCloud && !failed.length ? 'Sign in to open a cloud part.' : failed.length ? `Could not open ${failed[0]}.` : 'No part open';
+
 			return;
 		}
 		const show = loaded.get(active) || loaded.get(opened[opened.length - 1].id);
-		if (show) this.page.adopt(show);
+		if (show && (!this.page.document || this.page.document.id === shown)) this.page.adopt(show);
 		this.page.storeTabs();
 		if (!loaded.has(active) && skippedCloud && knownHome(active) === 'account') this.page.status = 'Sign in to open a cloud part.';
 		else if (failed.length === 1) this.page.status = `Could not open ${failed[0]}.`;

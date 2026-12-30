@@ -24,7 +24,10 @@ test('the CAD scaffold draws the chrome and hosts the page', async () => {
 	localStorage.setItem('cad-welcome', 'off');
 	const shell = document.createElement('cad-template-workspace');
 	document.body.appendChild(shell);
-	await until(() => (shell.shadowRoot?.querySelector('cad-workspace') as HTMLElement & { status?: string } | null)?.status);
+	await until(() => {
+		const page = shell.shadowRoot?.querySelector('cad-workspace') as HTMLElement & { status?: string; loadingTabs?: string[] } | null;
+		return !!page?.status && !page.loadingTabs?.length;
+	});
 	await until(() => shell.shadowRoot?.querySelector('cad-menu-bar'));
 	expect(shell.shadowRoot?.querySelector('cad-menu-bar')).toBeTruthy();
 	expect(shell.shadowRoot?.querySelector('cad-document-tabs')).toBeTruthy();
@@ -46,7 +49,10 @@ test('the tab menu closes other tabs and every tab', async () => {
 	localStorage.setItem('cad-welcome', 'off');
 	const shell = document.createElement('cad-template-workspace');
 	document.body.appendChild(shell);
-	await until(() => (shell.shadowRoot?.querySelector('cad-workspace') as HTMLElement & { status?: string } | null)?.status);
+	await until(() => {
+		const page = shell.shadowRoot?.querySelector('cad-workspace') as HTMLElement & { status?: string; loadingTabs?: string[] } | null;
+		return !!page?.status && !page.loadingTabs?.length;
+	});
 	const page = shell.shadowRoot?.querySelector('cad-workspace') as HTMLElement & { tabs: { id: string }[]; onAction: (event: { detail: { action: string } }) => void };
 	page.onAction({ detail: { action: 'new' } });
 	await until(() => (page.tabs || []).length === 1);
