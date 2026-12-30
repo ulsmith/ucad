@@ -186,6 +186,7 @@ class CadWorkspace extends CustomHTMLElement {
 		this.workingLabel = '';
 		this.workingSince = 0;
 		this.workingToken = 0;
+		this.workingTimer = 0;
 		this.playing = false;
 		this.motionFrame = 0;
 		this.motionRun = 0;

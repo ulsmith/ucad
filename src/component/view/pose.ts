@@ -513,7 +513,7 @@ export class CadPose extends CustomHTMLElement {
 		const where = axis.startsWith('r') ? `${name} is turned ${value}° about its ${nudged ? 'pivot' : 'centre'}.` : `${name} is at ${number('x')}, ${number('y')}, ${number('z')}.`;
 		this.page.status = `${where} It draws when you pause.`;
 		clearTimeout(this.page.poseTimer);
-		this.page.poseTimer = setTimeout(() => { void this.page.flushPose(); }, 500);
+		this.page.poseTimer = setTimeout(() => { void this.page.flushPose(); }, 180);
 	}
 
 	armPoseGhost(id: string) {
@@ -579,7 +579,7 @@ export class CadPose extends CustomHTMLElement {
 	async flushPose() {
 		if (this.page.nudgeHeld) {
 			clearTimeout(this.page.poseTimer);
-			this.page.poseTimer = setTimeout(() => { void this.page.flushPose(); }, 500);
+			this.page.poseTimer = setTimeout(() => { void this.page.flushPose(); }, 180);
 
 			return;
 		}
@@ -638,7 +638,7 @@ export class CadPose extends CustomHTMLElement {
 				this.page.poseAgain = false;
 				if (this.page.pendingPose && !this.page.nudgeHeld) {
 					clearTimeout(this.page.poseTimer);
-					this.page.poseTimer = setTimeout(() => { void this.page.flushPose(); }, 500);
+					this.page.poseTimer = setTimeout(() => { void this.page.flushPose(); }, 180);
 				}
 			}
 		}
@@ -774,7 +774,7 @@ export class CadPose extends CustomHTMLElement {
 		}
 		clearTimeout(this.page.placementTimer);
 		if (immediate) void this.page.flushPlacement();
-		else this.page.placementTimer = setTimeout(() => { void this.page.flushPlacement(); }, 500);
+		else this.page.placementTimer = setTimeout(() => { void this.page.flushPlacement(); }, 180);
 	}
 
 	rememberPlacement(sent: { body?: string; instance?: string; x: number; y: number; z: number; rx?: number; ry?: number; rz?: number }) {
@@ -785,7 +785,7 @@ export class CadPose extends CustomHTMLElement {
 	async flushPlacement() {
 		if (this.page.nudgeHeld) {
 			clearTimeout(this.page.placementTimer);
-			this.page.placementTimer = setTimeout(() => { void this.page.flushPlacement(); }, 500);
+			this.page.placementTimer = setTimeout(() => { void this.page.flushPlacement(); }, 180);
 
 			return;
 		}

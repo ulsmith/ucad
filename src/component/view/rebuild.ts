@@ -637,28 +637,35 @@ export class CadRebuild extends CustomHTMLElement {
 		}
 	}
 
+	/** Show the spinner only after the work has run for a short time. */
 	markWorking(label?: string) {
 		this.page.editing += 1;
-		if (this.page.editing === 1) this.page.workingSince = performance.now();
-		this.page.workingToken += 1;
-		this.page.working = true;
+		if (this.page.editing === 1) {
+			this.page.workingSince = performance.now();
+			const token = this.page.workingToken + 1;
+			this.page.workingToken = token;
+			clearTimeout(this.page.workingTimer);
+			this.page.workingTimer = window.setTimeout(() => {
+
+				if (token !== this.page.workingToken || !this.page.editing) return;
+				this.page.working = true;
+			}, 180);
+		}
 		if (label) this.page.workingLabel = label;
 		else if (!this.page.workingLabel) this.page.workingLabel = 'Working…';
 	}
 
+	/** Hide the spinner as soon as the work is done. */
 	clearWorking() {
 		this.page.editing = Math.max(0, this.page.editing - 1);
+
 		if (this.page.editing) return;
-		const token = this.page.workingToken;
-		const wait = Math.max(0, 480 - (performance.now() - (this.page.workingSince || 0)));
-		const finish = () => {
-			if (token !== this.page.workingToken || this.page.editing) return;
-			this.page.working = false;
-			this.page.workingLabel = '';
-			this.page.workingSince = 0;
-		};
-		if (wait > 0) window.setTimeout(finish, wait);
-		else finish();
+		clearTimeout(this.page.workingTimer);
+		this.page.workingTimer = 0;
+		this.page.workingToken += 1;
+		this.page.working = false;
+		this.page.workingLabel = '';
+		this.page.workingSince = 0;
 	}
 
 	noteRebuildTiming() {

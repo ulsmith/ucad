@@ -110,7 +110,7 @@ test('a held arrow keeps the pose ghost until the move pauses', async () => {
 		expect(page.pendingPose).toBeTruthy();
 		expect(page.poseGhost).toBe(cube.id);
 		const restMesh = page.document?.bodies?.[0]?.mesh;
-		await new Promise((resolve) => setTimeout(resolve, 220));
+		await new Promise((resolve) => setTimeout(resolve, 80));
 		expect(page.pendingPose).toBeTruthy();
 		expect(page.poseFlight).toBeFalsy();
 		if (page.document?.bodies?.[0] && restMesh) {

@@ -74,7 +74,14 @@ test('rebuild shows, hides, ghosts, and notes the kernel', async () => {
 		expect(page.displayBodies().length).toBeGreaterThan(0);
 		expect(page.placements().length).toBeGreaterThan(0);
 		page.markWorking('Working');
+		expect(page.working).toBe(false);
 		page.clearWorking();
+		expect(page.working).toBe(false);
+		page.markWorking('Working');
+		await new Promise((resolve) => setTimeout(resolve, 200));
+		expect(page.working).toBe(true);
+		page.clearWorking();
+		expect(page.working).toBe(false);
 		page.noteRebuildTiming();
 		localStorage.setItem('cad-profile', '1');
 		page.noteRebuildTiming();
