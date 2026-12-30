@@ -1131,6 +1131,19 @@ test('parallel takes two lines from the view or the object explorer, and End can
 		page.onSketch({ detail: { line: { x1: -16, y1: 10, x2: 18, y2: 14 } } });
 		await page.editChain;
 		const sketch = (page.document?.features || []).find((feature) => feature.type === 'sketch') as SketchFeature;
+		if (!sketch?.items?.length) {
+			console.log('parallel-debug', {
+				id: page.document?.id,
+				name: page.document?.name,
+				sketching: page.sketching,
+				sketchId: page.sketchId,
+				error: page.error,
+				status: page.status,
+				loadingTabs: (page as Page & { loadingTabs?: string[] }).loadingTabs,
+				tabs: (page as Page & { tabs?: { id: string; name: string }[] }).tabs,
+				features: page.document?.features,
+			});
+		}
 		expect(sketch.items?.map((item) => item.id)).toEqual(['line-1', 'line-2']);
 
 		page.setTool('line');
