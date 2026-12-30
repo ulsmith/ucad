@@ -606,24 +606,6 @@ function rewriteCopied(value: string, idMap: Map<string, string>): string {
 	return value;
 }
 
-export function primitiveRecipe(document: CadDocument, bodyId: string): { steps: Record<string, unknown>[] } | null {
-	const body = document.bodies?.find((item) => item.id === bodyId);
-	if (!body?.features.length) return null;
-	const steps: Record<string, unknown>[] = [];
-	for (const featureId of body.features) {
-		const feature = document.features.find((item) => item.id === featureId);
-		if (feature?.type === 'merge') continue;
-		if (feature?.type === 'diff' || feature?.type === 'intersect') {
-			const tools = feature.tools?.length ? feature.tools : [feature.tool];
-			steps.push({ op: feature.type, name: feature.id, tool: feature.tool, tools, target: feature.target });
-			continue;
-		}
-		if (!feature || !isDroppedShape(feature.type)) return null;
-		steps.push(primitiveStep(document, feature, feature.mode || 'new'));
-	}
-	return { steps };
-}
-
 function primitiveStep(document: CadDocument, feature: Feature, mode: string): Record<string, unknown> {
 	const number = (key?: string) => (key ? Number(document.parameters[key]) : undefined);
 	const place = (key?: string) => (key ? Number(document.parameters[key]) || 0 : 0);

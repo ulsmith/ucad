@@ -85,11 +85,6 @@ export function meshOfTimed(solid, catalog, linear, angular) {
 		}
 		return { positions, indices, groups: mergeFaceGroups(positions, indices, groups) };
 	} finally {
-		try {
-			oc.BRepTools.Clean(solid.wrapped, true);
-		} catch {
-			// The cached solid stays. A later edit deletes it.
-		}
 		cleanup();
 	}
 }

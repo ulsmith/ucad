@@ -2,12 +2,14 @@ import CustomHTMLElement from 'custom-web-component';
 import { html } from 'lit-html';
 import { api } from '@/service/Api';
 import { formatGeometryTimings, geometryTimings } from '@/kernel/Geometry';
+import { bodyRecipe } from '@/kernel/Plate';
 import { buildBody, kernelReady } from '@/library/Kernel';
 import { eyeLocked, eyeOf, ghostsOf, viewOf } from '@/kernel/partTree';
-import { bodyFolder, bodyView, featureParents, featureRecipe, ghostRecipe, isMovableSolid, meshWithout, meshWithoutParts, partHidden, partRangeMesh, primitiveRecipe, resultFeatureId, solidMates } from '@/library/localShape';
+import { bodyFolder, bodyView, featureParents, featureRecipe, ghostRecipe, isMovableSolid, meshWithout, meshWithoutParts, partHidden, partRangeMesh, resultFeatureId, solidMates } from '@/library/localShape';
 import { composePlacements } from '@/kernel/placementMath';
 import { parseItemRef } from '@/library/sketchItems';
 import { Body, CadDocument, Feature, Instance } from '@/types/document';
+import type { CadDocument as ModelDocument } from '@/types/model';
 import { sketchPose } from '@/kernel/sketchPose';
 import { PartialJob, PartialMesh, prefixMesh } from './workspace-lib';
 
@@ -621,10 +623,10 @@ export class CadRebuild extends CustomHTMLElement {
 	async paintBody(partId: string, bodyId: string, stamp: number) {
 		const current = this.page.document as CadDocument | null;
 		if (!current || current.id !== partId || this.page.meshStamp !== stamp) return;
-		const recipe = primitiveRecipe(current, bodyId);
-		if (!recipe) return;
+		const planned = bodyRecipe(current as ModelDocument, bodyId);
+		if (!planned) return;
 		try {
-			const result = await buildBody(partId, bodyId, recipe);
+			const result = await buildBody(planned.id, bodyId, planned.recipe, planned.fromStep);
 			const mesh = result.bodies?.[0];
 			if (!mesh?.indices?.length || this.page.meshStamp !== stamp || this.page.document?.id !== partId) return;
 			const bodies = (this.page.document.bodies || []).map((body) => body.id === bodyId ? { ...body, mesh } : body);

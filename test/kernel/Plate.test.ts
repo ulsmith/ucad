@@ -1,6 +1,6 @@
 import { expect, test } from '@jest/globals';
 import { setGeometryTransport } from '@/kernel/Geometry';
-import { compoundDocument, createBlend, createBracket, createHook, createPlate, fuseDocument, instanceLacksMesh, loftSpan, meshToStl, pullFace, rebuild, rebuildHits, refillAssemblyMeshes, shownBody, sliceMesh, solidPlan } from '@/kernel/Plate';
+import { bodyRecipe, compoundDocument, createBlend, createBracket, createHook, createPlate, fuseDocument, instanceLacksMesh, loftSpan, meshToStl, pullFace, rebuild, rebuildHits, refillAssemblyMeshes, shownBody, sliceMesh, solidPlan } from '@/kernel/Plate';
 import { createAssembly } from '@/kernel/Assembly';
 import { applyCommand, createBlank } from '@/kernel/Part';
 import { editSketch } from '@/kernel/Sketch';
@@ -44,6 +44,8 @@ test('a cube can be pulled, planned, sliced, and written as STL', async () => {
 	expect(() => pullFace(document, { face: 'cube-1.side', distance: 4 })).toThrow(RebuildError);
 	const plan = solidPlan(document);
 	expect(plan.bodies[0].recipe.steps.length).toBeGreaterThan(0);
+	expect(bodyRecipe(document, 'body-1')?.recipe.steps).toEqual(plan.bodies[0].recipe.steps);
+	expect(bodyRecipe(document, 'missing')).toBeNull();
 	const built = await rebuild(document);
 	const mesh = await shownBody(built.document, 'body-1', []);
 	expect(mesh.indices).toEqual([0, 1, 2]);

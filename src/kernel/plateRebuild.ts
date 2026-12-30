@@ -42,6 +42,7 @@ import { solveSolids } from '@/kernel/Tie';
 import { RIB_WALL, LOFT_TOP, namedFrame, sketchFrame } from './plateShared';
 import { compile, hookPath, rectangleLoop } from './plateCompile';
 import { sliceMesh } from './plateMesh';
+import { copyKept } from './meshCopy';
 
 export function pullFace(document: CadDocument, pull: { face: string; distance: number }): CadDocument {
 	if (!Number.isFinite(pull.distance) || pull.distance <= 0) throw new RebuildError('Pull distance has to be a positive number');
@@ -120,7 +121,7 @@ export async function rebuild(document: CadDocument, drive: string[] = [], settl
 				meshes.push(body.mesh as Mesh);
 				continue;
 			}
-			const built = await buildBody(solved.id, body.id, compiled.recipe, fromStep, single);
+			const built = await buildBody(solved.id, body.id, compiled.recipe, fromStep, false);
 			for (const fit of built.fitted || []) {
 				if (fit.key && fit.amount > 0) parameters[fit.key] = fit.amount;
 			}
@@ -271,6 +272,33 @@ export async function shownBody(document: CadDocument, bodyId: string, hidden: s
 	}
 	const mesh = built.bodies[0];
 	return { positions: mesh?.positions || [], indices: mesh?.indices || [], groups: mesh?.groups || [], ...(mesh?.parts?.length ? { parts: mesh.parts } : {}) };
+}
+
+/** The compiled recipe and reuse point the save will use for one body. */
+export function bodyRecipe(document: CadDocument, bodyId: string): { id: string; recipe: SolidRecipe; fromStep: number } | null {
+	const solved = prepare(copyKept(document));
+	const planned = solved.bodies.map((item) => {
+		const compiled = compile(bodyDocument(solved, item), solved.parameters, solved, item.placement);
+		return { body: item, compiled, stepHashes: compiled.recipe.steps.map((entry) => recipeHash(entry)) };
+	});
+	const seeds: string[] = [];
+	for (const item of planned) {
+		const previous = item.body.stepHashes || [];
+		const names = item.compiled.recipe.steps.map((entry) => entry.name);
+		for (let index = 0; index < names.length; index++) {
+			if (previous[index] !== item.stepHashes[index]) seeds.push(names[index]);
+		}
+	}
+	const affected = affectedFeatures(solved.features, seeds, solved.bodies);
+	const item = planned.find((entry) => entry.body.id === bodyId);
+	if (!item?.compiled.recipe.steps.length) return null;
+	const names = item.compiled.recipe.steps.map((entry) => entry.name);
+	const previousHashes = item.body.stepHashes || [];
+	let fromStep = 0;
+	while (fromStep < previousHashes.length && fromStep < item.stepHashes.length && previousHashes[fromStep] === item.stepHashes[fromStep]) fromStep += 1;
+	const earliest = names.findIndex((name) => affected.has(name));
+	if (earliest >= 0) fromStep = Math.min(fromStep, earliest);
+	return { id: solved.id, recipe: item.compiled.recipe, fromStep };
 }
 
 export function prepare(document: CadDocument, drive: string[] = [], settle = false): CadDocument {

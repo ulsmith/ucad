@@ -421,7 +421,7 @@ export async function buildRooted(message, groups) {
 	const fitted = [];
 	for (const group of groups) {
 		const recipe = { steps: group.steps };
-		const built = await buildCached({ part: message.part, body: `${message.body}#${group.id}`, recipe, fromStep: 0, step: false });
+		const built = await buildCached({ part: message.part, body: `${message.body}#${group.id}`, recipe, fromStep: group.steps.length, step: false });
 		const shape = shapes.get(recipeKey(recipe));
 		if (!shape?.solid) throw new Error('The part has no solid');
 		solids.push(shape.solid);

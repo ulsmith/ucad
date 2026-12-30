@@ -522,6 +522,14 @@ test('the geometry worker continues a cached solid and keeps separate pieces', a
 	await built('part-roots', 'body-1', roots);
 	const reused = await built('part-roots', 'body-1', roots, { step: true });
 	expect(reused.reused).toBe(true);
+
+	await built('part-roots-edit', 'body-1', roots);
+	const edited = await built('part-roots-edit', 'body-1', [primitive('cube-a', 'cube'), primitive('cube-b', 'cube', { x: 25, height: 30 })]);
+	expect(edited.ran).toEqual(['cube-b']);
+	expect(edited.bodies[0].indices.length).toBeGreaterThan(0);
+
+	const meshed = await handleGeometry({ type: 'mesh', part: 'part-roots-edit', body: 'body-1' });
+	expect(meshed.bodies[0].indices.length).toBe(edited.bodies[0].indices.length);
 }, 120000);
 
 test('a round or chamfer uses 2 mm when the edge can take it, and the widest fit when it cannot', async () => {
