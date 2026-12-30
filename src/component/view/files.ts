@@ -466,7 +466,10 @@ export class CadFiles extends CustomHTMLElement {
 		void this.page.refreshShares();
 		this.page.watchLive();
 		if (document.kind === 'assembly') void this.page.refreshDocuments().finally(() => { void this.page.rememberPartTrees(); });
-		else void this.page.rememberPartTrees();
+		else {
+			void this.page.rememberPartTrees();
+			void this.page.warmPart();
+		}
 	}
 
 	applyShown(document: CadDocument) {

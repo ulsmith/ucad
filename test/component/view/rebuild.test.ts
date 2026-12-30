@@ -1,5 +1,6 @@
 /** @jest-environment jsdom */
 import { expect, test } from '@jest/globals';
+import { geometryBuilds } from '@/kernel/Geometry';
 import { guestPage, seedCube, settled } from '../../fixtures/page.ts';
 
 test('rebuild shows, hides, ghosts, and notes the kernel', async () => {
@@ -105,6 +106,9 @@ test('rebuild shows, hides, ghosts, and notes the kernel', async () => {
 			page.kernelNote();
 			page.adopt(document);
 		}
+		const warmed = geometryBuilds();
+		await page.warmPart();
+		expect(geometryBuilds()).toBeGreaterThan(warmed);
 		page.beginMove(cube?.id || '');
 		page.toggleReveal(cube?.id || '');
 		await page.flushShown();
@@ -131,6 +135,9 @@ test('an assembly lists instance bodies and sketches', async () => {
 				{ id: 'inst-1', name: 'Bracket', source: placed.id, version: 1, features: [{ id: 'cube-1', type: 'cube', name: 'Cube' }, { id: 'sketch-1', type: 'sketch', name: 'Sketch' }], bodies: [body], parameters: { width: 20 }, placement: body.placement },
 			];
 			page.adopt(placed);
+			const warmed = geometryBuilds();
+			await page.warmPart();
+			expect(geometryBuilds()).toBe(warmed);
 			page.displayBodies();
 			page.placements();
 			page.visibleSketches();

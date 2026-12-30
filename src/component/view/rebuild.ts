@@ -615,8 +615,28 @@ export class CadRebuild extends CustomHTMLElement {
 	async warmKernel() {
 		try {
 			this.page.kernelLoad = await kernelReady();
+			await this.warmPart();
 		} catch (error) {
 			this.page.error = (error as Error).message;
+		}
+	}
+
+	/** Build the open part into the engine so the first edit can reuse it. */
+	async warmPart() {
+		const current = this.page.document as CadDocument | null;
+
+		if (!current || current.kind === 'assembly') return;
+		const partId = current.id;
+		try {
+			for (const body of current.bodies || []) {
+
+				if (this.page.document?.id !== partId) return;
+				const planned = bodyRecipe(current as ModelDocument, body.id);
+				if (!planned) continue;
+				await buildBody(planned.id, body.id, planned.recipe, planned.fromStep);
+			}
+		} catch {
+			/* The first edit reports a build failure. */
 		}
 	}
 
