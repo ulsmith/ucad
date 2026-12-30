@@ -698,7 +698,7 @@ export class CadFiles extends CustomHTMLElement {
 			const listed = await localCall('/document/' + sourceId + '?mesh=0', {}, 'guest');
 			const part = listed?.kind === 'assembly' ? await localCall('/document/' + sourceId, {}, 'guest') : listed;
 			const name = String(part?.name || 'Part');
-			const text = JSON.stringify({ cad: 1, name, document: { ...part, name } }, null, 2);
+			const text = JSON.stringify({ cad: 1, name, document: { ...part, name } });
 			if (knownHome(sourceId) === 'drive' || driveFileFor(sourceId)) {
 				const file = driveFileFor(sourceId);
 				if (!file) return;
@@ -889,7 +889,7 @@ export class CadFiles extends CustomHTMLElement {
 
 	async localPartText(id: string, name: string): Promise<string> {
 		const part = await this.page.fileDocument(id);
-		return JSON.stringify({ cad: 1, name, document: { ...part, name } }, null, 2);
+		return JSON.stringify({ cad: 1, name, document: { ...part, name } });
 	}
 
 	beginOpen() {
@@ -956,7 +956,7 @@ export class CadFiles extends CustomHTMLElement {
 				const source = await this.page.fileDocument(sourceId);
 				const created = await localCall('/documents', { method: 'POST', body: { name: label, file: { cad: 1, name: label, document: { ...source, name: label } } } }, 'guest');
 				const text = this.page.keepsFileMeshes(sourceId)
-					? JSON.stringify({ cad: 1, name: label, document: { ...created, name: label } }, null, 2)
+					? JSON.stringify({ cad: 1, name: label, document: { ...created, name: label } })
 					: await this.page.localPartText(created.id, label);
 				const result = await finishDiskSave(created.id, suggested, text, choice === 'same' ? 'download' : choice);
 				rememberHome(created.id, 'computer');
@@ -1041,7 +1041,7 @@ export class CadFiles extends CustomHTMLElement {
 		const id = this.page.document.id;
 		if (name !== this.page.document.name) this.page.renameFile(name, id, { disk: false });
 		const part = await this.page.fileDocument(id);
-		const text = JSON.stringify({ cad: 1, name, document: { ...part, name } }, null, 2);
+		const text = JSON.stringify({ cad: 1, name, document: { ...part, name } });
 		let path = diskPathFor(id);
 		if (path) {
 			try {
@@ -1065,7 +1065,7 @@ export class CadFiles extends CustomHTMLElement {
 		const id = this.page.document.id;
 		if (name !== this.page.document.name) this.page.renameFile(name, id, { disk: false });
 		const part = await this.page.fileDocument(id);
-		const text = JSON.stringify({ cad: 1, name, document: { ...part, name } }, null, 2);
+		const text = JSON.stringify({ cad: 1, name, document: { ...part, name } });
 		const file = await writeDriveText(folder, name, text, driveFileFor(id));
 		rememberDriveFile(id, file, folder);
 		rememberHome(id, 'drive');
@@ -1095,7 +1095,7 @@ export class CadFiles extends CustomHTMLElement {
 		const created = await localCall('/documents', { method: 'POST', body: { name, file: { cad: 1, name, document: { ...source, name } } } }, 'guest');
 		const folder = String(this.page.shelf || '');
 		const text = this.page.keepsFileMeshes(id)
-			? JSON.stringify({ cad: 1, name, document: { ...created, name } }, null, 2)
+			? JSON.stringify({ cad: 1, name, document: { ...created, name } })
 			: await this.page.localPartText(created.id, name);
 		const path = await writeDiskText(folder, name, text);
 		rememberDiskPath(created.id, path);
@@ -1112,7 +1112,7 @@ export class CadFiles extends CustomHTMLElement {
 		const created = await localCall('/documents', { method: 'POST', body: { name, file: { cad: 1, name, document: { ...source, name } } } }, 'guest');
 		const folder = String(this.page.shelf || '');
 		const text = this.page.keepsFileMeshes(id)
-			? JSON.stringify({ cad: 1, name, document: { ...created, name } }, null, 2)
+			? JSON.stringify({ cad: 1, name, document: { ...created, name } })
 			: await this.page.localPartText(created.id, name);
 		const file = await writeDriveText(folder, name, text);
 		rememberDriveFile(created.id, file, folder);
@@ -1175,7 +1175,7 @@ export class CadFiles extends CustomHTMLElement {
 			const created = await localCall('/documents', { method: 'POST', body: { name: document.name, file: { cad: 1, name: document.name, document } } }, 'guest');
 			const folder = this.page.filePlace === 'computer' ? String(this.page.shelf || '') : '';
 			const text = this.page.keepsFileMeshes(id)
-				? JSON.stringify({ cad: 1, name: created.name, document: created }, null, 2)
+				? JSON.stringify({ cad: 1, name: created.name, document: created })
 				: await this.page.localPartText(created.id, created.name);
 			const path = await writeDiskText(folder, created.name, text);
 			rememberDiskPath(created.id, path);

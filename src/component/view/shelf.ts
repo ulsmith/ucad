@@ -656,7 +656,7 @@ export class CadShelf extends CustomHTMLElement {
 					parsed.document.name = copyName;
 				}
 				parsed.name = copyName;
-				const file = await writeDriveText(item.folder || '', copyName, JSON.stringify(parsed, null, 2));
+				const file = await writeDriveText(item.folder || '', copyName, JSON.stringify(parsed));
 				await this.page.refreshDrive();
 				this.page.libraryPick = file;
 				this.page.status = `Duplicated ${copyName}`;
@@ -670,7 +670,7 @@ export class CadShelf extends CustomHTMLElement {
 					parsed.document.name = copyName;
 				}
 				parsed.name = copyName;
-				const path = await writeDiskText(item.folder || '', copyName, JSON.stringify(parsed, null, 2));
+				const path = await writeDiskText(item.folder || '', copyName, JSON.stringify(parsed));
 				await this.page.refreshComputer();
 				this.page.libraryPick = path;
 				this.page.status = `Duplicated ${copyName}`;

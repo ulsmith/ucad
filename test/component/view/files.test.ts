@@ -38,7 +38,9 @@ test('files open, save, rename, and close a part on this computer', async () => 
 		await page.fillRecentSizes();
 		expect(page.keepsFileMeshes(document.id)).toBe(false);
 		await page.fileDocument(document.id);
-		await page.localPartText(document.id, document.name);
+		const saved = await page.localPartText(document.id, document.name);
+		expect(saved.includes('\n')).toBe(false);
+		expect(JSON.parse(saved).document.id).toBe(document.id);
 		await page.saveFile();
 		await settled(page);
 		page.beginOpen();
