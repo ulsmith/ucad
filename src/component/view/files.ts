@@ -688,10 +688,12 @@ export class CadFiles extends CustomHTMLElement {
 		});
 	}
 
+	/** Write a linked source to its file. An assembly keeps its triangles, because a nested leg has no tree to rebuild from. */
 	async persistPartDisk(sourceId: string) {
 		try {
 			if (knownHome(sourceId) === 'account') return;
-			const part = await localCall('/document/' + sourceId + '?mesh=0', {}, 'guest');
+			const listed = await localCall('/document/' + sourceId + '?mesh=0', {}, 'guest');
+			const part = listed?.kind === 'assembly' ? await localCall('/document/' + sourceId, {}, 'guest') : listed;
 			const name = String(part?.name || 'Part');
 			const text = JSON.stringify({ cad: 1, name, document: { ...part, name } }, null, 2);
 			if (knownHome(sourceId) === 'drive' || driveFileFor(sourceId)) {
@@ -812,9 +814,7 @@ export class CadFiles extends CustomHTMLElement {
 				const access = await pendingDrive;
 				if (access === 'cancel') return;
 				await this.page.keepDrive(this.page.document.name, driveFolderFor(id));
-				if (this.page.isAssembly() && this.page.document?.id === id) {
-					for (const instance of this.page.document.instances || []) await this.page.persistPartDisk(await this.page.liveSourceId(instance.source, instance.name));
-				}
+				if (this.page.isAssembly() && this.page.document?.id === id) await this.page.persistAssemblySources();
 				this.page.noteSaved(id);
 				return;
 			}
@@ -830,9 +830,7 @@ export class CadFiles extends CustomHTMLElement {
 			else if (diskPathFor(id) && diskPathFor(id)!.split('/').pop() !== cadFileName(this.page.document?.name || name)) {
 				await this.page.persistDiskName(id, this.page.document?.name || name);
 			}
-			if (this.page.isAssembly() && this.page.document?.id === id) {
-				for (const instance of this.page.document.instances || []) await this.page.persistPartDisk(await this.page.liveSourceId(instance.source, instance.name));
-			}
+			if (this.page.isAssembly() && this.page.document?.id === id) await this.page.persistAssemblySources();
 			rememberHome(id, 'computer');
 			this.page.noteSaved(id);
 			this.page.status = result === 'download' ? `Downloaded ${cadFileName(this.page.document?.name || name)}.` : `Saved ${cadFileName(this.page.document?.name || name)}.`;
@@ -860,6 +858,19 @@ export class CadFiles extends CustomHTMLElement {
 			this.page.poseTimer = 0;
 		}
 		if (this.page.pendingPose) await this.page.flushPose();
+	}
+
+	/** Write each inserted source once. Four legs of the same assembly share one file. */
+	async persistAssemblySources() {
+		const seen = new Set<string>();
+		for (const instance of this.page.document?.instances || []) {
+			const sourceId = await this.page.liveSourceId(instance.source, instance.name);
+
+			if (!sourceId || seen.has(sourceId)) continue;
+
+			seen.add(sourceId);
+			await this.page.persistPartDisk(sourceId);
+		}
 	}
 
 	keepsFileMeshes(id: string): boolean {

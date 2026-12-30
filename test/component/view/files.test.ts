@@ -726,3 +726,57 @@ test('a selected body can be saved as its own part', async () => {
 		page.remove();
 	}
 });
+
+test('saving a nested assembly keeps the inserted assembly triangles', async () => {
+	const page = await guestPage();
+	try {
+		setMode('guest');
+		setOnline(true);
+		page.user = { guest: true, id: 'guest' };
+		page.filePlace = 'computer';
+		const part = await seedCube(page);
+		rememberHome(part.id, 'computer');
+		page.onAction({ detail: { action: 'new-assembly' } });
+		await settled(page);
+		rememberHome(page.document?.id || '', 'computer');
+		await page.insertPart(part.id);
+		await settled(page);
+		const legId = page.document?.id || '';
+		const legName = page.document?.name || 'Leg';
+		const legFile = { kind: 'file' as const, name: `${legName}.cad.json`, text: '', lastModified: Date.now() };
+		await rememberHandle(legId, file(legFile, new Map([[legFile.name, legFile]])));
+		rememberHome(legId, 'computer');
+		page.onAction({ detail: { action: 'new-assembly' } });
+		await settled(page);
+		rememberHome(page.document?.id || '', 'computer');
+		page.filePlace = 'computer';
+		page.error = '';
+		await page.insertPart(legId);
+		await settled(page);
+		expect(page.error).toBe('');
+		expect(page.document?.instances?.[0]?.source).toBe(legId);
+		await page.insertPart(legId);
+		await settled(page);
+		expect(page.document?.instances).toHaveLength(2);
+		await page.persistPartDisk(legId);
+		const saved = JSON.parse(legFile.text) as { document?: { kind?: string; instances?: { bodies?: { mesh?: { indices?: number[] } }[] }[] } };
+		expect(saved.document?.kind).toBe('assembly');
+		expect(saved.document?.instances?.[0]?.bodies?.[0]?.mesh?.indices?.length).toBeGreaterThan(0);
+		const writes: string[] = [];
+		const persist = page.persistPartDisk.bind(page);
+		page.persistPartDisk = async (sourceId: string) => {
+			writes.push(sourceId);
+			await persist(sourceId);
+		};
+		await page.persistAssemblySources();
+		expect(writes).toEqual([legId]);
+		const partFile = { kind: 'file' as const, name: `${part.name}.cad.json`, text: '', lastModified: Date.now() };
+		await rememberHandle(part.id, file(partFile, new Map([[partFile.name, partFile]])));
+		rememberHome(part.id, 'computer');
+		await page.persistPartDisk(part.id);
+		const partSaved = JSON.parse(partFile.text) as { document?: { bodies?: { mesh?: { indices?: number[] } }[] } };
+		expect(partSaved.document?.bodies?.[0]?.mesh?.indices?.length || 0).toBe(0);
+	} finally {
+		page.remove();
+	}
+});
