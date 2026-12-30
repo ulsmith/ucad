@@ -1,5 +1,6 @@
 import { Body, CadDocument, Instance, Mesh, Parameters, Placement } from '@/types/model';
 import { identityPlacement, composePlacements, isIdentityPlacement } from '@/kernel/placementMath';
+import { copyKept } from '@/kernel/meshCopy';
 import { RebuildError } from '@/kernel/RebuildError';
 
 export function isAssembly(document: CadDocument | null | undefined): boolean {
@@ -35,7 +36,7 @@ export function copyInstanceBodies(source: CadDocument): Body[] {
 		name: body.name,
 		features: [...body.features],
 		placement: { ...body.placement },
-		mesh: cloneMesh(body.mesh as Mesh),
+		mesh: copyKept(body.mesh as Mesh),
 		...(body.colour ? { colour: body.colour } : {}),
 	}));
 }
@@ -52,7 +53,7 @@ function flattenAssembly(source: CadDocument): Body[] {
 				name: body.name || instance.name,
 				features: [],
 				placement: composePlacements(instance.placement, body.placement),
-				mesh: cloneMesh(body.mesh as Mesh),
+				mesh: copyKept(body.mesh as Mesh),
 				...(colour ? { colour } : {}),
 			});
 		}
@@ -193,15 +194,6 @@ export function refreshInstance(instance: Instance, source: CadDocument): Instan
 	if (tree.rollback) next.rollback = tree.rollback;
 	else delete next.rollback;
 	return next;
-}
-
-function cloneMesh(mesh: Mesh): Mesh {
-	return {
-		positions: Array.from(mesh.positions),
-		indices: Array.from(mesh.indices),
-		groups: mesh.groups ? mesh.groups.map((group) => ({ ...group })) : undefined,
-		parts: mesh.parts ? mesh.parts.map((part) => ({ ...part })) : undefined,
-	};
 }
 
 export { isIdentityPlacement, composePlacements };

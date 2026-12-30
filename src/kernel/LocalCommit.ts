@@ -2,6 +2,7 @@ import { Body, CadDocument, Mesh, Op, PlacementInput, PrintSettings, Pull, Sketc
 import { applyOp, arranges, changesGeometry, inverse, placementOf } from '@/kernel/Ops';
 import { createBlank, PartCommand } from '@/kernel/Part';
 import { assemblyBodies, buildInstance, createAssembly, holdsAssembly, isAssembly, refreshInstance } from '@/kernel/Assembly';
+import { copyKept } from '@/kernel/meshCopy';
 import { crossBodyDiff, ensureBodies } from '@/kernel/Migrate';
 import { applyPoint, composePlacements, identityPlacement, isIdentityPlacement } from '@/kernel/placementMath';
 import { compoundBodies } from '@/kernel/Geometry';
@@ -105,7 +106,7 @@ export function replyIsFull(op: Op): boolean {
 /** Apply the same edits the API would, and rebuild here. `stored` is the part to keep. `reply` is what the route returns. */
 export async function commitDocument(document: CadDocument, ops: Op[], expected: number, full: boolean): Promise<CommitResult> {
 	if (document.version !== expected) throw new CommitError('The part changed in another tab', 409);
-	const next = structuredClone(document);
+	const next = copyKept(document);
 	const recorded: StoredOp[] = [];
 	let version = expected;
 	try {
@@ -146,7 +147,7 @@ export async function commitDocument(document: CadDocument, ops: Op[], expected:
 			throw asCommit(error);
 		}
 	}
-	const reply = placeOnly && !placeInstance
+	const reply = placeOnly
 		? withoutMeshes(stored)
 		: full || !geometry
 			? stored
@@ -156,7 +157,7 @@ export async function commitDocument(document: CadDocument, ops: Op[], expected:
 
 /** Undo and redo replay one stored edit and return the whole part. */
 export async function replayDocument(document: CadDocument, op: Op, version: number): Promise<CadDocument> {
-	const next = structuredClone(document);
+	const next = copyKept(document);
 	try {
 		applyOp(next, op);
 	} catch (error) {
@@ -318,7 +319,7 @@ export async function updateInstance(
 /** A nested assembly is copied after its missing meshes are rebuilt. The stored source file is left alone. */
 async function readySource(source: CadDocument): Promise<CadDocument> {
 	if (!isAssembly(source)) return source;
-	const copy = structuredClone(source);
+	const copy = copyKept(source);
 	await refillAssemblyMeshes(copy);
 	return copy;
 }

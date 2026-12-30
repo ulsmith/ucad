@@ -45,7 +45,8 @@ test('an inserted part copies the mesh and the tree, and keeps its own name', ()
 	const part = source();
 	const bodies = copyInstanceBodies(part as never);
 	expect(bodies).toHaveLength(1);
-	expect(bodies[0].mesh.positions).not.toBe(part.bodies[0].mesh.positions);
+	expect(bodies[0].mesh.positions).toBe(part.bodies[0].mesh.positions);
+	expect(bodies[0].mesh.groups).not.toBe(part.bodies[0].mesh.groups);
 	expect(copyInstanceTree(part as never).muted).toEqual(['cube-1']);
 	const inserted = buildInstance(assembly as never, part as never);
 	expect(inserted.id).toBe('part-1');
@@ -108,7 +109,7 @@ test('copying a large insert mesh keeps every vertex', () => {
 	expect(bodies[0].mesh.positions.length).toBe(180000);
 	expect(bodies[0].mesh.positions[179999]).toBe(179999);
 	expect(bodies[0].mesh.indices.length).toBe(180000);
-	expect(bodies[0].mesh.positions).not.toBe(positions);
+	expect(bodies[0].mesh.positions).toBe(positions);
 });
 
 test('an inserted assembly copies nested solids with the pose already applied', () => {

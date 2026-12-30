@@ -20,7 +20,7 @@ import {
 import type { Op } from '@/types/model';
 import { dropDocumentOps, dropOp, enqueueOp } from '@/service/queue';
 import { deskName, type DeskName } from '@/service/mode';
-import { folderRows, listFolders, listParts, readPart, removeFolder, removePart, saveFolder, savePart, StoredPart, summaries } from '@/service/desk';
+import { folderRows, listFolders, listParts, readPart, removeFolder, removePart, saveFolder, savePart, type StoredPart, summaries } from '@/service/desk';
 
 type Call = { method?: string; body?: unknown };
 
@@ -250,7 +250,7 @@ async function insert(id: string, body: Record<string, any>, desk: DeskName) {
 	const part = await requirePart(id, desk);
 	const source = await requirePart(String(body.source || ''), desk);
 	const made = await insertPart(part.document as any, source.document as any, body.version, (sourceId) => deskDocument(sourceId, desk));
-	return edit(id, [made.op], true, undefined, desk);
+	return edit(id, [made.op], true, undefined, desk, part);
 }
 
 async function instance(id: string, body: Record<string, any>, desk: DeskName) {
@@ -259,7 +259,7 @@ async function instance(id: string, body: Record<string, any>, desk: DeskName) {
 	if (!current) throw new CommitError('Inserted part not found', 404);
 	const source = await requirePart(String(body.source || current.source), desk);
 	const made = await updateInstance(part.document as any, body.instance, source.document as any, body.version, (sourceId) => deskDocument(sourceId, desk));
-	return edit(id, [made.op], true, undefined, desk);
+	return edit(id, [made.op], true, undefined, desk, part);
 }
 
 async function shown(id: string, body: Record<string, any>, desk: DeskName) {
@@ -268,9 +268,9 @@ async function shown(id: string, body: Record<string, any>, desk: DeskName) {
 	return hiddenMesh(part.document as any, String(body.body || ''), Array.isArray(body.hidden) ? body.hidden : []);
 }
 
-async function edit(id: string, ops: Op[], full: boolean, expected: number | undefined, desk: DeskName) {
+async function edit(id: string, ops: Op[], full: boolean, expected: number | undefined, desk: DeskName, loaded?: StoredPart) {
 	await prepareFont();
-	const part = await requirePart(id, desk);
+	const part = loaded || await requirePart(id, desk);
 	const current = Number(part.document.version) || 1;
 	const result = await commitDocument(part.document as any, ops, expected ?? current, full);
 	part.document = result.stored;

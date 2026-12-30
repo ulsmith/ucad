@@ -2,6 +2,7 @@ import { CadDocument, Feature, Op, Placement, PrintSettings } from '@/types/mode
 import { isPlacedSolid } from '@/kernel/Graph';
 import { applyCommand, dropEdge, duplicateFeature, orderFeature, PartCommand, pasteCarried, pickEdge, removePart, setEdgeMode, shiftFeature } from '@/kernel/Part';
 import { orderInstances } from '@/kernel/Assembly';
+import { copyKept } from '@/kernel/meshCopy';
 import { pullFace } from '@/kernel/Plate';
 import { editSketch } from '@/kernel/Sketch';
 import { applyTie, dropTiesFor, solidLocked } from '@/kernel/Tie';
@@ -42,7 +43,7 @@ function applyStored(document: CadDocument, op: Op): CadDocument {
 			source: op.instance.source,
 			version: op.instance.version,
 			placement: measuredPlacement(op.instance.placement),
-			bodies: structuredClone(op.instance.bodies),
+			bodies: copyKept(op.instance.bodies),
 			...(op.instance.features ? { features: structuredClone(op.instance.features) } : {}),
 			...(op.instance.folders ? { folders: structuredClone(op.instance.folders) } : {}),
 			...(op.instance.parameters ? { parameters: { ...op.instance.parameters } } : {}),
@@ -57,7 +58,7 @@ function applyStored(document: CadDocument, op: Op): CadDocument {
 		instance.version = op.version;
 		if (op.source) instance.source = op.source;
 		if (op.name) instance.name = op.name;
-		instance.bodies = structuredClone(op.bodies);
+		instance.bodies = copyKept(op.bodies);
 		if (op.features) instance.features = structuredClone(op.features);
 		if (op.folders) instance.folders = structuredClone(op.folders);
 		if (op.parameters) instance.parameters = { ...op.parameters };
@@ -219,7 +220,7 @@ function applyStored(document: CadDocument, op: Op): CadDocument {
 	document.parameters = { ...op.parameters };
 	document.folders = op.folders ? structuredClone(op.folders) : document.folders;
 	if (op.kind) document.kind = op.kind;
-	document.instances = op.instances ? structuredClone(op.instances) : document.instances;
+	document.instances = op.instances ? copyKept(op.instances) : document.instances;
 	if (op.joints?.length) document.joints = structuredClone(op.joints);
 	else delete document.joints;
 	if (op.constraints?.length) document.constraints = structuredClone(op.constraints);
@@ -340,7 +341,7 @@ export function inverse(op: Op, before: CadDocument): Op {
 			grids: body.grids ? { ...body.grids } : undefined,
 		})),
 		folders: before.folders ? structuredClone(before.folders) : undefined,
-		instances: before.instances ? structuredClone(before.instances) : undefined,
+		instances: before.instances ? copyKept(before.instances) : undefined,
 		joints: before.joints?.length ? structuredClone(before.joints) : undefined,
 		constraints: before.constraints?.length ? structuredClone(before.constraints) : undefined,
 		kind: before.kind,

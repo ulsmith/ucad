@@ -83,6 +83,35 @@ test('a part born on this computer can be uploaded', async () => {
 	expect(moved).toEqual([{ from: 'born-1', to: 'cloud-born', document: { id: 'cloud-born', name: 'Born', features: [], version: 1 } }]);
 });
 
+test('moving, updating, undoing, and redoing a leg leaves frozen triangle lists alone', async () => {
+	setGeometryTransport({
+		connected: () => true,
+		close: async () => undefined,
+		post: async () => ({ bodies: [mesh], step: 'STEP', timings: { totalMs: 1 } }),
+	});
+	const part = await localCall('/documents', { method: 'POST', body: { name: 'Foot', kind: 'plate' } }, 'guest');
+	const assembly = await localCall('/documents', { method: 'POST', body: { name: 'Legs', kind: 'assembly' } }, 'guest');
+	const inserted = await localCall(`/document/${assembly.id}/insert`, { method: 'POST', body: { source: part.id } }, 'guest');
+	const lists = [];
+	for (const body of inserted.instances[0].bodies) {
+		Object.freeze(body.mesh.positions);
+		Object.freeze(body.mesh.indices);
+		lists.push(body.mesh.positions, body.mesh.indices);
+	}
+	const moved = await localCall(`/document/${assembly.id}`, { method: 'PATCH', body: { version: inserted.version, placement: { instance: inserted.instances[0].id, x: 4, y: 0, z: 0 } } }, 'guest');
+	expect(moved.instances[0].placement.x).toBe(4);
+	expect(moved.instances[0].bodies[0].mesh).toBeUndefined();
+	const updated = await localCall(`/document/${assembly.id}/instance`, { method: 'POST', body: { instance: inserted.instances[0].id } }, 'guest');
+	expect(updated.instances[0].bodies[0].mesh.indices.length).toBeGreaterThan(0);
+	const undone = await localCall(`/document/${assembly.id}/undo`, { method: 'POST' }, 'guest');
+	expect(undone.instances[0].bodies[0].mesh.indices.length).toBeGreaterThan(0);
+	const redone = await localCall(`/document/${assembly.id}/redo`, { method: 'POST' }, 'guest');
+	expect(redone.instances[0].bodies[0].mesh.indices.length).toBeGreaterThan(0);
+	expect(lists.every((list) => Object.isFrozen(list))).toBe(true);
+	await localCall(`/document/${assembly.id}`, { method: 'DELETE' }, 'guest');
+	await localCall(`/document/${part.id}`, { method: 'DELETE' }, 'guest');
+});
+
 test('opening a saved part keeps the version stored in the file', async () => {
 	setGeometryTransport({
 		connected: () => true,

@@ -76,6 +76,25 @@ test('account history, folders, and a cached person stay on the desk', async () 
 	await forgetUser();
 });
 
+test('saving a part stores one copy of equal triangle lists', async () => {
+	const mesh = { positions: [0, 0, 0, 1, 0, 0, 0, 1, 0], indices: [0, 1, 2], groups: [] };
+	const twin = { positions: [0, 0, 0, 1, 0, 0, 0, 1, 0], indices: [0, 1, 2], groups: [] };
+	const part = stored('desk-share');
+	part.document = {
+		...createBlank('desk-share', 'Share'),
+		kind: 'assembly',
+		instances: [
+			{ id: 'part-1', name: 'A', source: 'src', version: 1, placement: { x: 0, y: 0, z: 0, rx: 0, ry: 0, rz: 0 }, bodies: [{ id: 'body-1', features: [], placement: { x: 0, y: 0, z: 0, rx: 0, ry: 0, rz: 0 }, mesh }] },
+			{ id: 'part-2', name: 'B', source: 'src', version: 1, placement: { x: 10, y: 0, z: 0, rx: 0, ry: 0, rz: 0 }, bodies: [{ id: 'body-1', features: [], placement: { x: 0, y: 0, z: 0, rx: 0, ry: 0, rz: 0 }, mesh: twin }] },
+		],
+	};
+	await savePart(part);
+	const read = await readPart('guest', 'desk-share');
+	expect(read?.document?.instances?.[0]?.bodies?.[0]?.mesh?.positions).toBe(read?.document?.instances?.[1]?.bodies?.[0]?.mesh?.positions);
+	expect(read?.document?.instances?.[0]?.bodies?.[0]?.mesh?.indices).toEqual([0, 1, 2]);
+	await removePart('guest', 'desk-share');
+});
+
 test('an account document keeps cached meshes when the reply has none', async () => {
 	const mesh = { positions: [0, 0, 0, 1, 0, 0, 0, 1, 0], indices: [0, 1, 2], groups: [] };
 	const cached = { ...stored('cloud-4'), desk: 'account' as const, bornLocal: false, document: { ...createBlank('cloud-4', 'Cached'), mesh, bodies: [{ id: 'body-1', features: [], placement: { x: 0, y: 0, z: 0, rx: 0, ry: 0, rz: 0 }, mesh }] } };

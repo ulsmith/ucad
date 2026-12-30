@@ -1,4 +1,5 @@
 import { openDB, type DBSchema } from 'idb';
+import { shareMeshes } from '@/kernel/meshCopy';
 import { dropDocumentOps, queuedOps } from '@/service/queue';
 import { Person } from '@/service/mode';
 
@@ -74,6 +75,7 @@ export async function readPart(desk: StoredPart['desk'], id: string): Promise<St
 }
 
 export async function savePart(part: StoredPart): Promise<void> {
+	shareMeshes(part);
 	const db = await database;
 	await db.put('parts', { ...part, key: partKey(part.desk, part.id) });
 }

@@ -159,6 +159,9 @@ test('a failed replay, a moved body, and an assembly mesh still export', async (
 	expect(await exportStl(assembly)).toMatch(/^solid /);
 	const placed = await commitDocument(assembly, [{ type: 'place', instance: 'inst-1', placement: { x: 3, y: 0, z: 0, rx: 0, ry: 0, rz: 0 } }], assembly.version || 1, false);
 	expect(placed.reply.instances?.[0].placement.x).toBe(3);
+	expect(placed.reply.instances?.[0].bodies[0].mesh).toBeUndefined();
+	expect(placed.stored.instances?.[0].bodies[0].mesh?.indices).toEqual(mesh.indices);
+	expect(placed.stored.instances?.[0].bodies[0].mesh?.positions).toBe(assembly.instances[0].bodies[0].mesh?.positions);
 	await expect(importPart('part-9', applyCommand(createBlank('part-9', 'Block'), { command: 'cube' }))).resolves.toMatchObject({ id: 'part-9' });
 });
 
