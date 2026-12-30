@@ -2,7 +2,7 @@ import CustomHTMLElement from 'custom-web-component';
 import { html } from 'lit-html';
 import * as THREE from 'three';
 import { sceneColors, themeName } from '@/library/theme';
-import { compassBox, compassClear, compassDistance, compassOffset, disposeObject, gridBox, gridMatrix, gridWorld, lodMaterial, nudgeStep, turnStep } from './view-scene';
+import { compassBox, compassClear, compassDistance, compassOffset, disposeObject, gridBox, gridMatrix, gridPoint, gridWorld, lodMaterial, nudgeStep, turnStep } from './view-scene';
 import { groundReach, storedView, storeView, trackpadPan, viewOffset } from './view-camera-lib';
 
 /**
@@ -191,6 +191,7 @@ export class CadViewCamera extends CustomHTMLElement {
 	tick() {
 		if (!this.page.renderer) return;
 		this.page.controls.update();
+		this.page.fitClip();
 		this.page.updateLod();
 		const width = this.page.clientWidth || 1;
 		const height = this.page.clientHeight || 1;
@@ -199,6 +200,58 @@ export class CadViewCamera extends CustomHTMLElement {
 		this.page.renderer.render(this.page.scene, this.page.camera);
 		this.page.paintCompass(width, height);
 		this.page.frame = requestAnimationFrame(() => this.page.tick());
+	}
+
+	/** Keep the clip planes around the solids and the grid, so a large assembly stays whole. */
+	fitClip() {
+		const camera = this.page.camera;
+		const controls = this.page.controls;
+		if (!camera || !controls) return;
+		camera.updateMatrixWorld();
+		camera.getWorldDirection(gridPoint);
+		const fx = gridPoint.x;
+		const fy = gridPoint.y;
+		const fz = gridPoint.z;
+		let reach = camera.position.distanceTo(controls.target);
+		let closest = Infinity;
+		if (this.page.group) {
+			this.page.group.updateWorldMatrix(true, true);
+			gridBox.setFromObject(this.page.group);
+			if (!gridBox.isEmpty()) {
+				reach = 0;
+				for (const x of [gridBox.min.x, gridBox.max.x]) {
+					for (const y of [gridBox.min.y, gridBox.max.y]) {
+						for (const z of [gridBox.min.z, gridBox.max.z]) {
+							const dx = x - camera.position.x;
+							const dy = y - camera.position.y;
+							const dz = z - camera.position.z;
+							reach = Math.max(reach, Math.hypot(dx, dy, dz));
+							closest = Math.min(closest, dx * fx + dy * fy + dz * fz);
+						}
+					}
+				}
+			}
+		}
+		const half = this.page.grid?.userData?.half;
+		if (half) {
+			for (const x of [-half, half]) {
+				for (const y of [-half, half]) {
+					for (const z of [-half, half]) {
+						const dx = x - camera.position.x;
+						const dy = y - camera.position.y;
+						const dz = z - camera.position.z;
+						reach = Math.max(reach, Math.hypot(dx, dy, dz));
+						closest = Math.min(closest, dx * fx + dy * fy + dz * fz);
+					}
+				}
+			}
+		}
+		const far = Math.max(2000, reach + 50);
+		const near = camera.isOrthographicCamera && closest < 0.1 ? closest - 50 : 0.1;
+		if (camera.far === far && camera.near === near) return;
+		camera.far = far;
+		camera.near = near;
+		camera.updateProjectionMatrix();
 	}
 
 	draw() {

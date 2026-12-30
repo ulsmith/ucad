@@ -1444,3 +1444,96 @@ test('a feature highlight is kept until the selection or the mesh changes', asyn
 	expect(marks()).toEqual([]);
 	view.disconnected();
 });
+
+test('the far plane stays past a large assembly when the camera pulls back', async () => {
+	window.requestAnimationFrame = () => 1;
+	window.cancelAnimationFrame = () => undefined;
+	HTMLCanvasElement.prototype.getContext = (() => {
+		const context = new Proxy(
+			{},
+			{
+				get(_target, prop) {
+					if (prop === 'createImageData') return (width: number, height: number) => ({ width, height, data: new Uint8ClampedArray(width * height * 4) });
+					if (prop === 'measureText') return () => ({ width: 12 });
+					return () => undefined;
+				},
+				set() {
+					return true;
+				},
+			},
+		);
+		return context;
+	}) as unknown as typeof HTMLCanvasElement.prototype.getContext;
+	const view = await shown();
+	view.bodies = [{ id: 'body-1', mesh: quad('cube-1.end'), placement: { ...placement, x: 400 } }];
+	view.draw();
+	const posed = view as unknown as { camera: { position: { set: (x: number, y: number, z: number) => void }; far: number }; controls: { target: { set: (x: number, y: number, z: number) => void } } };
+	posed.controls.target.set(400, 0, 0);
+	posed.camera.position.set(400, 0, 2500);
+	view.tick();
+	expect(posed.camera.far).toBeGreaterThan(2500);
+	view.disconnected();
+});
+
+test('the near plane stays behind a large assembly that reaches the parallel camera', async () => {
+	window.requestAnimationFrame = () => 1;
+	window.cancelAnimationFrame = () => undefined;
+	HTMLCanvasElement.prototype.getContext = (() => {
+		const context = new Proxy(
+			{},
+			{
+				get(_target, prop) {
+					if (prop === 'createImageData') return (width: number, height: number) => ({ width, height, data: new Uint8ClampedArray(width * height * 4) });
+					if (prop === 'measureText') return () => ({ width: 12 });
+					return () => undefined;
+				},
+				set() {
+					return true;
+				},
+			},
+		);
+		return context;
+	}) as unknown as typeof HTMLCanvasElement.prototype.getContext;
+	const view = await shown();
+	view.useProjection('parallel');
+	view.bodies = [{ id: 'body-1', mesh: quad('cube-1.end'), placement }];
+	view.draw();
+	const posed = view as unknown as { camera: { position: { set: (x: number, y: number, z: number) => void }; near: number }; controls: { target: { set: (x: number, y: number, z: number) => void } } };
+	posed.controls.target.set(0, 0, 40);
+	posed.camera.position.set(0, 10, 0);
+	view.tick();
+	expect(posed.camera.near).toBeLessThan(0);
+	view.disconnected();
+});
+
+test('the near plane stays behind the grid when the parallel camera sits inside it', async () => {
+	window.requestAnimationFrame = () => 1;
+	window.cancelAnimationFrame = () => undefined;
+	HTMLCanvasElement.prototype.getContext = (() => {
+		const context = new Proxy(
+			{},
+			{
+				get(_target, prop) {
+					if (prop === 'createImageData') return (width: number, height: number) => ({ width, height, data: new Uint8ClampedArray(width * height * 4) });
+					if (prop === 'measureText') return () => ({ width: 12 });
+					return () => undefined;
+				},
+				set() {
+					return true;
+				},
+			},
+		);
+		return context;
+	}) as unknown as typeof HTMLCanvasElement.prototype.getContext;
+	const view = await shown();
+	view.useProjection('parallel');
+	view.bodies = [{ id: 'body-1', mesh: quad('cube-1.end'), placement }];
+	view.draw();
+	const posed = view as unknown as { camera: { position: { set: (x: number, y: number, z: number) => void }; near: number }; controls: { target: { set: (x: number, y: number, z: number) => void } }; grid: { userData: { half: number } } };
+	posed.controls.target.set(0, 0, 0);
+	posed.camera.position.set(0, 40, 90);
+	view.tick();
+	expect(posed.grid.userData.half).toBeGreaterThan(90);
+	expect(posed.camera.near).toBeLessThan(0);
+	view.disconnected();
+});

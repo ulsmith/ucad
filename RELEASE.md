@@ -1,3 +1,7 @@
+# 0.2.1
+
+- Large assemblies stay whole in the viewport, including the grid
+
 # 0.2.0
 
 - Assemblies can hold other assemblies
