@@ -1373,3 +1373,74 @@ test('the compass is painted again only when the view, size, or theme changes', 
 	view.disconnected();
 	host.remove();
 });
+
+test('a feature highlight is kept until the selection or the mesh changes', async () => {
+	window.requestAnimationFrame = () => 1;
+	window.cancelAnimationFrame = () => undefined;
+	HTMLElement.prototype.setPointerCapture = () => undefined;
+	HTMLElement.prototype.releasePointerCapture = () => undefined;
+	HTMLElement.prototype.hasPointerCapture = () => false;
+	HTMLCanvasElement.prototype.getContext = (() => {
+		const context = new Proxy(
+			{},
+			{
+				get(_target, prop) {
+					if (prop === 'createImageData') return (width: number, height: number) => ({ width, height, data: new Uint8ClampedArray(width * height * 4) });
+					if (prop === 'measureText') return () => ({ width: 12 });
+					return () => undefined;
+				},
+				set() {
+					return true;
+				},
+			},
+		);
+		return context;
+	}) as unknown as typeof HTMLCanvasElement.prototype.getContext;
+
+	const view = await shown() as View & {
+		group: { traverse: (visit: (object: { userData?: { kind?: string }; geometry?: unknown }) => void) => void } | null;
+	};
+	const mesh = {
+		positions: [-40, -40, 0, 40, -40, 0, 40, 40, 0, -40, 40, 0, 50, -40, 0, 90, -40, 0, 90, 40, 0, 50, 40, 0],
+		indices: [0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7],
+		groups: [{ id: 'cube-1.end', start: 0, count: 6 }, { id: 'cube-2.end', start: 6, count: 6 }],
+		parts: [{ id: 'cube-1', start: 0, count: 6 }, { id: 'cube-2', start: 6, count: 6 }],
+	};
+	view.mesh = mesh;
+	view.bodies = [{ id: 'body-1', features: ['cube-1', 'cube-2'], mesh, placement }];
+	view.features = [{ id: 'cube-1' }, { id: 'cube-2' }] as View['features'];
+	view.picked = ['cube-1'];
+	view.draw();
+	const marks = () => {
+		const found: { geometry?: unknown }[] = [];
+		view.group?.traverse((object) => {
+			if (object.userData?.kind === 'highlight') found.push(object);
+		});
+		return found;
+	};
+	const first = marks();
+	expect(first.length).toBeGreaterThan(0);
+	view.draw();
+	const kept = marks();
+	expect(kept.length).toBe(first.length);
+	expect(kept[0]?.geometry).toBe(first[0]?.geometry);
+	view.picked = ['cube-2'];
+	view.draw();
+	const next = marks();
+	expect(next.length).toBeGreaterThan(0);
+	expect(next[0]?.geometry).not.toBe(first[0]?.geometry);
+	const grown = {
+		...mesh,
+		positions: mesh.positions.map((value, index) => (index % 3 === 0 ? value + 1 : value)),
+	};
+	view.bodies = [{ id: 'body-1', features: ['cube-1', 'cube-2'], mesh: grown, placement }];
+	view.mesh = grown;
+	view.draw();
+	const rebuilt = marks();
+	expect(rebuilt.length).toBeGreaterThan(0);
+	expect(rebuilt[0]?.geometry).not.toBe(next[0]?.geometry);
+	view.picked = [];
+	view.draw();
+	expect(marks()).toEqual([]);
+	view.disconnected();
+});

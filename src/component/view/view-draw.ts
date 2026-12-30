@@ -138,6 +138,11 @@ export class CadViewDraw extends CustomHTMLElement {
 	}
 
 	drawPick() {
+		const picked = this.page.picked || [];
+		const bodies = (this.page.bodies || []).map((body) => `${body.id}:${meshKey(body.mesh)}`).join('|');
+		const key = `${picked.join(',')}|${this.page.face || ''}|${this.page.faceStart ?? ''}|${this.page.faceTriangle ?? ''}|${this.page.mesh ? meshKey(this.page.mesh) : ''}|${bodies}`;
+		if ((picked.length || this.page.face) && key === this.page.pickKey && this.page.heldPick()) return;
+		this.page.pickKey = key;
 		this.page.clearHighlights();
 		if (!this.page.group) return;
 		if (this.page.bodyObjects?.size) {
@@ -145,7 +150,6 @@ export class CadViewDraw extends CustomHTMLElement {
 			if (this.page.face) this.page.markFace();
 			return;
 		}
-		const picked = this.page.picked || [];
 		if (picked.length && this.page.mesh) {
 			const indices = selectionIndices(this.page.mesh, picked, false, this.page.primitiveBoxes({ features: (this.page.features || []).map((feature) => feature.id) }));
 			if (indices) {
@@ -250,6 +254,17 @@ export class CadViewDraw extends CustomHTMLElement {
 		const pose = placed && !placed.local ? placed : body.placement;
 		applyPlacement(mark, pose);
 		this.page.group.add(mark);
+	}
+
+	/** True when a selection or face mark is still on the solid or the view. */
+	heldPick() {
+		if (this.page.group?.children.some((child) => child.userData?.kind === 'highlight')) return true;
+		if (!this.page.bodyObjects) return false;
+		for (const holder of this.page.bodyObjects.values()) {
+			if (typeof holder.add === 'function' && holder.children?.some((child) => child.userData?.kind === 'highlight')) return true;
+		}
+
+		return false;
 	}
 
 	clearHighlights() {

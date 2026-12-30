@@ -51,6 +51,7 @@ class CadViewport extends CustomHTMLElement {
 		this.compassFade = false;
 		this.compassPaintKey = '';
 		this.drawQueued = false;
+		this.pickKey = '';
 		this.revision = 0;
 		this.preview = null;
 		this.gesture = null;
