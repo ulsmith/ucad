@@ -211,6 +211,37 @@ test('an assembly can update a part after a later file open saved it under a new
 	}
 });
 
+test('resolveSources reads one file for two copies of the same insert', async () => {
+	const page = await guestPage();
+	try {
+		const part = await seedCube(page);
+		page.onAction({ detail: { action: 'new-assembly' } });
+		await settled(page);
+		await page.insertPart(part.id);
+		await settled(page);
+		await page.insertPart(part.id);
+		await settled(page);
+		expect(page.document?.instances).toHaveLength(2);
+		let reads = 0;
+		const stored = await readPart('guest', part.id);
+		const text = JSON.stringify({ cad: 1, name: part.name, document: stored?.document });
+		await rememberHandle(part.id, {
+			kind: 'file',
+			name: `${part.name}.cad.json`,
+			async getFile() {
+				reads += 1;
+				return { text: async () => text };
+			},
+		} as FileSystemFileHandle);
+		await page.resolveSources();
+		expect(reads).toBe(1);
+		expect(page.sourceLiveIds[part.id]).toBe(part.id);
+	} finally {
+		await settled(page);
+		page.remove();
+	}
+});
+
 test('an assembly can turn workspace grids off and add another plane', async () => {
 	const page = await guestPage();
 	try {

@@ -1,5 +1,6 @@
 import { expect, test } from '@jest/globals';
-import { cachedUser, clearAccount, dropSyncedHistory, folderRows, forgetUser, listFolders, listParts, noteNetwork, readPart, rememberUser, removeFolder, removePart, salvageAccount, saveFolder, savePart, summaries } from '@/service/desk';
+import { openDB } from 'idb';
+import { cachedUser, clearAccount, dropSyncedHistory, folderRows, forgetUser, listFolders, listParts, listSummaries, noteNetwork, readPart, rememberUser, removeFolder, removePart, salvageAccount, saveFolder, savePart, summaries } from '@/service/desk';
 import { createBlank } from '@/kernel/Part';
 
 /** A guest part row with a document. */
@@ -74,6 +75,18 @@ test('account history, folders, and a cached person stay on the desk', async () 
 	expect((await readPart('guest', 'born-2'))?.desk).toBe('guest');
 	await clearAccount();
 	await forgetUser();
+});
+
+test('the parts list reads summary rows and fills a missing one', async () => {
+	await savePart(stored('desk-list'));
+	const listed = (await listSummaries('guest')).find((item) => item.id === 'desk-list');
+	expect(listed?.name).toBe('desk-list');
+	expect(listed?.bytes).toBe(summaries(await listParts('guest')).find((item) => item.id === 'desk-list')?.bytes);
+	const db = await openDB('cad-desk', 1);
+	await db.delete('meta', 'part:guest:desk-list');
+	expect((await listSummaries('guest')).find((item) => item.id === 'desk-list')?.updated).toBe(listed?.updated);
+	await removePart('guest', 'desk-list');
+	expect((await listSummaries('guest')).some((item) => item.id === 'desk-list')).toBe(false);
 });
 
 test('saving a part stores one copy of equal triangle lists', async () => {

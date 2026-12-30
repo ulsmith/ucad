@@ -152,8 +152,14 @@ export class CadAssembly extends CustomHTMLElement {
 		const ids: Record<string, string> = {};
 		const listed = (this.page.documents || []) as { id: string; version?: number }[];
 		if (this.page.isAssembly()) {
+			const seen = new Map<string, string>();
 			for (const instance of (this.page.document?.instances || []) as Instance[]) {
-				const live = await this.liveSourceId(instance.source, instance.name);
+				const key = `${instance.source}\n${instance.name}`;
+				let live = seen.get(key);
+				if (live === undefined) {
+					live = await this.liveSourceId(instance.source, instance.name);
+					seen.set(key, live);
+				}
 				ids[instance.source] = live;
 				const version = Number(listed.find((item) => item.id === live)?.version) || 0;
 				if (version) versions[instance.source] = version;

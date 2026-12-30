@@ -35,10 +35,24 @@ export type StoredFolder = {
 	parent: string;
 };
 
+type MetaRow = {
+	id: string;
+	user?: Person;
+	desk?: StoredPart['desk'];
+	part?: string;
+	name?: string;
+	folder?: string;
+	updated?: string;
+	kind?: StoredPart['kind'];
+	version?: number;
+	shared?: boolean;
+	bytes?: number;
+};
+
 interface DeskDB extends DBSchema {
 	parts: { key: string; value: StoredPart; indexes: { 'by-desk': string } };
 	folders: { key: string; value: StoredFolder; indexes: { 'by-desk': string } };
-	meta: { key: string; value: { id: string; user?: Person } };
+	meta: { key: string; value: MetaRow };
 	handles: { key: string; value: { id: string; handle: FileSystemFileHandle } };
 }
 
@@ -57,10 +71,34 @@ function partKey(desk: StoredPart['desk'], id: string) {
 	return `${desk}:${id}`;
 }
 
+function summaryKey(desk: StoredPart['desk'], id: string) {
+	return `part:${desk}:${id}`;
+}
+
 export async function listParts(desk: StoredPart['desk']): Promise<StoredPart[]> {
 	const db = await database;
 	const rows = await db.getAllFromIndex('parts', 'by-desk', desk);
 	return rows.sort((a, b) => String(b.updated).localeCompare(String(a.updated)));
+}
+
+/** The small rows the file list needs, without loading each part. */
+export async function listSummaries(desk: StoredPart['desk']) {
+	await fillSummaries(desk);
+	const db = await database;
+	const rows = await db.getAll('meta');
+	return rows
+		.filter((row) => row.desk === desk && typeof row.part === 'string')
+		.map((row) => ({
+			id: String(row.part),
+			name: String(row.name || ''),
+			updated: String(row.updated || ''),
+			folder: String(row.folder || ''),
+			kind: row.kind,
+			version: row.version,
+			shared: row.shared,
+			bytes: row.bytes,
+		}))
+		.sort((a, b) => String(b.updated).localeCompare(String(a.updated)));
 }
 
 export async function listFolders(desk: StoredFolder['desk']): Promise<StoredFolder[]> {
@@ -78,6 +116,7 @@ export async function savePart(part: StoredPart): Promise<void> {
 	shareMeshes(part);
 	const db = await database;
 	await db.put('parts', { ...part, key: partKey(part.desk, part.id) });
+	await db.put('meta', summaryRow(part));
 }
 
 /** A queued edit reached the account, so a later offline undo must not replay it. */
@@ -93,6 +132,7 @@ export async function dropSyncedHistory(id: string, queueId: number): Promise<vo
 export async function removePart(desk: StoredPart['desk'], id: string, keepQueue = false): Promise<void> {
 	const db = await database;
 	await db.delete('parts', partKey(desk, id));
+	await db.delete('meta', summaryKey(desk, id));
 	if (!keepQueue) await dropDocumentOps(id);
 }
 
@@ -190,6 +230,42 @@ export function summaries(parts: StoredPart[]) {
 		shared: part.shared,
 		bytes: storedBytes(part),
 	}));
+}
+
+/** The summary row stored beside a saved part. */
+function summaryRow(part: StoredPart): MetaRow {
+	return {
+		id: summaryKey(part.desk, part.id),
+		desk: part.desk,
+		part: part.id,
+		name: part.name,
+		folder: part.folder || '',
+		updated: part.updated,
+		kind: part.kind,
+		version: part.version,
+		shared: part.shared,
+		bytes: storedBytes(part),
+	};
+}
+
+/** Write summary rows for parts saved before those rows existed. */
+async function fillSummaries(desk: StoredPart['desk']) {
+	const db = await database;
+	const keys = await db.getAllKeysFromIndex('parts', 'by-desk', desk);
+	const missing: string[] = [];
+	for (const key of keys) {
+		const id = String(key).startsWith(`${desk}:`) ? String(key).slice(desk.length + 1) : '';
+
+		if (!id) continue;
+		const row = await db.get('meta', summaryKey(desk, id));
+		if (!row?.part) missing.push(id);
+	}
+
+	if (!missing.length) return;
+	for (const id of missing) {
+		const part = await readPart(desk, id);
+		if (part) await db.put('meta', summaryRow(part));
+	}
 }
 
 export function folderRows(folders: StoredFolder[]) {

@@ -20,7 +20,7 @@ import {
 import type { Op } from '@/types/model';
 import { dropDocumentOps, dropOp, enqueueOp } from '@/service/queue';
 import { deskName, type DeskName } from '@/service/mode';
-import { folderRows, listFolders, listParts, readPart, removeFolder, removePart, saveFolder, savePart, type StoredPart, summaries } from '@/service/desk';
+import { folderRows, listFolders, listParts, listSummaries, readPart, removeFolder, removePart, saveFolder, savePart, type StoredPart } from '@/service/desk';
 
 type Call = { method?: string; body?: unknown };
 
@@ -102,7 +102,7 @@ export async function guestDocuments(): Promise<Record<string, any>[]> {
 }
 
 async function list(desk: DeskName) {
-	return { documents: summaries(await listParts(desk)), folders: folderRows(await listFolders(desk)) };
+	return { documents: await listSummaries(desk), folders: folderRows(await listFolders(desk)) };
 }
 
 async function create(body: Record<string, any>, desk: DeskName) {

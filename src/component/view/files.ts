@@ -1,7 +1,7 @@
 import CustomHTMLElement from 'custom-web-component';
 import { html } from 'lit-html';
 import { api, apiBuffer, apiNetwork } from '@/service/Api';
-import { handleFor, listParts, noteNetwork, readPart, rememberHandle, summaries } from '@/service/desk';
+import { handleFor, listSummaries, noteNetwork, readPart, rememberHandle } from '@/service/desk';
 import { cadFileName, diskChild, diskFolderOf, diskPathFor, documentForDiskPath, forgetDiskPath, knownDiskBytes, moveDiskEntry, readDiskBytes, readDiskText, rememberDiskPath, removeDisk, renameDiskEntry, scanComputer, writeDiskText } from '@/service/disk';
 import { beginDriveAccess, driveConfigured, driveFileFor, driveFolderFor, ensureDriveHome, ensureDriveScripts, rememberDriveFile, writeDriveText } from '@/service/drive';
 import { abortHeldWrite, beginDiskSave, finishDiskSave, pickCadFile, writeKnownFile } from '@/service/files';
@@ -251,7 +251,7 @@ export class CadFiles extends CustomHTMLElement {
 
 	async refreshDocuments() {
 		if (this.page.user?.guest) {
-			this.page.documents = summaries(await listParts('guest'));
+			this.page.documents = await listSummaries('guest');
 		} else {
 			const listed = await api('/documents');
 			this.page.documents = listed.documents || [];
