@@ -1,3 +1,13 @@
+# 0.2.0
+
+- Assemblies can hold other assemblies
+- Nested assembly files keep their triangles when saved
+- Large assemblies select, move, and update much faster
+- Part size edits reuse unchanged work, including the first edit after a part opens
+- A typed move waits less, and the spinner shows only for longer work
+- Saved CAD files are smaller
+- A feature highlight is kept until the selection or the mesh changes
+
 # 0.1.7
 
 - fix for switching tabs reloading a part and losing unsaved work
