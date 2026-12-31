@@ -360,7 +360,7 @@ export function posedDocument(document: CadDocument, featureId: string, x: numbe
 		rx: pose.rx - current.rx,
 		ry: pose.ry - current.ry,
 		rz: pose.rz - current.rz,
-	}, pivot);
+	}, pivot, current);
 	const parameters = {
 		...document.parameters,
 		[`${featureId}.x`]: roundMeasure(pose.x),

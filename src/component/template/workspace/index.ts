@@ -16,6 +16,7 @@ type CadPage = HTMLElement & {
 	document: CadDocument | null;
 	menu: string;
 	measuring: boolean;
+	showPivot: boolean;
 	sketching: boolean;
 	tool: string;
 	constraint: string;
@@ -191,7 +192,7 @@ class CadTemplateWorkspace extends CustomHTMLElement {
 				cad-workspace { grid-column: ${canvasColumn}; grid-row: ${floating ? '2 / 4' : canvasRow}; min-width: 0; min-height: 0; }
 			</style>
 			${page ? html`
-				<cad-menu-bar .menu=${page.menu} .recent=${page.recentEntries()} .cloudReady=${apiConfigured()} .driveReady=${driveConfigured()} .measuring=${page.measuring} .sketching=${!!page.sketching} .assembly=${page.isAssembly()} .openPart=${!!document && !page.isAssembly()} .shown=${page.panelsShown()} @menu=${(event: CustomEvent) => page.onMenu(event)} @action=${(event: CustomEvent) => page.onAction(event)}></cad-menu-bar>
+				<cad-menu-bar .menu=${page.menu} .recent=${page.recentEntries()} .cloudReady=${apiConfigured()} .driveReady=${driveConfigured()} .measuring=${page.measuring} .showPivot=${!!page.showPivot} .sketching=${!!page.sketching} .assembly=${page.isAssembly()} .openPart=${!!document && !page.isAssembly()} .shown=${page.panelsShown()} @menu=${(event: CustomEvent) => page.onMenu(event)} @action=${(event: CustomEvent) => page.onAction(event)}></cad-menu-bar>
 				<cad-document-tabs class=${floating ? 'float' : ''} .tabs=${page.documentTabs()} .active=${document?.id || ''} @pick=${(event: CustomEvent) => page.openTab(event.detail.id)} @close=${(event: CustomEvent) => page.closeTab(event.detail.id)} @tab-menu=${(event: CustomEvent) => this.openTabMenu(event)} @title=${(event: CustomEvent) => page.renameFile(event.detail.name, event.detail.id)} @order=${(event: CustomEvent) => page.orderTabs(event.detail.ids || [])}></cad-document-tabs>
 				<cad-context-menu .open=${!!tabMenu} .x=${tabMenu?.x || 0} .y=${tabMenu?.y || 0} .items=${[{ id: 'close', label: 'Close' }, { id: 'close-others', label: 'Close others', disabled: tabCount < 2 }, { id: 'close-all', label: 'Close all' }]} @pick=${(event: CustomEvent) => this.pickTabMenu(String(event.detail.id || ''))} @close=${() => this.shutTabMenu()}></cad-context-menu>
 				<cad-toolbar class=${floating ? `float park-${park}` : ''} .tool=${page.tool} .sketching=${!!page.sketching} .measuring=${!!page.measuring} .assembly=${page.isAssembly()} .constraint=${page.constraint || ''} .order=${page.toolOrder || []} .usage=${page.toolUsage || {}} .frequent=${!!page.toolFrequent} .guide=${page.guideRing()} @arrange=${(event: CustomEvent) => page.arrangeTools(event.detail.order)} @sketch=${() => page.toggleSketch()} @measure=${() => page.toggleMeasure()} @tool=${(event: CustomEvent) => page.setTool(event.detail.tool)} @constraint=${(event: CustomEvent) => page.addConstraint(String(event.detail.type || ''))} @command=${(event: CustomEvent) => page.runCommand(event.detail.command)}></cad-toolbar>

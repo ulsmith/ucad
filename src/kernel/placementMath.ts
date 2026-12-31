@@ -113,7 +113,8 @@ function matrixToPlacement(matrix) {
 	};
 }
 
-function invertPlacementMatrix(matrix) {
+/** Inverse of a row-major 3×4 placement matrix. */
+export function invertPlacementMatrix(matrix) {
 	const r00 = matrix[0];
 	const r01 = matrix[1];
 	const r02 = matrix[2];

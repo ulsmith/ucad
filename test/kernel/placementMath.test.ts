@@ -1,11 +1,20 @@
 import { expect, test } from '@jest/globals';
-import { applyPoint, carryPlacement, composePlacements, fastenedIds, hingePlacement, identityPlacement, isIdentityPlacement, multiplyPlacementMatrix, placementMatrix } from '@/kernel/placementMath';
+import { applyPoint, carryPlacement, composePlacements, fastenedIds, hingePlacement, identityPlacement, invertPlacementMatrix, isIdentityPlacement, multiplyPlacementMatrix, placementMatrix } from '@/kernel/placementMath';
 
 test('an empty pose is the identity', () => {
 	expect(identityPlacement()).toEqual({ x: 0, y: 0, z: 0, rx: 0, ry: 0, rz: 0 });
 	expect(isIdentityPlacement(null)).toBe(true);
 	expect(isIdentityPlacement({ x: 0, y: 0, z: 0, rx: 0, ry: 0, rz: 0 })).toBe(true);
 	expect(isIdentityPlacement({ x: 2 })).toBe(false);
+});
+
+test('an inverted placement puts a point back', () => {
+	const pose = { x: 4, y: -2, z: 3, rx: 20, ry: -15, rz: 40 };
+	const point = applyPoint(pose, [1, 2, 3]);
+	const back = invertPlacementMatrix(placementMatrix(pose));
+	expect(back[0] * point[0] + back[1] * point[1] + back[2] * point[2] + back[3]).toBeCloseTo(1, 5);
+	expect(back[4] * point[0] + back[5] * point[1] + back[6] * point[2] + back[7]).toBeCloseTo(2, 5);
+	expect(back[8] * point[0] + back[9] * point[1] + back[10] * point[2] + back[11]).toBeCloseTo(3, 5);
 });
 
 test('a zero turn keeps the point and then slides it', () => {

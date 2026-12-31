@@ -10,7 +10,7 @@ import { carryPlacement, fastenedIds } from '@/kernel/placementMath';
 import { findItem, itemAngle, itemRef, layoutSketch } from '@/library/sketchItems';
 import type { CadDocument, Feature, MeshData } from '@/types/document';
 import { sketchPose, sketchPoseParameters } from '@/kernel/sketchPose';
-import { posedDocument, dragBy, sketchGhost } from './workspace-lib';
+import { posedDocument, dragBy, sketchGhost, instanceGhost } from './workspace-lib';
 
 /**
  * @view @component CadViewPose
@@ -385,8 +385,13 @@ export class CadPose extends CustomHTMLElement {
 			return center ? worldPivot(center, offset, sketchPose(feature, document.parameters)) : null;
 		}
 		if (!placed.local) {
-			const mesh = body?.mesh || instance?.bodies?.find((item) => item.mesh?.positions?.length)?.mesh;
-			const pose = body?.placement || instance?.placement;
+			if (instance) {
+				const mesh = instanceGhost(instance);
+				const center = boundsCenter(mesh?.positions);
+				return center ? worldPivot(center, offset, instance.placement) : null;
+			}
+			const mesh = body?.mesh;
+			const pose = body?.placement;
 			const center = boundsCenter(mesh?.positions) || (body ? this.page.gatheredCenter(body) : null);
 			return center && pose ? worldPivot(center, offset, pose) : null;
 		}
@@ -437,6 +442,12 @@ export class CadPose extends CustomHTMLElement {
 		if (!centers.length) return null;
 		const sum = centers.reduce((total, point) => ({ x: total.x + point.x, y: total.y + point.y, z: total.z + point.z }), { x: 0, y: 0, z: 0 });
 		return { x: sum.x / centers.length, y: sum.y / centers.length, z: sum.z / centers.length };
+	}
+
+	/** Shows or hides the pivot mark. Hidden is the default. */
+	togglePivot() {
+		this.page.showPivot = !this.page.showPivot;
+		this.page.status = this.page.showPivot ? 'The pivot is showing. Select a part to see the point it turns around.' : 'The pivot is hidden.';
 	}
 
 	setPivot(id: string, offset: { x?: number; y?: number; z?: number }) {

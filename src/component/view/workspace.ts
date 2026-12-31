@@ -144,6 +144,7 @@ class CadWorkspace extends CustomHTMLElement {
 		this.carried = null;
 		this.editId = '';
 		this.moveId = '';
+		this.showPivot = false;
 		this.placer = null;
 		this.placerStamp = 0;
 		this.revealed = [];
@@ -245,7 +246,7 @@ class CadWorkspace extends CustomHTMLElement {
 	}
 
 	static get observedProperties() {
-		return ['document', 'documents', 'tabs', 'user', 'consent', 'error', 'status', 'tool', 'selection', 'face', 'faceStart', 'faceTriangle', 'revision', 'menu', 'selected', 'picked', 'heldShow', 'clip', 'editId', 'moveId', 'placer', 'revealed', 'concealed', 'folded', 'ghosts', 'shownParts', 'partials', 'sketchId', 'sketching', 'drafts', 'measuring', 'measurePoints', 'measureText', 'sectionAt', 'sectionMin', 'sectionMax', 'sectionAxis', 'recent', 'chooser', 'fileAsk', 'panelSheet', 'inserting', 'naming', 'library', 'shelf', 'libraryPick', 'libraryFolder', 'libraryParent', 'libraryOpen', 'libraryMenu', 'libraryDraft', 'libraryMode', 'filePlace', 'fileIntent', 'computerFiles', 'computerFolders', 'computerRoot', 'computerKind', 'computerAccess', 'pickingFolder', 'driveFiles', 'driveFolders', 'driveRoot', 'driveAccess', 'pickingDrive', 'planeAsk', 'closeAsk', 'live', 'constraint', 'leftPanels', 'rightPanels', 'hiddenPanels', 'leftWidth', 'rightWidth', 'panelHeights', 'floatChrome', 'glassChrome', 'blurChrome', 'fadeChrome', 'barPark', 'loadingTabs', 'failedTabs', 'toolOrder', 'toolUsage', 'toolFrequent', 'commsOpen', 'log', 'edgePick', 'edgeFeature', 'edgeMarks', 'light', 'parallel', 'drawing', 'people', 'partOwner', 'company', 'signing', 'offline', 'conflict', 'guideId', 'guidePage', 'guideStep', 'tour', 'working', 'workingLabel', 'narrow', 'drawer', 'compoundPick', 'compoundAnchor', 'welcome', 'welcomeStay', 'views'];
+		return ['document', 'documents', 'tabs', 'user', 'consent', 'error', 'status', 'tool', 'selection', 'face', 'faceStart', 'faceTriangle', 'revision', 'menu', 'selected', 'picked', 'heldShow', 'clip', 'editId', 'moveId', 'showPivot', 'placer', 'revealed', 'concealed', 'folded', 'ghosts', 'shownParts', 'partials', 'sketchId', 'sketching', 'drafts', 'measuring', 'measurePoints', 'measureText', 'sectionAt', 'sectionMin', 'sectionMax', 'sectionAxis', 'recent', 'chooser', 'fileAsk', 'panelSheet', 'inserting', 'naming', 'library', 'shelf', 'libraryPick', 'libraryFolder', 'libraryParent', 'libraryOpen', 'libraryMenu', 'libraryDraft', 'libraryMode', 'filePlace', 'fileIntent', 'computerFiles', 'computerFolders', 'computerRoot', 'computerKind', 'computerAccess', 'pickingFolder', 'driveFiles', 'driveFolders', 'driveRoot', 'driveAccess', 'pickingDrive', 'planeAsk', 'closeAsk', 'live', 'constraint', 'leftPanels', 'rightPanels', 'hiddenPanels', 'leftWidth', 'rightWidth', 'panelHeights', 'floatChrome', 'glassChrome', 'blurChrome', 'fadeChrome', 'barPark', 'loadingTabs', 'failedTabs', 'toolOrder', 'toolUsage', 'toolFrequent', 'commsOpen', 'log', 'edgePick', 'edgeFeature', 'edgeMarks', 'light', 'parallel', 'drawing', 'people', 'partOwner', 'company', 'signing', 'offline', 'conflict', 'guideId', 'guidePage', 'guideStep', 'tour', 'working', 'workingLabel', 'narrow', 'drawer', 'compoundPick', 'compoundAnchor', 'welcome', 'welcomeStay', 'views'];
 	}
 
 	static template(this: CadWorkspace) {
@@ -349,6 +350,8 @@ class CadWorkspace extends CustomHTMLElement {
 				.features=${this.viewFeatures()}
 				.parameters=${this.viewParameters()}
 				.move=${this.moveId || ''}
+				.showPivot=${!!this.showPivot}
+				.pivotMark=${this.showPivot && this.selected ? this.turnPivot(String(this.selected)) : null}
 				.placer=${this.placer}
 				.clip=${this.clip || ''}
 				.assembly=${this.isAssembly()}
@@ -546,6 +549,7 @@ class CadWorkspace extends CustomHTMLElement {
 		else if (detail.action === 'end-mode') this.endMode();
 		else if (detail.action === 'panels') this.togglePanel(detail.panel);
 		else if (detail.action === 'measure') this.toggleMeasure();
+		else if (detail.action === 'pivot') this.togglePivot();
 		else if (detail.action === 'theme') this.useTheme(themeName() === 'light' ? 'dark' : 'light');
 		else if (detail.action === 'frequent') this.toggleFrequent();
 		else if (detail.action === 'tool') this.setTool(detail.tool);

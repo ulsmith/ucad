@@ -27,6 +27,10 @@ test('pose moves a solid, sets a pivot, and writes a sketch pose', async () => {
 			page.moveFeature({ id: cube.id, axis: 'z', value: Number.NaN });
 			page.setPivot(cube.id, { x: 1, y: 0, z: 0 });
 			page.setPivot('', { x: 1 });
+			page.togglePivot();
+			expect(page.showPivot).toBe(true);
+			page.togglePivot();
+			expect(page.showPivot).toBe(false);
 			page.poseFeature(cube.id, 'x', 3);
 			page.poseFeature(cube.id, 'rx', 15);
 			page.poseFeature('missing', 'x', 1);
@@ -174,6 +178,21 @@ test('a locked solid and an assembly part refuse a move', async () => {
 			page.setPivot(`${instance.id}:cube-1`, { x: 1 });
 			await page.sendOffset(`${instance.id}:cube-1`, 1, 0, 0);
 			page.writeSketchPose({ id: 'sketch-1', type: 'sketch' } as never, { x: 0, y: 0, z: 0, rx: 0, ry: 0, rz: 0 }, instance.id);
+			const first = instance.bodies?.[0];
+			if (first?.mesh?.positions?.length && page.document) {
+				page.document = {
+					...page.document,
+					instances: (page.document.instances || []).map((item) => item.id === instance.id ? {
+						...item,
+						bodies: [
+							...(item.bodies || []),
+							{ ...first, id: `${first.id}-b`, placement: { x: 40, y: 0, z: 0, rx: 0, ry: 0, rz: 0 } },
+						],
+					} : item),
+				};
+				const pivot = page.turnPivot(instance.id);
+				expect(pivot?.x).toBeGreaterThan(10);
+			}
 		}
 		expect(page.document?.kind).toBe('assembly');
 	} finally {

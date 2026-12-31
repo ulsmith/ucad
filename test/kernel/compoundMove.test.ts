@@ -1,5 +1,6 @@
 import { expect, test } from '@jest/globals';
 import { absorbBodyPlacement, boundsCenter, carryGroupPoses, featureLocalCenter, featureTurnPivot, followTrims, groupLeaves, groupWorldCenter, isGroupFeature, moveGroup, orbitPose, pivotOffset, settledPose, solidCenter, worldPivot } from '@/kernel/compoundMove';
+import { applyPoint } from '@/kernel/placementMath';
 
 test('a group is a diff, merge, or intersect, and a pose orbits its pivot', () => {
 	expect(isGroupFeature(null)).toBe(false);
@@ -8,6 +9,13 @@ test('a group is a diff, merge, or intersect, and a pose orbits its pivot', () =
 	expect(settledPose({ x: 1 }, { x: 3 }, null).x).toBe(3);
 	expect(settledPose({ x: 1, y: 0, z: 0 }, { x: 1, rx: 90 }, { x: 0, y: 0, z: 0 }).rx).toBe(90);
 	expect(settledPose(null, { x: Number.NaN }, null).x).toBe(0);
+	const held = { x: 0, y: 0, z: 0, rx: 0, ry: 0, rz: 90 };
+	const pivot = applyPoint(held, [10, 0, 0]);
+	const turned = settledPose(held, { ...held, rx: 15 }, { x: pivot[0], y: pivot[1], z: pivot[2] });
+	const still = applyPoint(turned, [10, 0, 0]);
+	expect(still[0]).toBeCloseTo(pivot[0], 4);
+	expect(still[1]).toBeCloseTo(pivot[1], 4);
+	expect(still[2]).toBeCloseTo(pivot[2], 4);
 });
 
 test('centres follow the solid, and a turn pivot uses the stored offset', () => {

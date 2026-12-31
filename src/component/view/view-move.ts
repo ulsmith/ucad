@@ -509,7 +509,17 @@ export class CadViewMove extends CustomHTMLElement {
 		const holder = this.page.group.children.find((child) => child.userData?.kind === 'placer');
 		const spin = holder?.children.find((child) => child.userData?.kind === 'placer-spin');
 		const center = boundsCenter(this.page.placer?.mesh?.positions);
-		if (!this.page.move || !spin || !center) {
+		const mark = this.page.pivotMark;
+		const showing = !!this.page.showPivot && Number.isFinite(mark?.x) && Number.isFinite(mark?.y) && Number.isFinite(mark?.z);
+		if (this.page.move && spin && center) {
+			const marker = existing || pivotMarker();
+			if (marker.parent !== spin) spin.add(marker);
+			const nudge = this.page.pivotNudge(this.page.placer?.id || '');
+			marker.position.set(center.x + nudge.x, center.y + nudge.y, center.z + nudge.z);
+			this.page.stylePivot();
+			return;
+		}
+		if (!showing) {
 			if (existing) {
 				existing.parent?.remove(existing);
 				disposeObject(existing);
@@ -517,9 +527,8 @@ export class CadViewMove extends CustomHTMLElement {
 			return;
 		}
 		const marker = existing || pivotMarker();
-		if (marker.parent !== spin) spin.add(marker);
-		const nudge = this.page.pivotNudge(this.page.placer?.id || '');
-		marker.position.set(center.x + nudge.x, center.y + nudge.y, center.z + nudge.z);
+		if (marker.parent !== this.page.group) this.page.group.add(marker);
+		marker.position.set(mark.x, mark.y, mark.z);
 		this.page.stylePivot();
 	}
 

@@ -47,6 +47,7 @@ class CadMenuBar extends CustomHTMLElement {
 		this.recent = [];
 		this.email = '';
 		this.measuring = false;
+		this.showPivot = false;
 		this.sketching = false;
 		this.shown = {};
 		this.guest = false;
@@ -61,7 +62,7 @@ class CadMenuBar extends CustomHTMLElement {
 	}
 
 	static get observedProperties() {
-		return ['menu', 'recent', 'email', 'measuring', 'sketching', 'shown', 'guest', 'offline', 'cloudReady', 'driveReady', 'assembly', 'openPart'];
+		return ['menu', 'recent', 'email', 'measuring', 'showPivot', 'sketching', 'shown', 'guest', 'offline', 'cloudReady', 'driveReady', 'assembly', 'openPart'];
 	}
 
 	static template(this: CadMenuBar) {
@@ -300,6 +301,9 @@ class CadMenuBar extends CustomHTMLElement {
 				${panels.map(([panel, label]) => this.panelToggle(panel, label))}
 				<p>Panel items</p>
 				${panelItems.map(([panel, label]) => this.panelToggle(panel, label))}
+				<span class="hold">
+					<button type="button" class="toggle" aria-pressed=${this.showPivot ? 'true' : 'false'} @click=${() => this.act({ action: 'pivot', keep: '1' })}>Pivot${this.showPivot ? eyeOpen : eyeShut}</button>
+				</span>
 			</cad-menu>` },
 			{ id: 'about', view: html`<button class="about" data-slot="about" type="button" @click=${() => this.act({ action: 'about' })}>About</button>` },
 		];

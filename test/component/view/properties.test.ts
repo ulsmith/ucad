@@ -29,6 +29,13 @@ test('properties show the selected solid, a thread, and a hinge', async () => {
 	panel.picked = [cube?.id || ''];
 	await paint();
 	expect(panel.shadowRoot?.textContent).toMatch(/Width|Cube|Block/);
+	panel.openPose = ['pivot'];
+	await paint();
+	const toggled: string[] = [];
+	panel.addEventListener('showpivot', () => toggled.push('pivot'));
+	(panel.shadowRoot?.querySelector('label.check input') as HTMLInputElement | null)?.dispatchEvent(new Event('change', { bubbles: true }));
+	expect(panel.shadowRoot?.textContent).toMatch(/Show pivot/);
+	expect(toggled).toEqual(['pivot']);
 	for (const id of ['fillet-1', 'thread-1', 'slice-1', 'shell-1', 'sheet-1', 'extrude-1', 'import-1', 'step-1', 'chamfer-1', 'cone-1', 'cylinder-1', 'sphere-1', 'tube-1', 'torus-1', 'prism-1', 'pyramid-1', 'flat-1', 'hole-1', 'cut-1', 'merge-1', 'loft-1', 'sketch-1', 'sketch-2']) {
 		panel.selected = id;
 		await paint();

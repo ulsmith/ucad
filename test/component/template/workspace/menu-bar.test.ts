@@ -122,7 +122,7 @@ test('the menu bar sends file, sketch, and view actions', async () => {
 	more?.click();
 	await paint();
 	window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
-	expect(actions.map((action) => action.action)).toEqual(expect.arrayContaining(['about', 'signin', 'new', 'forget-recent', 'panels', 'settings', 'open-drive', 'save-drive', 'undo', 'command', 'measure']));
+	expect(actions.map((action) => action.action)).toEqual(expect.arrayContaining(['about', 'signin', 'new', 'forget-recent', 'panels', 'settings', 'open-drive', 'save-drive', 'undo', 'command', 'measure', 'pivot']));
 	expect(actions.map((action) => action.command)).toEqual(expect.arrayContaining(['cube']));
 	expect(menus).toContain('file');
 	bar.remove();

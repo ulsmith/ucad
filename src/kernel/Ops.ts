@@ -465,7 +465,7 @@ function offsetFeature(document: CadDocument, op: Extract<Op, { type: 'offset' }
 		rx: pose.rx - current.rx,
 		ry: pose.ry - current.ry,
 		rz: pose.rz - current.rz,
-	}, pivot);
+	}, pivot, current);
 	feature.x = `${feature.id}.x`;
 	feature.y = `${feature.id}.y`;
 	feature.z = `${feature.id}.z`;

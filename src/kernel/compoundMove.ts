@@ -1,5 +1,5 @@
 import { roundMeasure } from '@/kernel/measure';
-import { composePlacements, identityPlacement } from '@/kernel/placementMath';
+import { composePlacements, identityPlacement, invertPlacementMatrix, multiplyPlacementMatrix, placementMatrix } from '@/kernel/placementMath';
 
 /**
  * A diff, intersect, or merge keeps the parts under it. Moving the group
@@ -65,17 +65,53 @@ function turnPoint(x, y, z, rx, ry, rz) {
 	return [x, y, z];
 }
 
-/** Spins a pose around a point, then slides it by the rest of the delta. */
+/** Rotation that takes the current Euler pose to the pose after the delta. */
+function turnSpin(current, delta) {
+	return multiplyPlacementMatrix(
+		placementMatrix({
+			rx: (current?.rx || 0) + (delta?.rx || 0),
+			ry: (current?.ry || 0) + (delta?.ry || 0),
+			rz: (current?.rz || 0) + (delta?.rz || 0),
+		}),
+		invertPlacementMatrix(placementMatrix({ rx: current?.rx || 0, ry: current?.ry || 0, rz: current?.rz || 0 })),
+	);
+}
+
+/** Spins a pose around a point, then slides it by the rest of the delta. The turn matches the new Rx, Ry and Rz, including a turn that follows an earlier one. */
 export function orbitPose(pose, delta, pivot) {
 	const origin = pivot || { x: 0, y: 0, z: 0 };
-	const [x, y, z] = turnPoint(pose.x - (origin.x || 0), pose.y - (origin.y || 0), pose.z - (origin.z || 0), delta.rx || 0, delta.ry || 0, delta.rz || 0);
+	const current = {
+		x: pose?.x || 0,
+		y: pose?.y || 0,
+		z: pose?.z || 0,
+		rx: pose?.rx || 0,
+		ry: pose?.ry || 0,
+		rz: pose?.rz || 0,
+	};
+	const next = {
+		rx: current.rx + (delta?.rx || 0),
+		ry: current.ry + (delta?.ry || 0),
+		rz: current.rz + (delta?.rz || 0),
+	};
+	let x = current.x;
+	let y = current.y;
+	let z = current.z;
+	if (delta?.rx || delta?.ry || delta?.rz) {
+		const spin = turnSpin(current, delta);
+		const relX = current.x - (origin.x || 0);
+		const relY = current.y - (origin.y || 0);
+		const relZ = current.z - (origin.z || 0);
+		x = spin[0] * relX + spin[1] * relY + spin[2] * relZ + (origin.x || 0);
+		y = spin[4] * relX + spin[5] * relY + spin[6] * relZ + (origin.y || 0);
+		z = spin[8] * relX + spin[9] * relY + spin[10] * relZ + (origin.z || 0);
+	}
 	return {
-		x: x + (origin.x || 0) + (delta.x || 0),
-		y: y + (origin.y || 0) + (delta.y || 0),
-		z: z + (origin.z || 0) + (delta.z || 0),
-		rx: (pose.rx || 0) + (delta.rx || 0),
-		ry: (pose.ry || 0) + (delta.ry || 0),
-		rz: (pose.rz || 0) + (delta.rz || 0),
+		x: x + (delta?.x || 0),
+		y: y + (delta?.y || 0),
+		z: z + (delta?.z || 0),
+		rx: next.rx,
+		ry: next.ry,
+		rz: next.rz,
 	};
 }
 
@@ -267,11 +303,11 @@ export function groupLeaves(features, id, seen = new Set()) {
 }
 
 /** A picked edge is stored in body axes, so it has to follow the solid it trims. */
-export function followTrims(features, movedIds, delta, pivot) {
-	shiftTrimPicks(features, movedIds, delta, pivot);
+export function followTrims(features, movedIds, delta, pivot, current = {}) {
+	shiftTrimPicks(features, movedIds, delta, pivot, current);
 }
 
-function shiftTrimPicks(features, movedIds, delta, pivot) {
+function shiftTrimPicks(features, movedIds, delta, pivot, current = {}) {
 	const moved = new Set(movedIds);
 	const turning = delta.rx || delta.ry || delta.rz;
 	for (const feature of features) {
@@ -279,15 +315,26 @@ function shiftTrimPicks(features, movedIds, delta, pivot) {
 		if (!trimFollows(features, feature, moved)) continue;
 		feature.edges = feature.edges.map((pick) => ({
 			...pick,
-			at: orbitPoint(pick.at, delta, pivot),
-			along: turning ? orbitDirection(pick.along, delta) : pick.along,
+			at: orbitPoint(pick.at, delta, pivot, current),
+			along: turning ? orbitDirection(pick.along, delta, current) : pick.along,
 		}));
 	}
 }
 
-function orbitPoint(point, delta, pivot) {
+function orbitPoint(point, delta, pivot, current) {
 	const origin = pivot || { x: 0, y: 0, z: 0 };
-	const [x, y, z] = turnPoint((point?.[0] || 0) - (origin.x || 0), (point?.[1] || 0) - (origin.y || 0), (point?.[2] || 0) - (origin.z || 0), delta.rx || 0, delta.ry || 0, delta.rz || 0);
+	const relX = (point?.[0] || 0) - (origin.x || 0);
+	const relY = (point?.[1] || 0) - (origin.y || 0);
+	const relZ = (point?.[2] || 0) - (origin.z || 0);
+	let x = relX;
+	let y = relY;
+	let z = relZ;
+	if (delta?.rx || delta?.ry || delta?.rz) {
+		const spin = turnSpin(current, delta);
+		x = spin[0] * relX + spin[1] * relY + spin[2] * relZ;
+		y = spin[4] * relX + spin[5] * relY + spin[6] * relZ;
+		z = spin[8] * relX + spin[9] * relY + spin[10] * relZ;
+	}
 	return [
 		roundMeasure(x + (origin.x || 0) + (delta.x || 0)),
 		roundMeasure(y + (origin.y || 0) + (delta.y || 0)),
@@ -295,8 +342,11 @@ function orbitPoint(point, delta, pivot) {
 	];
 }
 
-function orbitDirection(vector, delta) {
-	const [x, y, z] = turnPoint(vector?.[0] || 0, vector?.[1] || 0, vector?.[2] || 0, delta.rx || 0, delta.ry || 0, delta.rz || 0);
+function orbitDirection(vector, delta, current) {
+	const spin = turnSpin(current, delta);
+	const x = spin[0] * (vector?.[0] || 0) + spin[1] * (vector?.[1] || 0) + spin[2] * (vector?.[2] || 0);
+	const y = spin[4] * (vector?.[0] || 0) + spin[5] * (vector?.[1] || 0) + spin[6] * (vector?.[2] || 0);
+	const z = spin[8] * (vector?.[0] || 0) + spin[9] * (vector?.[1] || 0) + spin[10] * (vector?.[2] || 0);
 	const length = Math.hypot(x, y, z) || 1;
 	return [roundMeasure(x / length), roundMeasure(y / length), roundMeasure(z / length)];
 }
@@ -342,7 +392,7 @@ export function moveGroup(document, featureId, next, pivot) {
 		if (!member) continue;
 		writePose(parameters, member, orbitPose(readPose(member, parameters), delta, around));
 	}
-	shiftTrimPicks(features, leaves, delta, around);
+	shiftTrimPicks(features, leaves, delta, around, current);
 	writePose(parameters, feature, orbitPose(current, delta, around));
 	parameters[`${feature.id}.carried`] = 1;
 	return { ...document, features, parameters };

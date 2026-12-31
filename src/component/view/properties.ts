@@ -46,10 +46,11 @@ class CadProperties extends CustomHTMLElement {
 		this.openPose = ['position'];
 		this.openHeld = false;
 		this.locked = '';
+		this.showPivot = false;
 	}
 
 	static get observedProperties() {
-		return ['document', 'selected', 'picked', 'error', 'live', 'openPose', 'openHeld', 'people', 'owner', 'playSeconds', 'edgeMarks', 'locked'];
+		return ['document', 'selected', 'picked', 'error', 'live', 'openPose', 'openHeld', 'people', 'owner', 'playSeconds', 'edgeMarks', 'locked', 'showPivot'];
 	}
 
 	static template(this: CadProperties) {

@@ -39,6 +39,12 @@ export class CadPropertyPose extends CustomHTMLElement {
 						</button>
 						<cad-help .subject=${title} .text=${note}></cad-help>
 					</div>
+					${shown && id === 'pivot' ? html`
+						<label class="check">
+							<input type="checkbox" .checked=${!!this.page.showPivot} @change=${() => this.page.dispatchEvent(new CustomEvent('showpivot', { bubbles: true }))} />
+							Show pivot
+						</label>
+					` : ''}
 					${shown ? rows.map((field) => this.page.field(document, field)) : ''}
 				`;
 			})}

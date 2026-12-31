@@ -1,3 +1,9 @@
+# 0.2.3
+
+- Show or hide the pivot a part turns around, from View or from Pivot in Properties. The mark starts hidden
+- An assembly part turns around the centre of the whole assembly, the same point a drag uses
+- A later turn on another axis keeps that pivot still
+
 # 0.2.2
 
 - fix for a pivot on an assembly part failing because the assembly has no features to rebuild

@@ -1000,6 +1000,8 @@ test('the viewport turns a pivot, snaps a centre arc, and marks a picked solid',
 		sketchAnchor: { tool: string; start: { x: number; y: number }; end?: { x: number; y: number }; angle?: number } | null;
 		placer: { id: string; mesh: Mesh; local: boolean; spin: { rx: number; ry: number; rz: number }; company?: { id: string; mesh: Mesh }[] } | null;
 		parameters: Record<string, number>;
+		showPivot: boolean;
+		pivotMark: { x: number; y: number; z: number } | null;
 		gesture: Record<string, unknown> | null;
 		faceTriangle: number;
 		group: { traverse: (visit: (child: { userData?: { kind?: string }; raycast?: () => void }) => void) => void } | null;
@@ -1066,6 +1068,17 @@ test('the viewport turns a pivot, snaps a centre arc, and marks a picked solid',
 	canvas.dispatchEvent(pointer('pointerup', { button: 0, clientX: pivot.x + 24, clientY: pivot.y + 10 }));
 	view.move = '';
 	view.placer = null;
+	view.showPivot = true;
+	view.pivotMark = { x: 4, y: 5, z: 6 };
+	view.draw();
+	let marked = false;
+	view.group?.traverse((child: { userData?: { kind?: string }; position?: { x: number; y: number; z: number } }) => {
+		if (child.userData?.kind === 'pivot' && child.position?.x === 4) marked = true;
+	});
+	expect(marked).toBe(true);
+	view.showPivot = false;
+	view.pivotMark = null;
+	view.draw();
 	view.sketch = {
 		id: 'sketch-1',
 		plane: 'xy',

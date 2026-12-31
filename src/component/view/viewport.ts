@@ -62,6 +62,8 @@ class CadViewport extends CustomHTMLElement {
 		this.bodies = [];
 		this.ghosts = [];
 		this.move = '';
+		this.showPivot = false;
+		this.pivotMark = null;
 		this.placer = null;
 		this.placerToken = '';
 		this.bodyObjects = new Map();
@@ -85,7 +87,7 @@ class CadViewport extends CustomHTMLElement {
 	}
 
 	static get observedProperties() {
-		return ['mesh', 'layer', 'sketch', 'sketching', 'sheets', 'drafts', 'tool', 'selection', 'ends', 'compassFade', 'revision', 'face', 'faceStart', 'faceTriangle', 'placements', 'bodies', 'features', 'parameters', 'ghosts', 'move', 'placer', 'picked', 'clip', 'measure', 'measuring', 'section', 'sectionAt', 'sectionAxis', 'edgePick', 'edgeFeature', 'edgeMarks', 'grids', 'company', 'documentId', 'assembly', 'concealed'];
+		return ['mesh', 'layer', 'sketch', 'sketching', 'sheets', 'drafts', 'tool', 'selection', 'ends', 'compassFade', 'revision', 'face', 'faceStart', 'faceTriangle', 'placements', 'bodies', 'features', 'parameters', 'ghosts', 'move', 'showPivot', 'pivotMark', 'placer', 'picked', 'clip', 'measure', 'measuring', 'section', 'sectionAt', 'sectionAxis', 'edgePick', 'edgeFeature', 'edgeMarks', 'grids', 'company', 'documentId', 'assembly', 'concealed'];
 	}
 
 	static template(this: CadViewport) {
