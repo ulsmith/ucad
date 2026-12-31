@@ -1,3 +1,7 @@
+# 0.2.2
+
+- fix for a pivot on an assembly part failing because the assembly has no features to rebuild
+
 # 0.2.1
 
 - Large assemblies stay whole in the viewport, including the grid

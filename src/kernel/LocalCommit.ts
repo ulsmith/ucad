@@ -121,7 +121,9 @@ export async function commitDocument(document: CadDocument, ops: Op[], expected:
 	}
 	next.version = version;
 	next.updated = new Date().toISOString();
-	const geometry = ops.some(changesGeometry);
+	// An assembly has no feature tree. A pivot offset is a stored number, not a rebuild.
+	const storedParameters = isAssembly(next) && ops.length > 0 && ops.every((op) => op.type === 'set');
+	const geometry = ops.some(changesGeometry) && !storedParameters;
 	const placeOnly = ops.length === 1 && ops[0].type === 'place';
 	const placeInstance = placeOnly && ops[0].type === 'place' && !!ops[0].instance;
 	const arranged = ops.length > 0 && ops.every(arranges);
@@ -165,7 +167,7 @@ export async function replayDocument(document: CadDocument, op: Op, version: num
 	}
 	next.version = version;
 	next.updated = new Date().toISOString();
-	if (op.type === 'place' || arranges(op) || !changesGeometry(op)) {
+	if (op.type === 'place' || arranges(op) || !changesGeometry(op) || (op.type === 'set' && isAssembly(next))) {
 		clearSlice(next);
 		if (op.type === 'place') next.layer = sectionLayer(next);
 		return next;

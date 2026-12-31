@@ -162,6 +162,11 @@ test('a failed replay, a moved body, and an assembly mesh still export', async (
 	expect(placed.reply.instances?.[0].bodies[0].mesh).toBeUndefined();
 	expect(placed.stored.instances?.[0].bodies[0].mesh?.indices).toEqual(mesh.indices);
 	expect(placed.stored.instances?.[0].bodies[0].mesh?.positions).toBe(assembly.instances[0].bodies[0].mesh?.positions);
+	const pivoted = await commitDocument(placed.stored, [{ type: 'set', name: 'inst-1.px', value: 20 }], placed.stored.version, false);
+	expect(pivoted.stored.parameters['inst-1.px']).toBe(20);
+	expect(pivoted.reply.instances?.[0].bodies[0].mesh?.indices).toEqual(mesh.indices);
+	const undone = await replayDocument(pivoted.stored, pivoted.recorded[0].undo, placed.stored.version);
+	expect(undone.parameters['inst-1.px'] || 0).toBe(0);
 	await expect(importPart('part-9', applyCommand(createBlank('part-9', 'Block'), { command: 'cube' }))).resolves.toMatchObject({ id: 'part-9' });
 });
 
