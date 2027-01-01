@@ -81,7 +81,7 @@
     {
       "title": "Tangent",
       "figure": "draw.svg",
-      "rule": "Tangent makes a line touch a circle, or two circles touch. The first stays. The second moves and keeps its size.",
+      "rule": "Tangent makes a line meet a circle, or two circles touch. The first stays. The second moves. If a lock or another constraint holds the join, the free side still becomes tangent.",
       "steps": [
         { "tool": "tangent", "text": "Constraints, Tangent. Click the line and the circle, or two circles." }
       ]

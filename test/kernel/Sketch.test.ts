@@ -427,6 +427,73 @@ test('a tangent line slides to the circle and keeps its length', () => {
 	expect(document.parameters['sketch-1.line-1.y1']).toBeCloseTo(8);
 });
 
+test('a tangent line meets the circle when the circle is the driver', () => {
+	let document = drawing();
+	const sketch = sketchOf(document).id;
+	document = editSketch(document, { sketch, circle: { x: 10, y: 8, radius: 2 } });
+	document = editSketch(document, { sketch, line: { x1: 1, y1: 12, x2: 6, y2: 12 } });
+	document = editSketch(document, { sketch, constraint: { type: 'tangent', a: 'circle-1-e0', b: 'line-1-e0' } });
+	document = solveSketch(document, ['sketch-1:circle-1'], true);
+	expect(document.parameters['sketch-1.circle-1.x']).toBeCloseTo(10);
+	expect(document.parameters['sketch-1.circle-1.y']).toBeCloseTo(8);
+	expect(document.parameters['sketch-1.line-1.x1']).toBeCloseTo(1);
+	expect(document.parameters['sketch-1.line-1.y1']).toBeCloseTo(10);
+	expect(document.parameters['sketch-1.line-1.x2']).toBeCloseTo(10);
+	expect(document.parameters['sketch-1.line-1.y2']).toBeCloseTo(10);
+	expect(Math.hypot(document.parameters['sketch-1.line-1.x2'] - 10, document.parameters['sketch-1.line-1.y2'] - 8)).toBeCloseTo(2);
+});
+
+test('a tangent circle meets the line when the line is the driver', () => {
+	let document = drawing();
+	const sketch = sketchOf(document).id;
+	document = editSketch(document, { sketch, circle: { x: 10, y: 8, radius: 2 } });
+	document = editSketch(document, { sketch, line: { x1: 1, y1: 12, x2: 6, y2: 12 } });
+	document = editSketch(document, { sketch, constraint: { type: 'tangent', a: 'line-1-e0', b: 'circle-1-e0' } });
+	document = solveSketch(document, ['sketch-1:line-1'], true);
+	expect(document.parameters['sketch-1.line-1.x1']).toBeCloseTo(1);
+	expect(document.parameters['sketch-1.line-1.y1']).toBeCloseTo(12);
+	expect(document.parameters['sketch-1.line-1.x2']).toBeCloseTo(6);
+	expect(document.parameters['sketch-1.line-1.y2']).toBeCloseTo(12);
+	expect(document.parameters['sketch-1.circle-1.radius']).toBeCloseTo(2);
+	expect(document.parameters['sketch-1.circle-1.x']).toBeCloseTo(6);
+	expect(Math.abs(document.parameters['sketch-1.circle-1.y'] - 12)).toBeCloseTo(2);
+	expect(Math.hypot(document.parameters['sketch-1.line-1.x2'] - document.parameters['sketch-1.circle-1.x'], document.parameters['sketch-1.line-1.y2'] - document.parameters['sketch-1.circle-1.y'])).toBeCloseTo(2);
+});
+
+test('a locked circle stays while the tangent line meets it', () => {
+	let document = drawing();
+	const sketch = sketchOf(document).id;
+	document = editSketch(document, { sketch, circle: { x: 10, y: 8, radius: 2 } });
+	document = editSketch(document, { sketch, line: { x1: 1, y1: 12, x2: 6, y2: 12 } });
+	document = editSketch(document, { sketch, constraint: { type: 'lock', point: 'circle-1-c' } });
+	document = editSketch(document, { sketch, constraint: { type: 'tangent', a: 'circle-1-e0', b: 'line-1-e0' } });
+	document = solveSketch(document, ['sketch-1:circle-1'], true);
+	expect(document.parameters['sketch-1.circle-1.x']).toBeCloseTo(10);
+	expect(document.parameters['sketch-1.circle-1.y']).toBeCloseTo(8);
+	expect(document.parameters['sketch-1.line-1.x2']).toBeCloseTo(10);
+	expect(document.parameters['sketch-1.line-1.y2']).toBeCloseTo(10);
+});
+
+test('two locked circles stay while the tangent line meets both', () => {
+	let document = drawing();
+	const sketch = sketchOf(document).id;
+	document = editSketch(document, { sketch, circle: { x: 20, y: 20, radius: 5 } });
+	document = editSketch(document, { sketch, circle: { x: 50, y: 20, radius: 5 } });
+	document = editSketch(document, { sketch, line: { x1: 22, y1: 28, x2: 46, y2: 28 } });
+	document = editSketch(document, { sketch, constraint: { type: 'lock', point: 'circle-1-c' } });
+	document = editSketch(document, { sketch, constraint: { type: 'lock', point: 'circle-2-c' } });
+	document = editSketch(document, { sketch, constraint: { type: 'tangent', a: 'circle-1-e0', b: 'line-1-e0' } });
+	document = solveSketch(document, ['sketch-1:circle-1'], true);
+	document = editSketch(document, { sketch, constraint: { type: 'tangent', a: 'circle-2-e0', b: 'line-1-e0' } });
+	document = solveSketch(document, ['sketch-1:circle-2'], true);
+	expect(document.parameters['sketch-1.circle-1.x']).toBeCloseTo(20);
+	expect(document.parameters['sketch-1.circle-2.x']).toBeCloseTo(50);
+	expect(document.parameters['sketch-1.line-1.x1']).toBeCloseTo(20);
+	expect(document.parameters['sketch-1.line-1.y1']).toBeCloseTo(25);
+	expect(document.parameters['sketch-1.line-1.x2']).toBeCloseTo(50);
+	expect(document.parameters['sketch-1.line-1.y2']).toBeCloseTo(25);
+});
+
 test('a tangent circle moves to touch the other circle and keeps its radius', () => {
 	let document = drawing();
 	const sketch = sketchOf(document).id;

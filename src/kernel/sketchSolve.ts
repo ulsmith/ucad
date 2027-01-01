@@ -364,17 +364,19 @@ export function shareCenter(sketch: SketchFeature, slaveId: string, masterId: st
 	shiftItem(sketch, slaveId, master.x - slave.x, master.y - slave.y);
 }
 
-/** Moves the slave so it touches the master, and keeps both sizes. */
+/** Moves the slave so it meets the master. Circles keep their radius. */
 export function touch(sketch: SketchFeature, slaveId: string, masterId: string): void {
 	const slave = requireEntity(sketch, slaveId);
 	const master = requireEntity(sketch, masterId);
 	if (slave.type === 'circle' && master.type === 'line') {
 		sitOnLine(sketch, slave, master);
+		meetCircleToLine(sketch, slave, master);
 
 		return;
 	}
 	if (slave.type === 'line' && master.type === 'circle') {
 		slideToCircle(sketch, slave, master);
+		meetLineToCircle(sketch, slave, master);
 
 		return;
 	}
@@ -415,6 +417,52 @@ export function slideToCircle(sketch: SketchFeature, line: SketchLine, circle: E
 	shiftItem(sketch, line.id, nx * (signed - side * circle.radius), ny * (signed - side * circle.radius));
 }
 
+/** Where the circle centre lands on the line, as a 0–1 place along the segment. */
+export function lineCirclePlace(sketch: SketchFeature, line: SketchLine, circle: Extract<SketchEntity, { type: 'circle' }>): { t: number; span: number; x: number; y: number } {
+	const start = point(sketch, line.a);
+	const end = point(sketch, line.b);
+	const center = point(sketch, circle.center);
+	const dx = end.x - start.x;
+	const dy = end.y - start.y;
+	const span = Math.hypot(dx, dy) || 1e-9;
+	const t = ((center.x - start.x) * dx + (center.y - start.y) * dy) / (span * span);
+	return { t, span, x: start.x + t * dx, y: start.y + t * dy };
+}
+
+/** Moves the free line end onto the circle when the touch point is off the segment. */
+export function meetLineToCircle(sketch: SketchFeature, line: SketchLine, circle: Extract<SketchEntity, { type: 'circle' }>): void {
+	const place = lineCirclePlace(sketch, line, circle);
+	if (place.t >= 0 && place.t <= 1) return;
+
+	const end = point(sketch, place.t < 0 ? line.a : line.b);
+	if (end.fixed) return;
+
+	end.x = place.x;
+	end.y = place.y;
+}
+
+/** Moves the circle along the line until it meets the nearer line end. */
+export function meetCircleToLine(sketch: SketchFeature, circle: Extract<SketchEntity, { type: 'circle' }>, line: SketchLine): void {
+	const place = lineCirclePlace(sketch, line, circle);
+	if (place.t >= 0 && place.t <= 1) return;
+
+	const end = point(sketch, place.t < 0 ? line.a : line.b);
+	shiftItem(sketch, circle.id, end.x - place.x, end.y - place.y);
+}
+
+/** True when a tangent line still stops short of its circle. */
+export function lineMissesTangent(sketch: SketchFeature, line: SketchLine): boolean {
+	for (const constraint of sketch.constraints) {
+		if (constraint.type !== 'tangent') continue;
+		if (constraint.a !== line.id && constraint.b !== line.id) continue;
+		const other = requireEntity(sketch, constraint.a === line.id ? constraint.b : constraint.a);
+		if (other.type !== 'circle') continue;
+		const place = lineCirclePlace(sketch, line, other);
+		if (place.t < -1e-6 || place.t > 1 + 1e-6) return true;
+	}
+	return false;
+}
+
 /** Moves a circle so it touches the other circle, and keeps both radii. */
 export function sitOnCircle(sketch: SketchFeature, slave: Extract<SketchEntity, { type: 'circle' }>, master: Extract<SketchEntity, { type: 'circle' }>): void {
 	const from = point(sketch, master.center);
@@ -444,6 +492,7 @@ export function keepSizes(sketch: SketchFeature, drive: Set<string>): KeepSize {
 		if (owner && drive.has(`${sketch.id}:${owner.id}`)) continue;
 
 		if (owner && rigid(owner)) continue;
+		if (entity.type === 'line' && lineMissesTangent(sketch, entity)) continue;
 		if (entity.type === 'line') keep.lines.push({ id: entity.id, length: lengthOf(sketch, entity) });
 		if (entity.type === 'circle') keep.circles.push({ id: entity.id, radius: entity.radius });
 		if (entity.type === 'arc') keep.arcs.push({ id: entity.id, sagitta: entity.sagitta });
@@ -599,7 +648,11 @@ export function evaluate(sketch: SketchFeature, parameters: Parameters, keep?: K
 			const scale = Math.max(lengthOf(sketch, first), lengthOf(sketch, second), 1);
 			residuals.push(wrap(angleOf(sketch, second) - angleOf(sketch, first) - (measure(constraint.value, parameters) * Math.PI) / 180) * scale);
 		}
-		if (constraint.type === 'tangent') residuals.push(tangentResidual(sketch, constraint.a, constraint.b));
+		if (constraint.type === 'tangent') {
+			residuals.push(tangentResidual(sketch, constraint.a, constraint.b));
+			const meet = tangentMeetResidual(sketch, constraint.a, constraint.b);
+			if (meet !== null) residuals.push(meet);
+		}
 		if (constraint.type === 'parallel') residuals.push(directionResidual(sketch, constraint.a, constraint.b, 'parallel'));
 		if (constraint.type === 'perpendicular') residuals.push(directionResidual(sketch, constraint.a, constraint.b, 'perpendicular'));
 		if (constraint.type === 'concentric') {
@@ -702,6 +755,26 @@ export function tangentResidual(sketch: SketchFeature, aId: string, bId: string)
 		return Math.min(external, internal);
 	}
 	throw new RebuildError('Tangent needs a line and a circle, or two circles');
+}
+
+/** Gap along the line when the touch point is off the segment. Null when this tangent is two circles. */
+export function tangentMeetResidual(sketch: SketchFeature, aId: string, bId: string): number | null {
+	const a = requireEntity(sketch, aId);
+	const b = requireEntity(sketch, bId);
+	const line = a.type === 'line' ? a : b.type === 'line' ? b : null;
+	const circle = a.type === 'circle' ? a : b.type === 'circle' ? b : null;
+	if (!line || !circle) return null;
+
+	const start = point(sketch, line.a);
+	const end = point(sketch, line.b);
+	const center = point(sketch, circle.center);
+	const place = lineCirclePlace(sketch, line, circle);
+	if (place.t >= 0 && place.t <= 1) return 0;
+
+	const nearerFixed = place.t < 0 ? start.fixed : end.fixed;
+	if (nearerFixed && center.fixed) return 0;
+
+	return place.t < 0 ? place.t * place.span : (place.t - 1) * place.span;
 }
 
 export function levenberg(jacobian: number[][], residuals: number[], lambda: number): number[] | null {
