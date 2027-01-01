@@ -1,3 +1,7 @@
+# 0.2.5
+
+- Tangent makes a line meet a circle. The first pick stays. The second moves
+
 # 0.2.4
 
 - Tangent keeps the first pick still. The second line or circle moves
