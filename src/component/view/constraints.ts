@@ -99,7 +99,8 @@ export class CadConstraints extends CustomHTMLElement {
 			}
 		}
 		if (type === 'tangent') {
-			if (lines[0] && circles[0]) constraint = { type, a: lines[0].id, b: circles[0].id };
+			const pair = entities.filter((entity) => entity.type === 'line' || entity.type === 'circle');
+			if (pair.length >= 2 && pair[0].type !== pair[1].type) constraint = { type, a: pair[0].id, b: pair[1].id };
 			else if (circles.length >= 2) constraint = { type, a: circles[0].id, b: circles[1].id };
 			else {
 				this.page.waitConstraint('Tangent needs a line and a circle, or two circles. Click them.');

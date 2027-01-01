@@ -1,3 +1,7 @@
+# 0.2.4
+
+- Tangent keeps the first pick still. The second line or circle moves
+
 # 0.2.3
 
 - Show or hide the pivot a part turns around, from View or from Pivot in Properties. The mark starts hidden
