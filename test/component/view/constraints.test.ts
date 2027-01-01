@@ -110,6 +110,43 @@ test('sketch constraints wait for a pick, then apply once the sketch has lines',
 	}
 });
 
+test('tangent keeps the first pick and moves the second', async () => {
+	const page = await guestPage();
+	try {
+		const document = await seedCube(page);
+		const sketch = document.features.find((feature) => feature.type === 'sketch');
+		page.beginSketch(sketch?.id || '');
+		page.onSketch({ detail: { circle: { x: 20, y: 40, radius: 8 } } });
+		await settled(page);
+		page.onSketch({ detail: { line: { x1: 8, y1: 52, x2: 36, y2: 51 } } });
+		await settled(page);
+		const drawn = (page.document?.features || []).find((feature) => feature.type === 'sketch') as {
+			id?: string;
+			entities?: { id: string; type: string }[];
+		};
+		const circle = (drawn.entities || []).find((entity) => entity.type === 'circle');
+		const line = (drawn.entities || []).find((entity) => entity.type === 'line');
+		const sketchId = drawn.id || 'sketch-1';
+		page.selection = { points: [], entities: [line?.id || ''] };
+		page.addConstraint('horizontal');
+		await settled(page);
+		page.selection = { points: [], entities: [circle?.id || '', line?.id || ''] };
+		page.addConstraint('tangent');
+		await settled(page);
+		const held = ((page.document?.features || []).find((feature) => feature.type === 'sketch') as { constraints?: { type: string; a?: string; b?: string }[] }).constraints || [];
+		const tangent = held.find((constraint) => constraint.type === 'tangent');
+		const parameters = (page.document as { parameters?: Record<string, number> } | null)?.parameters || {};
+		expect(tangent).toMatchObject({ a: circle?.id, b: line?.id });
+		expect(parameters[`${sketchId}.circle-1.x`]).toBeCloseTo(20);
+		expect(parameters[`${sketchId}.circle-1.y`]).toBeCloseTo(40);
+		expect(parameters[`${sketchId}.line-1.y1`]).toBeCloseTo(parameters[`${sketchId}.line-1.y2`] || 0);
+		expect(Math.abs((parameters[`${sketchId}.line-1.y1`] || 0) - 40)).toBeCloseTo(8);
+	} finally {
+		await settled(page);
+		page.remove();
+	}
+});
+
 test('solid ties wait for two solids, then pin and drop a lock', async () => {
 	const page = await guestPage();
 	try {
