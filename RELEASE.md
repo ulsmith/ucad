@@ -1,3 +1,7 @@
+# 0.2.6
+
+- Moving a sketch item makes the constrained items connected to it follow. Locked items stay
+
 # 0.2.5
 
 - Tangent makes a line meet a circle. The first pick stays. The second moves

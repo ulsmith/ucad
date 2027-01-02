@@ -14,6 +14,8 @@ import { point, requireEntity, requireCircle, centered } from './sketchShared';
 import { requireRound } from './sketchEdit';
 
 export type KeepSize = { lines: { id: string; length: number }[]; circles: { id: string; radius: number }[]; arcs: { id: string; sagitta: number }[] };
+export type TangentSide = Map<string, number>;
+export type TangentJoin = { id: string; end: 'a' | 'b' };
 
 /**
  * Solves each sketch. Items named in `drive` keep the sizes just edited, and the rest follow.
@@ -23,13 +25,16 @@ export function solveSketch(document: CadDocument, drive: string[] = [], settle 
 	const heldDrive = new Set(drive);
 	for (const feature of document.features) {
 		if (feature.type !== 'sketch') continue;
+		const joins = tangentJoins(feature);
 		layoutItems(feature, document.parameters);
+		const sides = tangentSides(feature);
 		const driving = [...heldDrive].some((id) => id.startsWith(`${feature.id}:`));
 		if (driving) followSketch(feature, heldDrive, document.parameters, settle);
 		const held = [...rigidPointIds(feature), ...drivePointIds(feature, heldDrive)].map((id) => feature.points.find((item) => item.id === id)).filter((item): item is SketchPoint => !!item && !item.fixed);
 		for (const item of held) item.fixed = true;
 		try {
-			solveOne(feature, document.parameters, heldDrive, driving ? keepSizes(feature, heldDrive) : undefined);
+			solveOne(feature, document.parameters, heldDrive, driving ? keepSizes(feature, heldDrive, sides) : undefined, sides);
+			if (driving) joinTangentEnds(feature, joins);
 			feature.free = freedomOf(feature, document.parameters);
 		} finally {
 			for (const item of held) item.fixed = false;
@@ -61,12 +66,12 @@ export function followSketch(sketch: SketchFeature, drive: Set<string>, paramete
 		if (constraint.line) holdGeometry(sketch, constraint.line, held);
 	}
 	for (let pass = 0; pass < 4; pass++) {
-		for (const constraint of sketch.constraints) followOne(sketch, constraint, held, parameters, settle);
+		for (const constraint of sketch.constraints) followOne(sketch, constraint, held, drive, parameters, settle);
 	}
 }
 
 /** Applies one constraint by moving the free side. */
-export function followOne(sketch: SketchFeature, constraint: SketchConstraint, held: Set<string>, parameters: Parameters, settle: boolean): void {
+export function followOne(sketch: SketchFeature, constraint: SketchConstraint, held: Set<string>, drive: Set<string>, parameters: Parameters, settle: boolean): void {
 
 	if (constraint.type === 'lock') return;
 
@@ -83,27 +88,27 @@ export function followOne(sketch: SketchFeature, constraint: SketchConstraint, h
 		return;
 	}
 	if (constraint.type === 'coincident') {
-		followPair(sketch, constraint.a, constraint.b, held, (slave, master) => meetPoint(sketch, slave, master));
+		followPair(sketch, constraint.a, constraint.b, held, drive, (slave, master) => meetPoint(sketch, slave, master));
 
 		return;
 	}
 	if (constraint.type === 'distance' && constraint.b) {
-		followPair(sketch, constraint.a, constraint.b, held, (slave, master) => placeDistance(sketch, slave, master, measure(constraint.value, parameters)));
+		followPair(sketch, constraint.a, constraint.b, held, drive, (slave, master) => placeDistance(sketch, slave, master, measure(constraint.value, parameters)));
 
 		return;
 	}
 	if (constraint.type === 'equal') {
-		followPair(sketch, constraint.a, constraint.b, held, (slave, master) => matchSize(sketch, slave, master));
+		followPair(sketch, constraint.a, constraint.b, held, drive, (slave, master) => matchSize(sketch, slave, master));
 
 		return;
 	}
 	if (constraint.type === 'parallel' || constraint.type === 'perpendicular') {
-		followPair(sketch, constraint.a, constraint.b, held, (slave, master) => aimLine(sketch, lineOf(sketch, slave), lineOf(sketch, master), constraint.type === 'perpendicular'));
+		followPair(sketch, constraint.a, constraint.b, held, drive, (slave, master) => aimLine(sketch, lineOf(sketch, slave), lineOf(sketch, master), constraint.type === 'perpendicular'));
 
 		return;
 	}
 	if (constraint.type === 'angle') {
-		followPair(sketch, constraint.a, constraint.b, held, (slave, master) => {
+		followPair(sketch, constraint.a, constraint.b, held, drive, (slave, master) => {
 			const turn = (measure(constraint.value, parameters) * Math.PI) / 180;
 			const masterLine = lineOf(sketch, master);
 			const slaveLine = lineOf(sketch, slave);
@@ -114,11 +119,11 @@ export function followOne(sketch: SketchFeature, constraint: SketchConstraint, h
 		return;
 	}
 	if (constraint.type === 'concentric') {
-		followPair(sketch, constraint.a, constraint.b, held, (slave, master) => shareCenter(sketch, slave, master));
+		followPair(sketch, constraint.a, constraint.b, held, drive, (slave, master) => shareCenter(sketch, slave, master));
 
 		return;
 	}
-	if (constraint.type === 'tangent') followPair(sketch, constraint.a, constraint.b, held, (slave, master) => touch(sketch, slave, master));
+	if (constraint.type === 'tangent') followPair(sketch, constraint.a, constraint.b, held, drive, (slave, master) => touch(sketch, slave, master));
 }
 
 /** Turns or resizes a one-item line or circle, unless an edit is holding it. */
@@ -134,7 +139,24 @@ export function followHeldLine(sketch: SketchFeature, id: string, held: Set<stri
 }
 
 /** Moves the free side of a two-item constraint. The first pick stays when neither side is held. */
-export function followPair(sketch: SketchFeature, a: string, b: string, held: Set<string>, move: (slave: string, master: string) => void): void {
+export function followPair(sketch: SketchFeature, a: string, b: string, held: Set<string>, drive: Set<string>, move: (slave: string, master: string) => void): void {
+	const stuckA = geometryStuck(sketch, a, drive);
+	const stuckB = geometryStuck(sketch, b, drive);
+	if (stuckA && stuckB) return;
+
+	if (stuckB && !stuckA) {
+		move(a, b);
+		holdGeometry(sketch, a, held);
+
+		return;
+	}
+
+	if (stuckA && !stuckB) {
+		move(b, a);
+		holdGeometry(sketch, b, held);
+
+		return;
+	}
 	const holdA = geometryHeld(sketch, a, held);
 	const holdB = geometryHeld(sketch, b, held);
 	if (holdA && holdB) return;
@@ -148,6 +170,18 @@ export function followPair(sketch: SketchFeature, a: string, b: string, held: Se
 	move(b, a);
 	holdGeometry(sketch, a, held);
 	holdGeometry(sketch, b, held);
+}
+
+/** True when a drag, lock, or rigid shape is holding this point or entity still. */
+export function geometryStuck(sketch: SketchFeature, geometryId: string, drive: Set<string>): boolean {
+	const owner = itemOwning(sketch, geometryId);
+
+	if (owner && rigid(owner)) return true;
+
+	if (owner && drive.has(`${sketch.id}:${owner.id}`)) return true;
+
+	const points = itemPoints(sketch, geometryId);
+	return points.length > 0 && points.every((item) => item.fixed);
 }
 
 /** True when this point or entity belongs to a driven, locked, or rigid item. */
@@ -450,13 +484,22 @@ export function meetCircleToLine(sketch: SketchFeature, circle: Extract<SketchEn
 	shiftItem(sketch, circle.id, end.x - place.x, end.y - place.y);
 }
 
-/** True when a tangent line still stops short of its circle. */
-export function lineMissesTangent(sketch: SketchFeature, line: SketchLine): boolean {
+/** True when a tangent line still misses its circle, or the touch is off the segment. */
+export function lineMissesTangent(sketch: SketchFeature, line: SketchLine, sides?: TangentSide): boolean {
+	const start = point(sketch, line.a);
+	const end = point(sketch, line.b);
+	const dx = end.x - start.x;
+	const dy = end.y - start.y;
+	const span = Math.hypot(dx, dy) || 1e-9;
 	for (const constraint of sketch.constraints) {
 		if (constraint.type !== 'tangent') continue;
 		if (constraint.a !== line.id && constraint.b !== line.id) continue;
 		const other = requireEntity(sketch, constraint.a === line.id ? constraint.b : constraint.a);
 		if (other.type !== 'circle') continue;
+		const center = point(sketch, other.center);
+		const signed = ((center.y - start.y) * dx - (center.x - start.x) * dy) / span;
+		const side = sides?.get(constraint.id) || Math.sign(signed) || 1;
+		if (Math.abs(signed - side * other.radius) > 1e-3) return true;
 		const place = lineCirclePlace(sketch, line, other);
 		if (place.t < -1e-6 || place.t > 1 + 1e-6) return true;
 	}
@@ -482,7 +525,7 @@ export function sitOnCircle(sketch: SketchFeature, slave: Extract<SketchEntity, 
 }
 
 /** Sizes a driven solve should keep on items that are not the driver. */
-export function keepSizes(sketch: SketchFeature, drive: Set<string>): KeepSize {
+export function keepSizes(sketch: SketchFeature, drive: Set<string>, sides?: TangentSide): KeepSize {
 	const keep: KeepSize = { lines: [], circles: [], arcs: [] };
 	if (!usesItems(sketch)) return keep;
 
@@ -492,7 +535,7 @@ export function keepSizes(sketch: SketchFeature, drive: Set<string>): KeepSize {
 		if (owner && drive.has(`${sketch.id}:${owner.id}`)) continue;
 
 		if (owner && rigid(owner)) continue;
-		if (entity.type === 'line' && lineMissesTangent(sketch, entity)) continue;
+		if (entity.type === 'line' && lineMissesTangent(sketch, entity, sides)) continue;
 		if (entity.type === 'line') keep.lines.push({ id: entity.id, length: lengthOf(sketch, entity) });
 		if (entity.type === 'circle') keep.circles.push({ id: entity.id, radius: entity.radius });
 		if (entity.type === 'arc') keep.arcs.push({ id: entity.id, sagitta: entity.sagitta });
@@ -500,7 +543,7 @@ export function keepSizes(sketch: SketchFeature, drive: Set<string>): KeepSize {
 	return keep;
 }
 
-export function solveOne(sketch: SketchFeature, parameters: Parameters, drive: Set<string>, keep?: KeepSize) {
+export function solveOne(sketch: SketchFeature, parameters: Parameters, drive: Set<string>, keep?: KeepSize, sides?: TangentSide) {
 	applyLocks(sketch);
 	applyDrivers(sketch, parameters);
 	const locked = placeCentered(sketch, parameters);
@@ -508,10 +551,10 @@ export function solveOne(sketch: SketchFeature, parameters: Parameters, drive: S
 		const variables = collectVariables(sketch, drive);
 		if (!variables.length) return;
 		let lambda = 1e-2;
-		let error = residualSize(sketch, parameters, keep);
+		let error = residualSize(sketch, parameters, keep, sides);
 		for (let iteration = 0; iteration < 60; iteration++) {
 			if (error < 1e-4) return;
-			const { residuals, jacobian } = differentiate(sketch, parameters, variables, keep);
+			const { residuals, jacobian } = differentiate(sketch, parameters, variables, keep, sides);
 			const step = levenberg(jacobian, residuals, lambda);
 			if (!step) {
 				lambda = Math.min(lambda * 4, 1e6);
@@ -520,7 +563,7 @@ export function solveOne(sketch: SketchFeature, parameters: Parameters, drive: S
 			const snapshot = takeSnapshot(sketch);
 			applyStep(sketch, variables, step);
 			applyDrivers(sketch, parameters);
-			const next = residualSize(sketch, parameters, keep);
+			const next = residualSize(sketch, parameters, keep, sides);
 			if (next < error) {
 				error = next;
 				lambda = Math.max(lambda * 0.3, 1e-6);
@@ -604,20 +647,20 @@ export function collectVariables(sketch: SketchFeature, drive: Set<string> = new
 
 export type Variable = { kind: 'x'; point: string } | { kind: 'y'; point: string } | { kind: 'radius'; circle: string } | { kind: 'sagitta'; arc: string };
 
-export function differentiate(sketch: SketchFeature, parameters: Parameters, variables: Variable[], keep?: KeepSize) {
-	const residuals = evaluate(sketch, parameters, keep);
+export function differentiate(sketch: SketchFeature, parameters: Parameters, variables: Variable[], keep?: KeepSize, sides?: TangentSide) {
+	const residuals = evaluate(sketch, parameters, keep, sides);
 	const jacobian = residuals.map(() => Array(variables.length).fill(0));
 	const snapshot = takeSnapshot(sketch);
 	for (let column = 0; column < variables.length; column++) {
 		applyStep(sketch, [variables[column]], [1e-6]);
-		const shifted = evaluate(sketch, parameters, keep);
+		const shifted = evaluate(sketch, parameters, keep, sides);
 		for (let row = 0; row < shifted.length; row++) jacobian[row][column] = (shifted[row] - residuals[row]) / 1e-6;
 		restoreSnapshot(sketch, snapshot);
 	}
 	return { residuals, jacobian };
 }
 
-export function evaluate(sketch: SketchFeature, parameters: Parameters, keep?: KeepSize): number[] {
+export function evaluate(sketch: SketchFeature, parameters: Parameters, keep?: KeepSize, sides?: TangentSide): number[] {
 	const residuals: number[] = [];
 	for (const constraint of sketch.constraints) {
 		if (constraint.type === 'horizontal') residuals.push(point(sketch, lineOf(sketch, constraint.line).b).y - point(sketch, lineOf(sketch, constraint.line).a).y);
@@ -649,7 +692,7 @@ export function evaluate(sketch: SketchFeature, parameters: Parameters, keep?: K
 			residuals.push(wrap(angleOf(sketch, second) - angleOf(sketch, first) - (measure(constraint.value, parameters) * Math.PI) / 180) * scale);
 		}
 		if (constraint.type === 'tangent') {
-			residuals.push(tangentResidual(sketch, constraint.a, constraint.b));
+			residuals.push(tangentResidual(sketch, constraint.a, constraint.b, sides?.get(constraint.id)));
 			const meet = tangentMeetResidual(sketch, constraint.a, constraint.b);
 			if (meet !== null) residuals.push(meet);
 		}
@@ -730,7 +773,7 @@ export function matrixRank(matrix: number[][]): number {
 	return rank;
 }
 
-export function tangentResidual(sketch: SketchFeature, aId: string, bId: string): number {
+export function tangentResidual(sketch: SketchFeature, aId: string, bId: string, side?: number): number {
 	const a = requireEntity(sketch, aId);
 	const b = requireEntity(sketch, bId);
 	const line = a.type === 'line' ? a : b.type === 'line' ? b : null;
@@ -743,8 +786,8 @@ export function tangentResidual(sketch: SketchFeature, aId: string, bId: string)
 		const dy = end.y - start.y;
 		const span = Math.hypot(dx, dy) || 1e-9;
 		const signed = ((center.y - start.y) * dx - (center.x - start.x) * dy) / span;
-		const side = Math.sign(signed) || 1;
-		return signed - side * circles[0].radius;
+		const keep = side || Math.sign(signed) || 1;
+		return signed - keep * circles[0].radius;
 	}
 	if (a.type === 'circle' && b.type === 'circle') {
 		const ca = point(sketch, a.center);
@@ -752,9 +795,82 @@ export function tangentResidual(sketch: SketchFeature, aId: string, bId: string)
 		const distance = Math.hypot(ca.x - cb.x, ca.y - cb.y);
 		const external = Math.abs(distance - (a.radius + b.radius));
 		const internal = Math.abs(distance - Math.abs(a.radius - b.radius));
+		if (side === 1) return external;
+		if (side === -1) return internal;
 		return Math.min(external, internal);
 	}
 	throw new RebuildError('Tangent needs a line and a circle, or two circles');
+}
+
+/** Sides each tangent is on before a move, so a solve keeps that side. */
+export function tangentSides(sketch: SketchFeature): TangentSide {
+	const sides: TangentSide = new Map();
+	for (const constraint of sketch.constraints) {
+		if (constraint.type !== 'tangent') continue;
+		const a = sketch.entities.find((entity) => entity.id === constraint.a);
+		const b = sketch.entities.find((entity) => entity.id === constraint.b);
+		if (!a || !b) continue;
+		const line = a.type === 'line' ? a : b.type === 'line' ? b : null;
+		const circles = [a, b].filter((entity) => entity.type === 'circle');
+		if (line && circles.length === 1 && circles[0].type === 'circle') {
+			const center = point(sketch, circles[0].center);
+			const start = point(sketch, line.a);
+			const end = point(sketch, line.b);
+			const dx = end.x - start.x;
+			const dy = end.y - start.y;
+			const span = Math.hypot(dx, dy) || 1e-9;
+			const signed = ((center.y - start.y) * dx - (center.x - start.x) * dy) / span;
+			sides.set(constraint.id, Math.sign(signed) || 1);
+			continue;
+		}
+		if (a.type === 'circle' && b.type === 'circle') {
+			const ca = point(sketch, a.center);
+			const cb = point(sketch, b.center);
+			const distance = Math.hypot(ca.x - cb.x, ca.y - cb.y);
+			const external = Math.abs(distance - (a.radius + b.radius));
+			const internal = Math.abs(distance - Math.abs(a.radius - b.radius));
+			sides.set(constraint.id, external <= internal ? 1 : -1);
+		}
+	}
+	return sides;
+}
+
+/** Line ends that already sit on a tangent circle, so a move can put those ends back. */
+export function tangentJoins(sketch: SketchFeature): TangentJoin[] {
+	const joins: TangentJoin[] = [];
+	for (const constraint of sketch.constraints) {
+		if (constraint.type !== 'tangent') continue;
+		const a = sketch.entities.find((entity) => entity.id === constraint.a);
+		const b = sketch.entities.find((entity) => entity.id === constraint.b);
+		if (!a || !b) continue;
+		const line = a.type === 'line' ? a : b.type === 'line' ? b : null;
+		const circle = a.type === 'circle' ? a : b.type === 'circle' ? b : null;
+		if (!line || !circle) continue;
+		const center = point(sketch, circle.center);
+		const start = point(sketch, line.a);
+		const end = point(sketch, line.b);
+		if (Math.abs(Math.hypot(start.x - center.x, start.y - center.y) - circle.radius) < 1e-2) joins.push({ id: constraint.id, end: 'a' });
+		if (Math.abs(Math.hypot(end.x - center.x, end.y - center.y) - circle.radius) < 1e-2) joins.push({ id: constraint.id, end: 'b' });
+	}
+	return joins;
+}
+
+/** Puts a driven tangent line back onto the circle ends it meets. */
+export function joinTangentEnds(sketch: SketchFeature, joins: TangentJoin[]): void {
+	for (const join of joins) {
+		const constraint = sketch.constraints.find((item) => item.id === join.id);
+		if (!constraint || constraint.type !== 'tangent') continue;
+		const a = requireEntity(sketch, constraint.a);
+		const b = requireEntity(sketch, constraint.b);
+		const line = a.type === 'line' ? a : b.type === 'line' ? b : null;
+		const circle = a.type === 'circle' ? a : b.type === 'circle' ? b : null;
+		if (!line || !circle) continue;
+		const place = lineCirclePlace(sketch, line, circle);
+		const end = point(sketch, join.end === 'a' ? line.a : line.b);
+		if (end.fixed) continue;
+		end.x = place.x;
+		end.y = place.y;
+	}
 }
 
 /** Gap along the line when the touch point is off the segment. Null when this tangent is two circles. */
@@ -858,8 +974,8 @@ export function restoreSnapshot(sketch: SketchFeature, snapshot: Snapshot) {
 	}
 }
 
-export function residualSize(sketch: SketchFeature, parameters: Parameters, keep?: KeepSize): number {
-	return Math.max(0, ...evaluate(sketch, parameters, keep).map((value) => Math.abs(value)));
+export function residualSize(sketch: SketchFeature, parameters: Parameters, keep?: KeepSize, sides?: TangentSide): number {
+	return Math.max(0, ...evaluate(sketch, parameters, keep, sides).map((value) => Math.abs(value)));
 }
 
 export function lineOf(sketch: SketchFeature, id: string): SketchLine {

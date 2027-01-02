@@ -4,6 +4,9 @@ import * as THREE from 'three';
 import { posedSketchFrame } from '@/kernel/sketchPose';
 import { arcCrown, arcPath, centerArc, circleHits, onUniformArc, sagittaOf, segmentCircleHits, uniformCircle } from '@/kernel/arcBend';
 import { curveSamples } from '@/kernel/curve';
+import { editSketch, solveSketch } from '@/kernel/Sketch';
+import { joinTangentEnds, tangentJoins } from '@/kernel/sketchSolve';
+import type { CadDocument, SketchEdit } from '@/types/model';
 import { draggedSizes, isCombo, itemEntities, itemOwning, itemPoints, itemRef, joinedPointIds, layoutSketch, parseItemRef, polygonCorners } from '@/library/sketchItems';
 import { sceneColors } from '@/library/theme';
 import { round } from './view-scene';
@@ -351,6 +354,21 @@ export class CadViewSketch extends CustomHTMLElement {
 	previewShift(ids, dx, dy) {
 		const sketch = cloneSketch(this.page.sketch);
 		if (!sketch?.points) return;
+		const points = [];
+		const drive = new Set<string>();
+		for (const id of ids || []) {
+			const item = sketch.points.find((point) => point.id === id);
+			if (!item || item.fixed) continue;
+			points.push({ id, x: item.x + dx, y: item.y + dy });
+			const owner = itemOwning(sketch, id);
+			if (owner) drive.add(`${sketch.id}:${owner.id}`);
+		}
+		const solved = points.length ? this.solvedPreview({ sketch: sketch.id, shift: { points } }, [...drive]) : null;
+		if (solved) {
+			this.page.preview = solved;
+			this.page.draw();
+			return;
+		}
 		for (const id of ids || []) {
 			const item = sketch.points.find((point) => point.id === id);
 			if (!item || item.fixed) continue;
@@ -362,6 +380,14 @@ export class CadViewSketch extends CustomHTMLElement {
 	}
 
 	previewDrag(id, x, y) {
+		const owner = itemOwning(this.page.sketch, id);
+		const drive = owner && this.page.sketch ? [`${this.page.sketch.id}:${owner.id}`] : [];
+		const solved = this.page.sketch ? this.solvedPreview({ sketch: this.page.sketch.id, drag: { point: id, x, y } }, drive) : null;
+		if (solved) {
+			this.page.preview = solved;
+			this.page.draw();
+			return;
+		}
 		if (itemOwning(this.page.sketch, id)) {
 			const sizes: Record<string, number> = {};
 			for (const pointId of joinedPointIds(this.page.sketch, id)) {
@@ -403,6 +429,21 @@ export class CadViewSketch extends CustomHTMLElement {
 		}
 		this.page.preview = sketch;
 		this.page.draw();
+	}
+
+	/** Solves a drag preview so constrained items follow the item being moved. */
+	solvedPreview(edit: SketchEdit, drive: string[]) {
+		const document = this.page.document as CadDocument | null;
+		if (!document || !this.page.sketch) return null;
+		try {
+			const joins = tangentJoins(this.page.sketch);
+			const next = solveSketch(editSketch(document, edit), drive);
+			const sketch = next.features.find((feature) => feature.id === this.page.sketch.id) || null;
+			if (sketch?.type === 'sketch') joinTangentEnds(sketch, joins);
+			return sketch;
+		} catch {
+			return null;
+		}
 	}
 
 	previewShape(anchor, point) {
